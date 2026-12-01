@@ -72,6 +72,15 @@ const BODY = /* glsl */ `
   vec2 wp = vRoadWorld.xz;
   float grain = rdNoise(wp * 2.3) * 0.5 + rdNoise(wp * 0.35) * 0.5;
   vec3 asphalt = vec3(0.052, 0.054, 0.058) * (0.85 + 0.3 * grain);
+  if (uSurface < 0.5) {
+    // Aggregate in the asphalt, patches of newer (darker) repairs and a few thin cracks.
+    float speck = rdHash(floor(wp * 16.0));
+    asphalt *= 0.9 + 0.2 * speck * step(0.6, speck);
+    float patchN = rdNoise(wp * 0.07 + 13.0);
+    asphalt *= 1.0 - 0.18 * smoothstep(0.7, 0.74, patchN);
+    float crack = 1.0 - smoothstep(0.0, 0.012 + fwidth(wp.x) * 0.4, abs(rdNoise(wp * 0.55 + 4.0) - 0.5));
+    asphalt *= 1.0 - 0.22 * crack * smoothstep(0.72, 0.85, rdNoise(wp * 0.11 - 7.0));
+  }
   if (uSurface > 0.5) {
     // Paving laid in world space: cobbles, bricks (running bond) or concrete slabs.
     vec2 size = uSurface < 1.5 ? vec2(0.45) : uSurface < 2.5 ? vec2(0.5, 0.25) : vec2(3.0);
@@ -109,10 +118,13 @@ const BODY = /* glsl */ `
     float fw = max(fwidth(x), 0.02);
     float sw = uSidewalk;
     if (sw > 0.0 && (x < sw || x > uWidth - sw)) {
-      col = vec3(0.30, 0.295, 0.28) * (0.9 + 0.15 * grain);
-      // paving joints every metre
-      float joint = rdLine(fract(y), 0.0, 0.05, fwidth(y)) + rdLine(fract(y), 1.0, 0.05, fwidth(y));
-      col *= 1.0 - joint * 0.25;
+      // Square paving slabs (1 m), each a slightly different tone.
+      float sx = x < sw ? x : uWidth - x;
+      vec2 slab = vec2(sx / 1.0, y / 1.0);
+      float tone = rdHash(floor(slab) + (x < sw ? 0.0 : 31.0));
+      col = vec3(0.30, 0.295, 0.28) * (0.86 + 0.14 * tone + 0.1 * grain);
+      float joint = max(rdLine(fract(slab.y), 0.0, 0.05, fwidth(y)) + rdLine(fract(slab.y), 1.0, 0.05, fwidth(y)), rdLine(fract(slab.x), 0.0, 0.05, fw) + rdLine(fract(slab.x), 1.0, 0.05, fw));
+      col *= 1.0 - clamp(joint, 0.0, 1.0) * 0.28;
     }
     if (sw > 0.0) {
       float curb = rdLine(x, sw, 0.22, fw) + rdLine(x, uWidth - sw, 0.22, fw);
@@ -131,6 +143,34 @@ const BODY = /* glsl */ `
     }
     float carriage = bay - 2.0 * uParking;
     float cx = bx - uParking;
+    if (cx > 0.0 && cx < carriage && uSurface < 0.5) {
+      // A concrete gutter along each kerb, with a drain grating every 24 m.
+      float gut = min(cx, carriage - cx);
+      if (sw > 0.0 && uParking <= 0.0 && gut < 0.45) {
+        col = vec3(0.2, 0.198, 0.19) * (0.9 + 0.15 * grain);
+        float gy = fract(y / 24.0) * 24.0;
+        if (gy < 0.9 && gut < 0.42) {
+          float bars = step(0.5, fract(gy / 0.15));
+          col = mix(vec3(0.03), vec3(0.09), bars);
+        }
+      }
+      // Wheel tracks: each lane worn a little darker (and smoother) where the tyres run.
+      float lanesAll = uOneWay > 0.5 ? uLanes : max(2.0, uLanes);
+      float lwt = carriage / lanesAll;
+      float inLane = fract(cx / lwt) * lwt;
+      float track = (1.0 - smoothstep(0.25, 0.5, abs(inLane - lwt * 0.28))) + (1.0 - smoothstep(0.25, 0.5, abs(inLane - lwt * 0.72)));
+      col *= 1.0 - 0.1 * clamp(track, 0.0, 1.0);
+      // A manhole cover every 38 m, in one lane only (which one changes along the road).
+      float my = fract((y + 11.0) / 38.0) * 38.0 - 19.0;
+      vec2 md = vec2(inLane - lwt * 0.5, my);
+      float mr = length(md);
+      float pick = floor(rdHash(vec2(floor((y + 30.0) / 38.0), 3.7)) * lanesAll);
+      if (mr < 0.42 && floor(cx / lwt) == pick) {
+        col = vec3(0.075, 0.074, 0.072);
+        col *= 0.85 + 0.25 * step(0.5, fract((md.x + md.y) * 6.0));
+        col = mix(col, vec3(0.16), rdLine(mr, 0.38, 0.05, 0.02));
+      }
+    }
     if (cx > 0.0 && cx < carriage) {
       float mid = carriage * 0.5;
       float white = 0.0;

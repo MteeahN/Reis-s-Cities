@@ -1,0 +1,582 @@
+/*
+ * Paper theme: the interface is drawn on planning paper — cream sheets with a
+ * faint grain, navy ink outlines that wobble a little like a hand-drawn line,
+ * blue-pencil highlights and red-pencil warnings. Loaded after global.css; it
+ * only changes how things look.
+ */
+:root {
+  --paper: #fbf7ec;
+  --paper-2: #f4eddb;
+  --paper-3: #ebe2cb;
+  --ink: #1f2a3c;
+  --ink-2: #3b4658;
+  --pencil: #2a63b8;
+  --pencil-soft: rgba(42, 99, 184, 0.12);
+  --red-pencil: #c8452f;
+  --green-ink: #2f7d4a;
+
+  --bg-panel: var(--paper);
+  --bg-panel-solid: var(--paper);
+  --bg-elev: rgba(31, 42, 60, 0.045);
+  --bg-hover: rgba(31, 42, 60, 0.08);
+  --border: rgba(31, 42, 60, 0.22);
+  --border-strong: rgba(31, 42, 60, 0.45);
+  --text: #1f2a3c;
+  --muted: #5d6676;
+  --faint: #8b8f98;
+  --accent: var(--pencil);
+  --accent-soft: var(--pencil-soft);
+  --blue: var(--pencil);
+  --yellow: #a86f12;
+  --red: var(--red-pencil);
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 2px 3px 0 rgba(31, 42, 60, 0.18), 0 8px 22px rgba(60, 45, 20, 0.14);
+  --font: 'Segoe UI', 'Nunito', 'Helvetica Neue', system-ui, sans-serif;
+  --hand: 'Segoe Print', 'Bradley Hand', 'Comic Neue', 'Comic Sans MS', cursive;
+  /* A paper grain (fine noise) laid over every sheet. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Uneven corners: a line drawn by hand never closes in a perfect round. */
+  --sketch-radius: 15px 11px 17px 10px / 11px 16px 10px 15px;
+  --sketch-radius-sm: 10px 7px 11px 6px / 7px 10px 6px 9px;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  background: #e9e1cc;
+  color: var(--text);
+}
+
+kbd {
+  background: var(--paper);
+  border: 1.5px solid var(--ink-2);
+  border-bottom-width: 2.5px;
+  color: var(--ink);
+  border-radius: 5px 4px 6px 4px;
+}
+
+.text-green {
+  color: var(--green-ink);
+}
+
+/* ------------------------------------------------------------ sheets */
+
+.panel {
+  background-color: var(--paper);
+  background-image: var(--grain);
+  border: 2px solid var(--ink);
+  border-radius: var(--sketch-radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--text);
+}
+
+.panel-header h3,
+.section-title {
+  color: var(--ink);
+}
+.panel-header h3 {
+  font-family: var(--hand);
+  font-size: 15px;
+  font-weight: 700;
+}
+.section-title {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  border-bottom: 1.5px dashed rgba(31, 42, 60, 0.3);
+  padding-bottom: 3px;
+}
+
+/* ------------------------------------------------------------ buttons */
+
+.btn {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--sketch-radius-sm);
+  color: var(--ink);
+  box-shadow: 1.5px 2px 0 rgba(31, 42, 60, 0.35);
+}
+.btn:hover {
+  background: var(--paper-2);
+}
+.btn:active {
+  transform: translate(1px, 2px);
+  box-shadow: 0 0 0 rgba(31, 42, 60, 0.35);
+}
+.btn.primary {
+  background: var(--pencil);
+  border-color: var(--ink);
+  color: #fffdf6;
+  text-shadow: none;
+}
+.btn.primary:hover {
+  background: #2f70cc;
+}
+.btn.secondary {
+  background: var(--paper-2);
+}
+.btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+.btn.active {
+  background: var(--pencil-soft);
+  border-color: var(--pencil);
+  color: var(--pencil);
+}
+
+.icon-btn {
+  color: var(--ink-2);
+  border-radius: var(--sketch-radius-sm);
+}
+.icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.icon-btn.active {
+  background: var(--pencil-soft);
+  color: var(--pencil);
+  border: 1.5px solid var(--pencil);
+}
+.icon-btn.active.warn {
+  background: rgba(200, 69, 47, 0.1);
+  color: var(--red-pencil);
+  border-color: var(--red-pencil);
+}
+
+/* Tabs: index cards along the top of a sheet. */
+.tabs {
+  background: var(--paper-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--sketch-radius-sm);
+}
+.tabs button {
+  color: var(--muted);
+}
+.tabs button.active {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 -2.5px 0 var(--pencil);
+}
+
+.mode-btn {
+  background: var(--paper-2);
+  border: 1.5px solid transparent;
+  color: var(--ink-2);
+  border-radius: var(--sketch-radius-sm);
+}
+.mode-btn:hover {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.mode-btn.active {
+  background: var(--pencil-soft);
+  color: var(--pencil);
+  border-color: var(--pencil);
+}
+
+.segmented {
+  background: var(--paper-2);
+  border-color: var(--border-strong);
+}
+.segmented button.active {
+  background: var(--paper);
+  color: var(--pencil);
+  box-shadow: inset 0 0 0 1.5px var(--pencil);
+}
+
+/* Small labels: pencil marks. */
+.badge,
+.chip {
+  background: rgba(168, 111, 18, 0.1);
+  color: var(--yellow);
+  border: 1.5px solid rgba(168, 111, 18, 0.55);
+}
+.chip {
+  background: var(--pencil-soft);
+  color: var(--pencil);
+  border-color: rgba(42, 99, 184, 0.55);
+}
+
+/* Fields: a line to write on. */
+input,
+select,
+textarea {
+  color: var(--ink);
+}
+.field input,
+.setup-sentence .inline-input,
+.setup-sentence .inline-select,
+.custom-challenge select,
+.custom-challenge input,
+select {
+  background: var(--paper);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--sketch-radius-sm);
+  color: var(--ink);
+}
+.setup-sentence .inline-input,
+.setup-sentence .inline-select {
+  color: var(--pencil);
+  border-width: 0 0 2px;
+  border-radius: 0;
+  border-color: var(--pencil);
+  background: transparent;
+  font-family: var(--hand);
+  font-size: 15px;
+}
+.setup-sentence .inline-select option,
+select option {
+  color: var(--ink);
+  background: var(--paper);
+}
+input[type='range'] {
+  accent-color: var(--pencil);
+}
+input[type='checkbox'] {
+  accent-color: var(--pencil);
+}
+
+.progress {
+  background: var(--paper-3);
+  border: 1.5px solid var(--ink-2);
+}
+.progress > span {
+  background: repeating-linear-gradient(-45deg, var(--pencil) 0 6px, #3f7fd4 6px 9px);
+}
+
+/* ------------------------------------------------------------ top bar and tools */
+
+.topbar {
+  font-family: var(--font);
+}
+.toolbar .tool {
+  color: var(--ink-2);
+  border-radius: var(--sketch-radius-sm);
+}
+.toolbar .tool:hover:not(:disabled) {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.toolbar .tool.active {
+  background: var(--pencil-soft);
+  color: var(--pencil);
+  border: 1.5px solid var(--pencil);
+}
+.toolbar .tool.danger.active {
+  background: rgba(200, 69, 47, 0.1);
+  color: var(--red-pencil);
+  border-color: var(--red-pencil);
+}
+.tool-label {
+  color: inherit;
+}
+/* Under each tool, a short pencil stroke (a hand marking the sheet). */
+.toolbar .tool::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.18;
+}
+.toolbar .tool.active::after {
+  opacity: 0.7;
+}
+
+.road-type,
+.building-card,
+.decor-card,
+.map-card,
+.challenge-card,
+.story-option {
+  background: var(--paper);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--sketch-radius-sm);
+  color: var(--ink);
+}
+.road-type:hover,
+.map-card:hover,
+.story-option:hover {
+  background: var(--paper-2);
+}
+.road-type.active,
+.map-card.active {
+  border-color: var(--pencil);
+  box-shadow: 0 0 0 2px var(--pencil-soft);
+  background: var(--paper);
+}
+
+.subtoolbar .divider.vertical,
+.divider {
+  background: rgba(31, 42, 60, 0.18);
+}
+
+/* ------------------------------------------------------------ notes */
+
+.toast {
+  background-color: var(--paper);
+  background-image: var(--grain);
+  border: 2px solid var(--ink);
+  border-radius: var(--sketch-radius-sm);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.toast.error {
+  border-color: var(--red-pencil);
+}
+.toast.success {
+  border-color: var(--green-ink);
+}
+.pause-banner {
+  background: var(--paper);
+  color: var(--red-pencil);
+  border: 2px solid var(--red-pencil);
+  font-family: var(--hand);
+}
+
+.tutorial-dots i {
+  background: rgba(31, 42, 60, 0.18);
+}
+.tutorial-dots i.current {
+  background: var(--ink);
+}
+.news-label {
+  background: var(--red-pencil);
+  color: #fffdf6;
+}
+.news-text {
+  color: var(--ink);
+  font-family: var(--hand);
+}
+.resident-quote {
+  background: var(--paper-2);
+  border-left-color: var(--pencil);
+  font-family: var(--hand);
+}
+.stars span {
+  color: rgba(31, 42, 60, 0.2);
+}
+.stars span.on {
+  color: #d99a1a;
+}
+
+/* Full-screen dialogs: a sheet laid on the dimmed table. */
+.dismissed-screen {
+  background: rgba(40, 32, 18, 0.35);
+}
+.dismissed-card h2,
+.story-card h2 {
+  font-family: var(--hand);
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------ loading */
+
+.loading-screen {
+  background-color: #efe7d2;
+  background-image: var(--grain), linear-gradient(rgba(42, 99, 184, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(42, 99, 184, 0.07) 1px, transparent 1px);
+  background-size: auto, 24px 24px, 24px 24px;
+  color: var(--ink);
+}
+.loading-card h2 {
+  font-family: var(--hand);
+  color: var(--ink);
+}
+.loading-tip {
+  color: var(--ink-2);
+}
+
+/* Each tool drawn in its own coloured pencil (the active one is underlined in blue). */
+.toolbar .tool svg { color: var(--tool-ink, var(--ink-2)); }
+.toolbar [data-testid='tool-select'] { --tool-ink: #1f2a3c; }
+.toolbar [data-testid='tool-road'] { --tool-ink: #555b66; }
+.toolbar [data-testid='tool-zone'] { --tool-ink: #3a944f; }
+.toolbar [data-testid='tool-building'] { --tool-ink: #b05f36; }
+.toolbar [data-testid='tool-power'] { --tool-ink: #c98d0c; }
+.toolbar [data-testid='tool-water'] { --tool-ink: #2b80c4; }
+.toolbar [data-testid='tool-services'] { --tool-ink: #c8452f; }
+.toolbar [data-testid='tool-terrain'] { --tool-ink: #6f7f30; }
+.toolbar [data-testid='tool-paint'] { --tool-ink: #94643a; }
+.toolbar [data-testid='tool-field'] { --tool-ink: #5f9426; }
+.toolbar [data-testid='tool-decor'] { --tool-ink: #8553a6; }
+.toolbar [data-testid='tool-traffic'] { --tool-ink: #d0661a; }
+.toolbar [data-testid='tool-transit'] { --tool-ink: #22857f; }
+.toolbar [data-testid='tool-metro'] { --tool-ink: #a8366a; }
+.toolbar [data-testid='tool-move'] { --tool-ink: #3b4658; }
+.toolbar [data-testid='tool-demolish'] { --tool-ink: #c8452f; }
+
+/* ------------------------------------------------------------ main menu: a planning sheet on the table */
+
+.menu-v2 .menu-bg {
+  background-color: #efe7d2;
+  background-image: var(--grain), radial-gradient(ellipse 90% 80% at 45% 45%, rgba(255, 252, 240, 0.9), rgba(214, 199, 160, 0.55));
+}
+.menu-plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plan-text {
+  font-family: var(--hand);
+  font-size: 17px;
+}
+.plan-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+/* Roads still being planned are drawn in as the page opens. */
+.plan-draw {
+  stroke-dasharray: 14 8;
+  animation: plan-draw 2.2s ease-out both;
+}
+@keyframes plan-draw {
+  from {
+    stroke-dashoffset: 900;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.logo-word {
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+}
+.menu-kicker {
+  color: var(--red-pencil);
+  font-family: var(--hand);
+  letter-spacing: 0.18em;
+  font-size: 14px;
+}
+.menu-lead {
+  color: var(--ink-2);
+  font-size: 16px;
+}
+/* Features: notes pinned to the sheet. */
+.menu-features li {
+  background-color: #fffbe9;
+  background-image: var(--grain);
+  border: 1.5px solid rgba(31, 42, 60, 0.4);
+  border-radius: 3px;
+  box-shadow: 2px 3px 0 rgba(31, 42, 60, 0.12);
+  position: relative;
+}
+.menu-features li:nth-child(1) {
+  transform: rotate(-1.4deg);
+}
+.menu-features li:nth-child(2) {
+  transform: rotate(0.8deg);
+  background-color: #eef5ff;
+}
+.menu-features li:nth-child(3) {
+  transform: rotate(-0.6deg);
+  background-color: #f2f8ea;
+}
+.menu-features li::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff8a73, var(--red-pencil));
+  box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.25);
+}
+.menu-features strong {
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 14px;
+}
+.menu-features small {
+  color: var(--ink-2);
+}
+.menu-feature-icon {
+  background: var(--pencil-soft);
+  color: var(--pencil);
+  border: 1.5px solid var(--pencil);
+}
+
+/* The card: a notebook sheet, ring holes down its left side, taped to the table. */
+.menu-v2 .menu-card {
+  background-color: var(--paper);
+  background-image: var(--grain), repeating-linear-gradient(transparent 0 27px, rgba(42, 99, 184, 0.1) 27px 28px);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--sketch-radius);
+  box-shadow: 4px 6px 0 rgba(31, 42, 60, 0.16), 0 18px 40px rgba(60, 45, 20, 0.22);
+  backdrop-filter: none;
+  padding-left: 46px;
+}
+.menu-v2 .menu-card::before {
+  /* Ring holes. */
+  left: 14px;
+  right: auto;
+  top: 18px;
+  bottom: 18px;
+  width: 12px;
+  height: auto;
+  background: radial-gradient(circle, #d8cdb2 0 4px, rgba(31, 42, 60, 0.55) 4.5px 5.5px, transparent 6px) 0 0 / 12px 26px repeat-y;
+}
+.menu-v2 .menu-card::after {
+  /* A strip of tape over the top corner. */
+  content: '';
+  position: absolute;
+  top: -12px;
+  right: 34px;
+  width: 92px;
+  height: 26px;
+  background: rgba(240, 214, 150, 0.75);
+  border: 1px solid rgba(160, 130, 70, 0.35);
+  transform: rotate(4deg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.menu-v2 .menu-logo h2 {
+  font-family: var(--hand);
+  color: var(--ink);
+  font-size: 25px;
+}
+.menu-v2 .menu-logo p {
+  color: var(--ink-2);
+}
+.menu-v2 .btn.primary {
+  background: var(--pencil);
+  border: 2px solid var(--ink);
+  color: #fffdf6;
+  box-shadow: 2px 3px 0 rgba(31, 42, 60, 0.4);
+}
+.menu-v2 .menu-tabs button.active {
+  color: var(--ink);
+}
+.menu-v2 .field input {
+  background: transparent;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  border-color: var(--ink-2);
+  font-family: var(--hand);
+}
+.menu-foot {
+  color: var(--faint);
+  font-family: var(--hand);
+}
+.save-row,
+.save-main {
+  color: var(--ink);
+}
+.challenge-totals {
+  color: #b5790e;
+}
+.map-thumb {
+  border: 1.5px solid var(--ink-2);
+}

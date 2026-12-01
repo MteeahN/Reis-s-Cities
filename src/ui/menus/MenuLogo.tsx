@@ -19,55 +19,49 @@ const TOWERS: [number, number, number, number][] = [
 ];
 
 /**
- * The game's logo: a skyline rising from a horizon arc above the name, set
- * in heavy italic capitals — white "Reis's", blue "Cities" between two rules.
+ * The game's logo, drawn in ink on paper: a skyline sketched over a pencil
+ * horizon arc, the towers outlined and some hatched, and the name below it —
+ * "Reis's" in ink, "Cities" in blue pencil, between two hand-drawn rules.
  */
 export const MenuLogo = memo(function MenuLogo({ className }: { className?: string }) {
   const base = 172;
-  // Ids of its own: two logos on one page (one hidden) must not share gradients.
-  const u = useId().replace(/:/g, "");
+  const ink = '#1f2a3c';
+  const pencil = '#2a63b8';
+  // Ids of its own: two logos on one page (one hidden) must not share patterns.
+  const u = useId().replace(/:/g, '');
+  const hatch = `logoHatch${u}`;
   return (
     <svg className={className} viewBox="0 0 520 330" role="img" aria-label="Reis's Cities">
       <defs>
-        <linearGradient id={`logoTower${u}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.55" stopColor="#e6eef8" />
-          <stop offset="0.56" stopColor="#3f8ee8" />
-          <stop offset="1" stopColor="#2a6fc9" />
-        </linearGradient>
-        <linearGradient id={`logoWhite${u}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#c9d3df" />
-        </linearGradient>
-        <linearGradient id={`logoBlue${u}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7cc0ff" />
-          <stop offset="1" stopColor="#2f86ea" />
-        </linearGradient>
-        <linearGradient id={`logoArc${u}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#4da3ff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#7cc0ff" />
-          <stop offset="1" stopColor="#4da3ff" stopOpacity="0" />
-        </linearGradient>
-        <filter id={`logoShadow${u}`} x="-10%" y="-10%" width="120%" height="130%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#020814" floodOpacity="0.7" />
-        </filter>
+        <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="5" height="5" fill="#fbf7ec" />
+          <line x1="0" y1="0" x2="0" y2="5" stroke={pencil} strokeWidth="1.3" opacity="0.6" />
+        </pattern>
       </defs>
-      <g filter={`url(#logoShadow${u})`}>
+      <g strokeLinejoin="round" strokeLinecap="round">
         {TOWERS.map(([x, w, h, kind], k) => (
           <g key={k}>
-            <rect x={x} y={base - h} width={w} height={h} fill={`url(#logoTower${u})`} />
-            {kind === 2 && <rect x={x + w / 2 - 1.2} y={base - h - 26} width={2.4} height={26} fill="#e6eef8" />}
+            <rect x={x} y={base - h} width={w} height={h} fill={k % 3 === 1 ? `url(#${hatch})` : '#fbf7ec'} stroke={ink} strokeWidth="2.4" />
+            {kind === 2 && <line x1={x + w / 2} y1={base - h} x2={x + w / 2} y2={base - h - 26} stroke={ink} strokeWidth="2.4" />}
             {kind === 1 &&
-              Array.from({ length: Math.floor((h - 8) / 7) }, (_, r) => <rect key={r} x={x + 4} y={base - h + 6 + r * 7} width={w - 8} height={3} fill="#1d4f8f" opacity={0.7} />)}
+              Array.from({ length: Math.floor((h - 8) / 9) }, (_, r) => (
+                <line key={r} x1={x + 5} y1={base - h + 8 + r * 9} x2={x + w - 5} y2={base - h + 8 + r * 9} stroke={ink} strokeWidth="1.6" opacity="0.7" />
+              ))}
           </g>
         ))}
-        <path d="M 20 196 Q 260 160 500 196 Q 260 172 20 196 Z" fill={`url(#logoArc${u})`} />
-        <text x="260" y="262" textAnchor="middle" className="logo-word" fill={`url(#logoWhite${u})`}>
+        {/* The horizon: two pencil strokes that don't quite meet. */}
+        <path d="M 24 194 Q 260 158 498 192" fill="none" stroke={pencil} strokeWidth="3.4" />
+        <path d="M 40 199 Q 262 166 486 197" fill="none" stroke={pencil} strokeWidth="1.6" opacity="0.55" />
+        {/* Printed slightly off the ink, like a quick second pass of the pen. */}
+        <text x="263" y="264" textAnchor="middle" className="logo-word" fill={pencil} opacity="0.25">
           Reis’s
         </text>
-        <rect x="22" y="300" width="74" height="5" rx="2.5" fill="#4da3ff" />
-        <rect x="424" y="300" width="74" height="5" rx="2.5" fill="#4da3ff" />
-        <text x="260" y="324" textAnchor="middle" className="logo-word" fill={`url(#logoBlue${u})`}>
+        <text x="260" y="262" textAnchor="middle" className="logo-word" fill={ink}>
+          Reis’s
+        </text>
+        <path d="M 24 302 q 18 -4 36 0 t 36 0" fill="none" stroke={ink} strokeWidth="3.4" />
+        <path d="M 424 302 q 18 -4 36 0 t 36 0" fill="none" stroke={ink} strokeWidth="3.4" />
+        <text x="260" y="324" textAnchor="middle" className="logo-word" fill={pencil}>
           Cities
         </text>
       </g>

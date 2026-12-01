@@ -9,6 +9,7 @@ import { deleteSave, exportSave, importSave, loadSave, refreshSaves } from '../.
 import { formatGameDate, formatMoney, formatNumber } from '../../utils/format';
 import { Icon } from '../components/Icon';
 import { MenuLogo } from './MenuLogo';
+import { MenuPlan } from './MenuPlan';
 import { ChallengesTab } from './ChallengesTab';
 import { StoriesTab } from './StoriesTab';
 
@@ -178,9 +179,7 @@ export function MainMenu() {
   return (
     <div className="menu-screen menu-v2">
       <div className="menu-bg" aria-hidden>
-        <div className="menu-haze" />
-        <div className="menu-haze two" />
-        <div className="menu-vignette" />
+        <MenuPlan />
       </div>
       <section className="menu-hero" aria-label="Oyun hakkında">
         <h1 className="menu-logo-wrap">

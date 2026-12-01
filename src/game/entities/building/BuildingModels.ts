@@ -722,6 +722,71 @@ totalEmissiveRadiance += reisWarm * reisOn * 1.7;`,
   mat.customProgramCacheKey = () => 'reis-facade-v5';
 }
 
+/**
+ * Surface detail from the world position (no textures, works for every
+ * instance): sloped roofs get overlapping rows of tiles, flat tops a fine
+ * gravel, walls a faint plaster unevenness. Faded out with distance.
+ */
+function patchSurface(mat: MeshStandardMaterial, roofs: boolean): void {
+  const prev = mat.onBeforeCompile.bind(mat);
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSfPos;\nvarying vec3 vSfNrm;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vec4 sfP = vec4(transformed, 1.0);
+vec3 sfN = objectNormal;
+#ifdef USE_INSTANCING
+sfP = instanceMatrix * sfP;
+sfN = mat3(instanceMatrix) * sfN;
+#endif
+vSfPos = (modelMatrix * sfP).xyz;
+vSfNrm = normalize(mat3(modelMatrix) * sfN);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vSfPos;
+varying vec3 vSfNrm;
+float sfHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float sfNoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(sfHash(i), sfHash(i + vec2(1.0, 0.0)), u.x), mix(sfHash(i + vec2(0.0, 1.0)), sfHash(i + vec2(1.0, 1.0)), u.x), u.y); }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec3 sn = normalize(vSfNrm);
+  float ny = sn.y;
+  float near = 1.0 - smoothstep(120.0, 420.0, length(vViewPosition));
+  if (${roofs ? 'ny > 0.25 && ny < 0.96' : 'false'}) {
+    // Roof tiles: rows up the slope, each row's lower edge in shadow, joints offset row to row.
+    vec3 hz = normalize(vec3(sn.x, 0.0, sn.z));
+    vec3 along = vec3(-hz.z, 0.0, hz.x);
+    float u = dot(vSfPos, along);
+    float rows = vSfPos.y * 3.4;
+    float f = fract(rows);
+    float row = floor(rows);
+    float shade = 0.74 + 0.26 * smoothstep(0.0, 0.45, f);
+    float j = fract(u / 0.42 + row * 0.5);
+    float joint = 1.0 - smoothstep(0.0, 0.06 + fwidth(u) * 2.0, min(j, 1.0 - j));
+    float tone = 0.92 + 0.16 * sfHash(vec2(floor(u / 0.42 + row * 0.5), row));
+    diffuseColor.rgb *= mix(1.0, shade * tone * (1.0 - 0.25 * joint), near);
+  } else if (ny >= 0.96) {
+    diffuseColor.rgb *= mix(1.0, 0.92 + 0.12 * sfHash(floor(vSfPos.xz * 7.0)), near * 0.8);
+  } else {
+    diffuseColor.rgb *= mix(1.0, 0.94 + 0.08 * sfNoise(vec2(dot(vSfPos.xz, vec2(0.7, 0.7)), vSfPos.y) * 1.6), near);
+  }
+}`,
+      );
+  };
+  mat.customProgramCacheKey = () => `${prevKey()}|surface1-${roofs ? 'r' : 'w'}`;
+}
+
 let materials: { plain: MeshStandardMaterial; facade: MeshStandardMaterial } | null = null;
 
 export function buildingMaterials(): { plain: MeshStandardMaterial; facade: MeshStandardMaterial } {
@@ -729,8 +794,10 @@ export function buildingMaterials(): { plain: MeshStandardMaterial; facade: Mesh
     const atlas = createAtlases();
     const facade = new MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.06, map: atlas.color });
     patchFacade(facade, atlas.glow);
+    patchSurface(facade, false);
     patchInk(facade);
     const plain = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 });
+    patchSurface(plain, true);
     patchInk(plain);
     materials = { plain, facade };
   }
