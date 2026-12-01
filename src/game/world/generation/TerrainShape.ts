@@ -150,10 +150,12 @@ export class TerrainShape {
 
     const macro = n1.fbm(x * 0.0011, z * 0.0011, 4);
     const detail = n1.fbm(x * 0.008 + 100, z * 0.008, 3);
-    const hillMask = clamp(0.22 + smoothstep(0.45, 1.1, edge) * 0.95 + Math.max(0, macro) * 0.7, 0, 1.7);
+    // Hills and mountains gather in their own areas (toward the edges and where the land rises);
+    // the rest stays gently rolling.
+    const hillMask = clamp(0.05 + smoothstep(0.5, 1.08, edge) * 1.05 + smoothstep(0.12, 0.5, macro) * 1.1, 0, 1.7);
     const hills = n2.ridged(x * 0.0028, z * 0.0028, 5);
 
-    let h = 10 + macro * 7 + hills * hills * 72 * hillMask * m.hills + detail * 1.4;
+    let h = 10 + macro * 5 + hills * hills * 72 * hillMask * m.hills + detail * 0.9;
 
     // Mountains beyond the playable square.
     const outside = Math.max(0, edge - 1) * half;
@@ -164,7 +166,7 @@ export class TerrainShape {
 
     // Gentle, buildable plains around the city centre.
     const centre = 1 - smoothstep(0.14 * m.plains, 0.5 * m.plains, edge);
-    h = lerp(h, 10 + macro * 4 + detail * 0.8, centre * 0.78);
+    h = lerp(h, 10 + macro * 3 + detail * 0.5, centre * 0.85);
 
     // Lake basins.
     for (const lake of this.lakes) {

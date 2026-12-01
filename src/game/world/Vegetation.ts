@@ -231,6 +231,45 @@ export class Vegetation {
     return n;
   }
 
+  /** Ids of the trees standing within `r` metres of (x, z). */
+  idsNear(x: number, z: number, r: number): number[] {
+    const H = Vegetation.HASH;
+    const out: number[] = [];
+    for (let hx = Math.floor((x - r) / H); hx <= Math.floor((x + r) / H); hx++) {
+      for (let hz = Math.floor((z - r) / H); hz <= Math.floor((z + r) / H); hz++) {
+        const list = this.hash.get(hx * 100000 + hz);
+        if (!list) continue;
+        for (const gk of list) {
+          if (this.removed.has(gk)) continue;
+          const dx = this.positions[gk * 2] - x;
+          const dz = this.positions[gk * 2 + 1] - z;
+          if (dx * dx + dz * dz <= r * r) out.push(gk);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Removes these trees (ids from `idsNear`, or saved ones); returns how many went. */
+  removeIds(ids: Iterable<number>): number {
+    const dirty = new Set<InstancedMesh>();
+    let n = 0;
+    for (const gk of ids) {
+      if (!Number.isInteger(gk) || gk < 0 || gk * 2 >= this.positions.length || this.removed.has(gk)) continue;
+      const refs = this.refs[gk] ?? [];
+      for (let r = 0; r < refs.length; r += 2) {
+        const mesh = refs[r] as InstancedMesh;
+        mesh.setMatrixAt(refs[r + 1] as number, ZERO_MATRIX);
+        dirty.add(mesh);
+      }
+      this.removed.add(gk);
+      n++;
+    }
+    dirty.forEach((m) => (m.instanceMatrix.needsUpdate = true));
+    this.objectCount -= n;
+    return n;
+  }
+
   /** Ids of cleared objects (for the save system). */
   get clearedIds(): number[] {
     return [...this.removed];

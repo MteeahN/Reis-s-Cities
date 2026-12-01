@@ -345,7 +345,10 @@ export class City {
     this.traffic.transitShare = (id) => this.transitShareOf(id);
     // Buildings are drawn up to the kerb of the road in front of them.
     this.buildings.snapper = (i, j, w, d, rot) => this.roadSnap(i, j, w, d, rot);
-    this.buildings.seater = (defId, i, j, w, d) => this.groundSeat(defId, i, j, w, d);
+    this.buildings.seater = (defId, i, j, w, d) => {
+      this.gradeLot(i, j, w, d);
+      return this.groundSeat(defId, i, j, w, d);
+    };
     this.roads.onChange((c) => {
       this.outsideCache = null;
       // A new road clears the decorations on its way.
@@ -439,6 +442,22 @@ export class City {
     const i0 = Math.min(...is);
     const j0 = Math.min(...js);
     this.clearVegetationRect(i0, j0, Math.max(...is) - i0 + 1, Math.max(...js) - j0 + 1);
+  }
+
+  /** Trees the player cut down (vegetation ids): kept in saves, they stay gone. */
+  readonly treeCuts = new Set<number>();
+
+  /** Fells every tree within `r` metres of (x, z) (demolish tool, trees only). Free; returns how many. */
+  cutTrees(x: number, z: number, r: number): number {
+    const ids = this.world.vegetation.idsNear(x, z, r);
+    for (const id of ids) this.treeCuts.add(id);
+    return this.world.vegetation.removeIds(ids);
+  }
+
+  /** Puts back the trees cut in a saved city. */
+  restoreTreeCuts(ids: number[]): void {
+    for (const id of ids) if (Number.isInteger(id)) this.treeCuts.add(id);
+    this.world.vegetation.removeIds(this.treeCuts);
   }
 
   private clearVegetationRect(i: number, j: number, w: number, d: number): void {
@@ -653,14 +672,24 @@ export class City {
       h[k] = nh;
       this.terrainEdits.set(k, nh);
     }
-    this.afterTerrainChange(vi0 - 1, vj0 - 1, vi1, vj1);
+    this.afterTerrainChange(vi0 - 1, vj0 - 1, vi1, vj1, next.keys());
     return { changed: next.size, error: null };
   }
 
-  /** Cells i0..i1 × j0..j1 got new ground: redraw, re-classify, clear trees and flooded zoning. */
-  private afterTerrainChange(i0: number, j0: number, i1: number, j1: number): void {
+  /**
+   * Cells i0..i1 × j0..j1 got new ground: redraw, re-classify, clear trees and flooded zoning.
+   * With `vertices` (heightfield indices), trees go only from the cells around those vertices.
+   */
+  private afterTerrainChange(i0: number, j0: number, i1: number, j1: number, vertices?: Iterable<number>): void {
     this.world.refreshTerrain(i0, j0, i1, j1);
-    this.world.vegetation.clearWhere(i0 * CELL_SIZE, j0 * CELL_SIZE, (i1 + 1) * CELL_SIZE, (j1 + 1) * CELL_SIZE, () => true);
+    if (vertices) {
+      const V = this.world.field.verts;
+      for (const k of vertices) {
+        const vi = k % V;
+        const vj = Math.floor(k / V);
+        this.world.vegetation.clearWhere((vi - 1) * CELL_SIZE, (vj - 1) * CELL_SIZE, (vi + 1) * CELL_SIZE, (vj + 1) * CELL_SIZE, () => true);
+      }
+    } else this.world.vegetation.clearWhere(i0 * CELL_SIZE, j0 * CELL_SIZE, (i1 + 1) * CELL_SIZE, (j1 + 1) * CELL_SIZE, () => true);
     const flooded: number[] = [];
     for (let j = Math.max(0, j0); j <= Math.min(GRID_CELLS - 1, j1); j++) {
       for (let i = Math.max(0, i0); i <= Math.min(GRID_CELLS - 1, i1); i++) {
@@ -693,7 +722,7 @@ export class City {
       i1 = Math.max(i1, i);
       j1 = Math.max(j1, j);
     }
-    if (i1 >= i0) this.afterTerrainChange(i0, j0, i1, j1);
+    if (i1 >= i0) this.afterTerrainChange(i0, j0, i1, j1, this.terrainEdits.keys());
   }
 
   // ---------------------------------------------------------------- transit
@@ -2417,6 +2446,64 @@ export class City {
   }
 
   /**
+   * Levels the ground of a building's lot as it is built: every corner of
+   * its cells goes to one height, so the yard lies flat and no earth shows
+   * through it at the corners or edges. Corners shared with a road, another
+   * building, land not owned or the map edge stay put (the lot is levelled
+   * to those it has, the road's side first); the slope around the lot takes
+   * up the difference like an embankment. Free (part of construction).
+   */
+  gradeLot(i: number, j: number, w: number, d: number): void {
+    const field = this.world.field;
+    const h = field.heights;
+    const V = field.verts;
+    const fixed = (vi: number, vj: number) => {
+      if (vi <= 0 || vj <= 0 || vi >= GRID_CELLS || vj >= GRID_CELLS) return true;
+      for (let dj = -1; dj <= 0; dj++) {
+        for (let di = -1; di <= 0; di++) {
+          const ci = vi + di;
+          const cj = vj + dj;
+          if (!this.world.isCellUnlocked(ci, cj)) return true;
+          const k = cj * GRID_CELLS + ci;
+          if (this.occupancy.road[k] > 0) return true;
+          const inLot = ci >= i && ci < i + w && cj >= j && cj < j + d;
+          if (!inLot && this.occupancy.building[k] !== 0) return true;
+        }
+      }
+      return false;
+    };
+    let sumFixed = 0;
+    let nFixed = 0;
+    let sumAll = 0;
+    let nAll = 0;
+    const free: number[] = [];
+    for (let vj = j; vj <= j + d; vj++) {
+      for (let vi = i; vi <= i + w; vi++) {
+        const k = vj * V + vi;
+        sumAll += h[k];
+        nAll++;
+        if (fixed(vi, vj)) {
+          sumFixed += h[k];
+          nFixed++;
+        } else free.push(k);
+      }
+    }
+    if (free.length === 0) return;
+    const level = Math.max(TERRAIN_MIN, Math.min(TERRAIN_MAX, nFixed ? sumFixed / nFixed : sumAll / nAll));
+    // Never into the water: a lot by the shore stays just above it.
+    // (to the centimetre, as saves keep it: a loaded city has exactly the same ground)
+    const y = Math.round(Math.max(level, WATER_LEVEL + 0.3) * 100) / 100;
+    const moved: number[] = [];
+    for (const k of free) {
+      if (Math.abs(h[k] - y) < 0.01) continue;
+      h[k] = y;
+      this.terrainEdits.set(k, y);
+      moved.push(k);
+    }
+    if (moved.length) this.afterTerrainChange(i - 1, j - 1, i + w, j + d, moved);
+  }
+
+  /**
    * How a building sits on its cells' ground. Low-rise buildings (up to four
    * storeys) on a gentle slope (up to 12 %) tilt with it, so the lot lies on
    * the ground. Others stay upright and are set into the slope down to the
@@ -2431,7 +2518,9 @@ export class City {
     const h11 = h(i + w, j + d);
     const lo = Math.min(h00, h10, h01, h11);
     const hi = Math.max(h00, h10, h01, h11);
-    if (hi - lo < 0.05) return null;
+    // Level ground (a levelled lot among them): sits on it — its height may differ from the plan's
+    // `baseY`, taken before the lot was levelled.
+    if (hi - lo < 0.05) return this.terrainEdits.size === 0 ? null : { y: (h00 + h10 + h01 + h11) / 4, gx: 0, gz: 0 };
     const gx = (h10 + h11 - h00 - h01) / (2 * w * CELL_SIZE);
     const gz = (h01 + h11 - h00 - h10) / (2 * d * CELL_SIZE);
     const def = getBuilding(defId);

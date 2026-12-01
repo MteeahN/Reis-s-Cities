@@ -63,6 +63,10 @@ export interface CityState {
   roads: RoadGraphData;
   /** Reshaped land: pairs of heightfield vertex index and height (absent: as generated). */
   terrain?: number[];
+  /** Trees the player cut down (vegetation ids). */
+  treeCuts?: number[];
+  /** Smoothed traffic flows: [edge, reverse, flow, …]. */
+  flows?: number[];
   /** Ground paint (run-length encoded [paint, count, …]; absent: none). */
   paint?: number[];
   /** Decorations. */
@@ -151,6 +155,8 @@ export function serializeCity(city: City, sim: CitySimulation): CityState {
   });
   return {
     roads: city.roads.serialize(),
+    flows: city.traffic.flowState(),
+    ...(city.treeCuts.size ? { treeCuts: [...city.treeCuts] } : {}),
     ...(city.terrainEdits.size ? { terrain: [...city.terrainEdits].flatMap(([k, h]) => [k, Math.round(h * 100) / 100]) } : {}),
     buildings: {
       nextId: city.buildings.nextIdValue,
@@ -195,10 +201,12 @@ export function restoreCity(city: City, sim: CitySimulation, s: CityState, tick:
   for (let z = 0; z < TILES_PER_SIDE; z++) for (let x = 0; x < TILES_PER_SIDE; x++) if (tiles[z * TILES_PER_SIDE + x] === 1) city.world.unlock.unlockTile(x, z);
   // The land first: roads and buildings sit on it.
   if (Array.isArray(s.terrain)) city.applyTerrainEdits(s.terrain);
+  if (Array.isArray(s.treeCuts)) city.restoreTreeCuts(s.treeCuts);
   city.roads.load(s.roads);
   // Styles that no longer exist (e.g. the retired futuristic style) fall back to modern.
   const items = s.buildings.items.map((b) => (b.style && !isArchStyle(b.style) ? { ...b, style: undefined } : b));
   city.restoreBuildings(items, s.buildings.nextId);
+  if (Array.isArray(s.flows)) city.traffic.restoreFlows(s.flows);
   city.zones.restore(s.zones, (k) => city.occupancy.building[k] === 0 && city.occupancy.road[k] === 0);
   for (const [kind, lines] of [['power', s.lines.power], ['pipe', s.lines.pipe]] as const) {
     const target = city.linesOf(kind);
@@ -238,6 +246,8 @@ export function restoreCity(city: City, sim: CitySimulation, s: CityState, tick:
   city.economy.restore(s.economy);
   city.population.restore(s.population, (id) => city.buildings.items.get(id)?.zone === ZoneType.Residential);
   sim.restore(s.simulation, tick, gameMinutes);
+  // (restoring ran one traffic step: the flows are put back as they were saved)
+  if (Array.isArray(s.flows)) city.traffic.restoreFlows(s.flows);
 }
 
 // ---------------------------------------------------------------- validation

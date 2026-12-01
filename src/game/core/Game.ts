@@ -11,7 +11,7 @@ import type { ChallengeDef } from '../data/challenges';
 import { EYE_HEIGHT, WalkController } from '../camera/WalkController';
 import { sampleProfile, type SurfacePoint } from '../rendering/roads/RoadRenderer';
 import { getLook } from '../rendering/Looks';
-import { inkScaleUniform } from '../rendering/ink';
+import { inkScaleUniform, sketchUniform } from '../rendering/ink';
 import { ARCH_STYLE_DEFS } from '../data/styles';
 import {
   ACESFilmicToneMapping,
@@ -1484,6 +1484,7 @@ export class Game {
     this.dayNight.look = look;
     this.post.setLook(look);
     inkScaleUniform.value = look.ink;
+    sketchUniform.value = look.paper ?? 0;
     if (!initial) this.resize();
   }
 

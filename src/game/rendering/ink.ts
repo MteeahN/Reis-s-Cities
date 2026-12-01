@@ -78,6 +78,8 @@ export interface InkOptions {
 /** Adds ink lines to a standard material, keeping any shader patch it already has. */
 /** Global multiplier of the ink outline strength (picture looks change it). */
 export const inkScaleUniform = { value: 1 };
+/** How much the models look drawn on paper (0: off, 1: the paper drawing look). */
+export const sketchUniform = { value: 0 };
 
 export function patchInk(mat: MeshStandardMaterial, opts: InkOptions = {}): void {
   const color = opts.color ?? [0.07, 0.055, 0.05];
@@ -89,26 +91,51 @@ export function patchInk(mat: MeshStandardMaterial, opts: InkOptions = {}): void
   mat.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
     shader.uniforms.uInkScale = inkScaleUniform;
+    shader.uniforms.uSketch = sketchUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec3 aInk;\nvarying vec3 vInk;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvInk = aInk;`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vInk;\nuniform float uInkScale;`).replace(
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vInk;
+uniform float uInkScale;
+uniform float uSketch;
+float skHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float skNoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(skHash(i), skHash(i + vec2(1.0, 0.0)), f.x), mix(skHash(i + vec2(0.0, 1.0)), skHash(i + vec2(1.0, 1.0)), f.x), f.y); }`).replace(
       '#include <dithering_fragment>',
       `#include <dithering_fragment>
+float skFade = 1.0 - smoothstep(${fade[0].toFixed(1)}, ${fade[1].toFixed(1)} * 0.7, length(vViewPosition));
+if (uSketch > 0.0) {
+  // Drawn on paper: colours washed towards the paper, pencil hatching where the model is in shade
+  // (one direction, crossed where darker), and a little paper grain.
+  vec3 skPaper = vec3(0.93, 0.89, 0.8);
+  float skL = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec2 skPx = gl_FragCoord.xy;
+  float skJ = skNoise(skPx * 0.07) * 0.3;
+  float skD1 = abs(fract((skPx.x + skPx.y) / 5.0 + skJ) - 0.5);
+  float skD2 = abs(fract((skPx.x - skPx.y) / 5.0 - skJ) - 0.5);
+  float skH1 = (1.0 - smoothstep(0.12, 0.22, skD1)) * (1.0 - smoothstep(0.1, 0.32, skL));
+  float skH2 = (1.0 - smoothstep(0.12, 0.22, skD2)) * (1.0 - smoothstep(0.03, 0.14, skL));
+  vec3 skCol = mix(gl_FragColor.rgb, skPaper * max(skL, 0.25) * 1.6, 0.18);
+  skCol = mix(skCol, vec3(0.05, 0.045, 0.04), clamp(skH1 * 0.35 + skH2 * 0.3, 0.0, 0.5));
+  skCol *= 0.97 + 0.06 * skNoise(skPx * 0.6);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, skCol, uSketch * skFade);
+}
 if (vInk.x > 0.5) {
   vec3 inkB = vInk - 1.0;
   float inkD = min(min(inkB.x, inkB.y), inkB.z);
-  float inkW = fwidth(inkD) * ${width.toFixed(3)};
+  // A hand's line: its width wavers along the stroke when drawn on paper.
+  float inkW = fwidth(inkD) * ${width.toFixed(3)} * (1.0 + uSketch * (0.35 + 0.9 * skNoise(gl_FragCoord.xy * 0.05)));
   float inkLine = 1.0 - smoothstep(inkW * 0.5, inkW * 1.5, inkD);
   float inkFade = 1.0 - smoothstep(${fade[0].toFixed(1)}, ${fade[1].toFixed(1)}, length(vViewPosition));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${color.map((v) => v.toFixed(3)).join(', ')}), clamp(inkLine * inkFade * ${strength.toFixed(3)} * uInkScale, 0.0, 1.0));
 }`,
     );
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|ink2-${width}-${strength}-${fade.join('-')}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|ink3-${width}-${strength}-${fade.join('-')}`;
 }
 
 /** True when a material was patched for ink (used by tests). */
 export function hasInk(mat: Material): boolean {
-  return mat.customProgramCacheKey().includes('|ink2-');
+  return mat.customProgramCacheKey().includes('|ink3-');
 }

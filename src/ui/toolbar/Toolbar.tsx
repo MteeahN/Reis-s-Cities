@@ -160,6 +160,7 @@ const DEMOLISH_FILTERS: { id: DemolishFilter; name: string; hint: string; icon: 
   { id: 'road', name: 'Yollar', hint: 'Yalnızca yol parçaları', icon: 'road' },
   { id: 'building', name: 'Binalar', hint: 'Yalnızca binalar', icon: 'building' },
   { id: 'prop', name: 'Süsler', hint: 'Yalnızca süs eşyaları (bank, çardak…)', icon: 'bench' },
+  { id: 'tree', name: 'Ağaçlar', hint: 'Yalnızca ağaçlar: tıklayın ya da basılı tutup sürükleyin, imlecin çevresindeki ağaçlar kesilir', icon: 'tree' },
   { id: 'powerline', name: 'Elektrik hatları', hint: 'Yalnızca elektrik hatları (yolun üzerindekiler dahil)', icon: 'power' },
   { id: 'pipe', name: 'Borular', hint: 'Yalnızca su boruları (su görünümü açılır)', icon: 'water' },
 ];

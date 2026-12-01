@@ -16,6 +16,9 @@ import type { Tool, ToolContext } from './Tool';
  * "all", a power line wins over the road under it when the cursor is on the
  * line, and pipes are picked only while they are visible (water view).
  */
+/** Reach of the tree filter: every tree this close to the cursor goes (drag to clear a strip). */
+const TREE_RADIUS = 5;
+
 export class DemolishTool implements Tool {
   readonly id = 'demolish' as const;
   private readonly preview = new RoadPreview();
@@ -23,6 +26,8 @@ export class DemolishTool implements Tool {
   private downX = 0;
   private downY = 0;
   filter: DemolishFilter = 'all';
+  /** Left button held with the tree filter: trees fall as the cursor passes. */
+  private felling = false;
 
   constructor(private readonly ctx: ToolContext) {
     ctx.overlay.add(this.preview.group);
@@ -71,6 +76,13 @@ export class DemolishTool implements Tool {
       const pipe = city.pipes.nearest(ground.x, ground.z, radius);
       return pipe ? { kind: 'pipe', id: pipe.id, name: LINE_TYPES.pipe.name, refund: city.lineRefund('pipe', pipe.id) } : null;
     };
+    if (f === 'tree') {
+      const n = city.world.vegetation.countNear(ground.x, ground.z, TREE_RADIUS);
+      // A potted tree (decoration) counts too.
+      const prop = city.propAt(ground.x, ground.z);
+      if (prop && getProp(prop.defId).id.includes('tree')) return { kind: 'prop', id: prop.id, name: getProp(prop.defId).name, refund: city.propRefund(prop.id) };
+      return n > 0 ? { kind: 'tree', id: Math.round(ground.x) * 100000 + Math.round(ground.z), name: n === 1 ? 'Ağaç' : `${n} ağaç`, refund: 0 } : null;
+    }
     if (f === 'powerline') return powerTarget(8);
     if (f === 'pipe') return pipeTarget(8);
     // A power line hangs above roads and lots: right on the line, the line is the target.
@@ -113,6 +125,11 @@ export class DemolishTool implements Tool {
       const e = city.roads.edges.get(t.id)!;
       mat.clearHover();
       this.preview.showPath(sampleBezier(city.roads.curveOf(e), 3).points, getRoadType(e.typeId).width + 1, 'demolish', this.ctx.world.heightAt);
+    } else if (t.kind === 'tree') {
+      const x = Math.floor(t.id / 100000);
+      const z = t.id % 100000;
+      this.preview.hide();
+      mat.setHover(x - TREE_RADIUS, z - TREE_RADIUS, x + TREE_RADIUS, z + TREE_RADIUS, 0xff4d4d);
     } else if (t.kind === 'prop') {
       const p = city.props.get(t.id)!;
       const r = getProp(p.defId).radius;
@@ -126,20 +143,38 @@ export class DemolishTool implements Tool {
   }
 
   onPointerMove(_p: PointerInfo, ground: Vector3 | null): void {
+    if (this.felling && ground) this.fell(ground);
     const t = this.find(ground);
     if (t?.kind === this.target?.kind && t?.id === this.target?.id) return;
     this.setTarget(t);
     if (t) this.highlight(t);
   }
 
-  onPointerDown(p: PointerInfo): void {
+  onPointerDown(p: PointerInfo, ground?: Vector3 | null): void {
     this.downX = p.x;
     this.downY = p.y;
+    if (this.filter === 'tree' && p.button === MouseButton.Left && ground) {
+      this.felling = true;
+      this.fell(ground);
+    }
+  }
+
+  /** Cuts the trees under the cursor (tree filter). */
+  private fell(ground: Vector3): void {
+    const n = this.ctx.city.cutTrees(ground.x, ground.z, TREE_RADIUS);
+    if (n > 0) this.ctx.events.emit('sfx', 'demolish');
   }
 
   onPointerUp(p: PointerInfo, ground: Vector3 | null): void {
+    if (this.felling) {
+      this.felling = false;
+      this.setTarget(null);
+      this.onPointerMove(p, ground);
+      if (this.filter === 'tree' && (!ground || !this.ctx.city.propAt(ground.x, ground.z))) return;
+    }
     if (p.button !== MouseButton.Left || Math.hypot(p.x - this.downX, p.y - this.downY) > 5) return;
     const t = this.find(ground);
+    if (t?.kind === 'tree') return;
     if (!t) {
       const hit = ground ? this.ctx.city.roads.nearestEdge(ground.x, ground.z, 4, true) : null;
       if (hit && getRoadType(hit.edge.typeId).playerBuildable === false) {
@@ -165,7 +200,7 @@ export class DemolishTool implements Tool {
   onKey(code: string): boolean {
     // Tab cycles the filter.
     if (code === 'Tab') {
-      const order: DemolishFilter[] = ['all', 'road', 'building', 'prop', 'powerline', 'pipe'];
+      const order: DemolishFilter[] = ['all', 'road', 'building', 'prop', 'tree', 'powerline', 'pipe'];
       this.setFilter(order[(order.indexOf(this.filter) + 1) % order.length]);
       return true;
     }

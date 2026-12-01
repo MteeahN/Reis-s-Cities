@@ -27,7 +27,7 @@
   --accent: var(--pencil);
   --accent-soft: var(--pencil-soft);
   --blue: var(--pencil);
-  --yellow: #a86f12;
+  --yellow: #8a5a00;
   --red: var(--red-pencil);
   --radius: 14px;
   --radius-sm: 9px;
@@ -579,4 +579,25 @@ input[type='checkbox'] {
 }
 .map-thumb {
   border: 1.5px solid var(--ink-2);
+}
+
+/* Warm warning colours readable on paper (the dark theme's pale yellows and pinks vanish on cream). */
+.notice.bad,
+.toast.error {
+  color: #a3271a;
+}
+.notice.warn,
+.warn-text,
+.toast.warning,
+.feed-kind.kind-request,
+.advice-level.level-medium {
+  color: #8a5a00;
+}
+.feed-kind.kind-complaint,
+.advice-level.level-high {
+  color: #b3261e;
+}
+.challenge-totals,
+.stars span.on {
+  color: #a8740c;
 }

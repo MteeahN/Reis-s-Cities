@@ -34,7 +34,8 @@ export class World {
   constructor(data: GeneratedWorld) {
     this.seed = data.seed;
     this.shape = new TerrainShape(data.seed, data.map, data.cover);
-    this.field = new Heightfield(data.heights);
+    // Its own copy: the city reshapes its ground (levelled lots, the terrain brush), the generated data stays as made.
+    this.field = new Heightfield(new Float32Array(data.heights));
     this.outer = new OuterGrid(data.outerAxis, data.outerHeights);
     this.grid = new WorldGrid(this.field, this.unlock);
     this.terrainMaterial = new TerrainMaterial(this.unlock);

@@ -273,13 +273,39 @@ export class TrafficModel {
     this.attachCache.delete(id);
   }
 
+  /** Flows saved with the city (they build up over time, so a loaded city goes on exactly as it was). */
+  private seedFlows: Map<string, number> | null = null;
+
+  /** The smoothed flow on each road direction: [edge, reverse, flow, …] (non-zero only). */
+  flowState(): number[] {
+    if (this.dirty) this.rebuild();
+    const out: number[] = [];
+    for (let l = 0; l < this.linkEdge.length; l++) if (this.linkFlow[l] !== 0) out.push(this.linkEdge[l], this.linkReverse[l], this.linkFlow[l]);
+    return out;
+  }
+
+  /** Puts saved flows back (see `flowState`). */
+  restoreFlows(state: number[]): void {
+    const m = new Map<string, number>();
+    for (let k = 0; k + 2 < state.length; k += 3) if (Number.isFinite(state[k + 2])) m.set(`${state[k]}:${state[k + 1]}`, state[k + 2]);
+    if (this.dirty || this.linkEdge.length === 0) {
+      this.seedFlows = m;
+      this.rebuild();
+      return;
+    }
+    // The network is built (routes kept): only the flows and the travel times they give.
+    for (let l = 0; l < this.linkEdge.length; l++) this.linkFlow[l] = m.get(`${this.linkEdge[l]}:${this.linkReverse[l]}`) ?? 0;
+    this.updateTimes();
+  }
+
   // ---------------------------------------------------------------- network
 
   private rebuild(): void {
     this.dirty = false;
     this.version++;
-    const old = new Map<string, number>();
-    for (let l = 0; l < this.linkEdge.length; l++) old.set(`${this.linkEdge[l]}:${this.linkReverse[l]}`, this.linkFlow[l]);
+    const old = this.seedFlows ?? new Map<string, number>();
+    this.seedFlows = null;
+    if (old.size === 0) for (let l = 0; l < this.linkEdge.length; l++) old.set(`${this.linkEdge[l]}:${this.linkReverse[l]}`, this.linkFlow[l]);
 
     this.nodeIds = [...this.roads.nodes.keys()];
     this.nodeIndex = new Map(this.nodeIds.map((id, i) => [id, i]));

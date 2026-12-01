@@ -423,9 +423,18 @@ function DemolishCard() {
       </div>
       {t ? (
         <>
-          <KV k={t.kind === 'road' ? 'Yol' : 'Bina'} v={t.name} />
-          <KV k="İade (%50)" v={formatMoney(t.refund)} cls="text-green" />
-          <p className="hint">Yıkmak için tıklayın.</p>
+          {t.kind === 'tree' ? (
+            <>
+              <KV k="Kesilecek" v={t.name} />
+              <p className="hint">Tıklayın ya da basılı tutup sürükleyin: imlecin çevresindeki ağaçlar kesilir (ücretsiz).</p>
+            </>
+          ) : (
+            <>
+              <KV k={t.kind === 'road' ? 'Yol' : t.kind === 'building' ? 'Bina' : 'Nesne'} v={t.name} />
+              <KV k="İade (%50)" v={formatMoney(t.refund)} cls="text-green" />
+              <p className="hint">Yıkmak için tıklayın.</p>
+            </>
+          )}
         </>
       ) : (
         <p className="hint">Yıkmak istediğiniz yolun veya binanın üzerine gelin.</p>

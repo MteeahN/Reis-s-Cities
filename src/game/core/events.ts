@@ -348,10 +348,10 @@ export interface BuildingPlanView {
 }
 
 /** What the bulldozer may pick: everything, or one kind only. */
-export type DemolishFilter = 'all' | 'road' | 'building' | 'powerline' | 'pipe' | 'prop';
+export type DemolishFilter = 'all' | 'road' | 'building' | 'powerline' | 'pipe' | 'prop' | 'tree';
 
 export interface DemolishTarget {
-  kind: 'road' | 'building' | 'powerline' | 'pipe' | 'prop';
+  kind: 'road' | 'building' | 'powerline' | 'pipe' | 'prop' | 'tree';
   id: number;
   name: string;
   refund: number;
