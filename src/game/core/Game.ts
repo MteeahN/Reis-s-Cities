@@ -75,6 +75,7 @@ import { Lighting } from '../rendering/Lighting';
 import { QualityManager, SHADOW_MAP_SIZE, type QualityLevel, type QualitySetting } from '../rendering/QualityManager';
 import { DayNightCycle } from '../rendering/DayNight';
 import { StreetFurniture } from '../rendering/StreetFurniture';
+import { GroundCover } from '../rendering/GroundCover';
 import { PostProcessing } from '../rendering/PostProcessing';
 import { Thumbnails } from '../rendering/Thumbnails';
 import type { ArchStyle } from '../data/styles';
@@ -181,6 +182,7 @@ export class Game {
   private quality!: QualityManager;
   private dayNight!: DayNightCycle;
   private furniture!: StreetFurniture;
+  private groundCover!: GroundCover;
   private post!: PostProcessing;
   readonly audio: AudioEngine;
   private settings: Settings;
@@ -266,6 +268,46 @@ export class Game {
     this.buildingRenderer = new BuildingRenderer(this.city.buildings);
     this.furniture = new StreetFurniture(this.city.roads, this.roadRenderer, this.world.heightAt);
     this.scene.add(this.roadRenderer.group, this.buildingRenderer.group, this.furniture.group);
+    // Grass tufts, wild flowers, shrubs and stones on open ground near the camera.
+    {
+      const city = this.city;
+      const N = GRID_CELLS;
+      this.groundCover = new GroundCover(
+        {
+          heightAt: this.world.heightAt,
+          slopeAt: (i, j) => this.world.field.cellSlope(i, j),
+          taken: (i, j) => {
+            if (i < 0 || j < 0 || i >= N || j >= N) return true;
+            const k = j * N + i;
+            return city.occupancy.road[k] > 0 || city.occupancy.building[k] !== 0 || city.farms.crop[k] > 0 || this.world.grid.isWater(i, j);
+          },
+        },
+        this.world.seed,
+      );
+      this.scene.add(this.groundCover.group);
+      const cover = this.groundCover;
+      city.buildings.onChange((c) => {
+        for (const b of [...c.added, ...c.removed]) cover.invalidate(b.i - 1, b.j - 1, b.i + b.w, b.j + b.d);
+      });
+      city.roads.onChange((c) => {
+        if (c.removed.length) cover.invalidate(0, 0, N, N);
+        for (const id of c.added) {
+          const e = city.roads.edges.get(id);
+          if (!e) continue;
+          let i0 = Infinity;
+          let j0 = Infinity;
+          let i1 = -Infinity;
+          let j1 = -Infinity;
+          for (const q of e.poly.points) {
+            i0 = Math.min(i0, Math.floor(q.x / CELL_SIZE) - 2);
+            j0 = Math.min(j0, Math.floor(q.z / CELL_SIZE) - 2);
+            i1 = Math.max(i1, Math.floor(q.x / CELL_SIZE) + 2);
+            j1 = Math.max(j1, Math.floor(q.z / CELL_SIZE) + 2);
+          }
+          cover.invalidate(i0, j0, i1, j1);
+        }
+      });
+    }
     this.zoneOverlay = new ZoneOverlay(this.city, this.world.terrainMaterial);
     this.scene.add(this.zoneOverlay.mesh);
     this.decor = new DecorRenderer(this.city, this.world.terrainMaterial, this.world.heightAt);
@@ -766,7 +808,9 @@ export class Game {
       this.updateAmbience();
     }
     this.world.vegetation.update(cam.position);
+    this.groundCover.update(this.cameraCtl.target.x, this.cameraCtl.target.z, this.cameraCtl.distance);
     this.world.water.update(dt);
+    this.world.terrainMaterial.tick(dt);
     this.tools.update(dt);
     this.roadRenderer.update();
     this.signals.update(dt * this.sim.speed);
@@ -2190,6 +2234,7 @@ export class Game {
   }
 
   dispose(): void {
+    this.groundCover?.dispose();
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.resizeObs?.disconnect();

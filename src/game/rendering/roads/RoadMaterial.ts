@@ -127,8 +127,14 @@ const BODY = /* glsl */ `
       col *= 1.0 - clamp(joint, 0.0, 1.0) * 0.28;
     }
     if (sw > 0.0) {
+      // A border of darker setts along the kerb, then the kerb stones (1 m long, with joints).
+      float fromKerb = x < sw ? sw - x : x - (uWidth - sw);
+      float edge = (1.0 - smoothstep(0.58, 0.62, fromKerb)) * step(0.0, fromKerb);
+      col *= 1.0 - edge * (0.12 + 0.22 * rdLine(fract(y / 0.5), 0.0, 0.06, fwidth(y)));
       float curb = rdLine(x, sw, 0.22, fw) + rdLine(x, uWidth - sw, 0.22, fw);
-      col = mix(col, vec3(0.42, 0.41, 0.39), clamp(curb, 0.0, 1.0));
+      vec3 kerbCol = vec3(0.46, 0.45, 0.43) * (0.92 + 0.12 * rdHash(vec2(floor(y), x < uWidth * 0.5 ? 1.0 : 2.0)));
+      kerbCol *= 1.0 - 0.35 * rdLine(fract(y), 0.0, 0.03, fwidth(y)) - 0.35 * rdLine(fract(y), 1.0, 0.03, fwidth(y));
+      col = mix(col, kerbCol, clamp(curb, 0.0, 1.0));
     }
     // Parking strips between the kerb and the lanes: bays marked every 6 m.
     float bay = uWidth - 2.0 * sw;

@@ -97,6 +97,29 @@ function carDetails(o: { w: number; front: number; back: number; lampY: number; 
   ];
 }
 
+/**
+ * Body sides: a dark sill, door shut lines, handles, the B-pillar between the
+ * side windows and dark wheel arches — what makes a box read as a car.
+ */
+function sideDetails(o: { w: number; front: number; back: number; sillY: number; beltY: number; pillarZ: number; roofY: number; glassW: number; wheelZ: [number, number]; wheelR: number }): Part[] {
+  const out: Part[] = [];
+  const len = o.front - o.back;
+  for (const side of [-1, 1]) {
+    const x = side * (o.w / 2 + 0.005);
+    out.push([0.05, 0.14, len * 0.62, side * (o.w / 2 - 0.01), o.sillY, (o.front + o.back) / 2 - 0.05, TRIM]);
+    // Shut lines of the front and rear doors.
+    for (const z of [o.pillarZ + 1.05, o.pillarZ, o.pillarZ - 0.95]) out.push([0.03, o.beltY - o.sillY - 0.08, 0.025, x, (o.beltY + o.sillY) / 2, z, GRILLE]);
+    // Handles.
+    out.push([0.05, 0.045, 0.18, side * (o.w / 2 + 0.02), o.beltY - 0.1, o.pillarZ + 0.22, RIM]);
+    out.push([0.05, 0.045, 0.18, side * (o.w / 2 + 0.02), o.beltY - 0.1, o.pillarZ - 0.72, RIM]);
+    // B-pillar splitting the side glass.
+    out.push([0.05, o.roofY - o.beltY - 0.04, 0.12, side * (o.glassW / 2 + 0.015), (o.roofY + o.beltY) / 2, o.pillarZ, 1]);
+    // Wheel arches.
+    for (const z of o.wheelZ) out.push([0.04, 0.16, o.wheelR * 2.3, side * (o.w / 2 + 0.003), o.wheelR * 2 + 0.06, z, TYRE]);
+  }
+  return out;
+}
+
 const truckWheels: Wheel[] = [
   { x: 1.0, z: 2.6, r: 0.5, w: 0.3 },
   { x: 1.0, z: -1.6, r: 0.5, w: 0.34 },
@@ -112,7 +135,10 @@ export function carModels(): BufferGeometry[] {
         { pts: [[1.18, 0.9], [0.42, 1.36], [-0.95, 1.38], [-1.62, 0.92]], w: 1.66, shade: GLASS },
         { pts: [[0.5, 1.31], [0.36, 1.43], [-0.95, 1.45], [-1.08, 1.33]], w: 1.62, shade: 1 },
       ],
-      carDetails({ w: 1.8, front: 2.26, back: -2.28, lampY: 0.68, tailY: 0.76, mirrorY: 0.98, mirrorZ: 0.95, bumperY: 0.38 }),
+      [
+        ...carDetails({ w: 1.8, front: 2.26, back: -2.28, lampY: 0.68, tailY: 0.76, mirrorY: 0.98, mirrorZ: 0.95, bumperY: 0.38 }),
+        ...sideDetails({ w: 1.8, front: 2.25, back: -2.28, sillY: 0.36, beltY: 0.9, pillarZ: -0.12, roofY: 1.36, glassW: 1.66, wheelZ: [1.35, -1.35], wheelR: 0.33 }),
+      ],
       pair(0.8, 1.35, -1.35, 0.33),
     ),
     // Hatchback: short nose, steep tailgate.
@@ -122,7 +148,10 @@ export function carModels(): BufferGeometry[] {
         { pts: [[0.92, 0.92], [0.22, 1.44], [-1.6, 1.46], [-1.85, 0.96]], w: 1.58, shade: GLASS },
         { pts: [[0.3, 1.39], [0.16, 1.51], [-1.58, 1.53], [-1.7, 1.4]], w: 1.54, shade: 1 },
       ],
-      carDetails({ w: 1.72, front: 1.94, back: -1.95, lampY: 0.7, tailY: 0.98, mirrorY: 1.0, mirrorZ: 0.7, bumperY: 0.38 }),
+      [
+        ...carDetails({ w: 1.72, front: 1.94, back: -1.95, lampY: 0.7, tailY: 0.98, mirrorY: 1.0, mirrorZ: 0.7, bumperY: 0.38 }),
+        ...sideDetails({ w: 1.72, front: 1.9, back: -1.95, sillY: 0.36, beltY: 0.94, pillarZ: -0.4, roofY: 1.44, glassW: 1.58, wheelZ: [1.2, -1.2], wheelR: 0.32 }),
+      ],
       pair(0.76, 1.2, -1.2, 0.32),
     ),
     // SUV: tall body, upright glass, roof rails.
@@ -134,6 +163,7 @@ export function carModels(): BufferGeometry[] {
       ],
       [
         ...carDetails({ w: 1.92, front: 2.34, back: -2.34, lampY: 0.92, tailY: 1.1, mirrorY: 1.22, mirrorZ: 1.15, bumperY: 0.5 }),
+        ...sideDetails({ w: 1.92, front: 2.3, back: -2.34, sillY: 0.5, beltY: 1.14, pillarZ: -0.3, roofY: 1.7, glassW: 1.78, wheelZ: [1.45, -1.45], wheelR: 0.4 }),
         [0.06, 0.06, 2.4, -0.7, 1.86, -0.6, TRIM],
         [0.06, 0.06, 2.4, 0.7, 1.86, -0.6, TRIM],
         [1.96, 0.16, 3.0, 0, 0.44, 0, TRIM],

@@ -182,11 +182,24 @@ export function variantCount(def: BuildingDef): number {
   return def.spec && !def.fixedLook ? PROCEDURAL_VARIANTS : 1;
 }
 
+/** Kerb stone around every lot. */
+const KERB = '#cfc6b2';
+
+/**
+ * The lot's base: a stone-kerbed slab reaching 1.5 m below the yard, so on
+ * sloping ground the lot reads as a levelled terrace (stone edge, no earth
+ * or gaps showing under its corners).
+ */
+function lotBase(def: BuildingDef): BuildingPart {
+  const [w, d] = def.footprint;
+  return { shape: 'box', size: [w * 8 - 0.06, 1.6, d * 8 - 0.06], pos: [0, -1.5, 0], color: KERB };
+}
+
 /** Parts of a variant: growables re-generate theirs from the spec; authored models have one look. */
 export function variantParts(def: BuildingDef, variant: number, arch: ArchStyle = 'modern'): BuildingPart[] {
-  if (!def.spec) return def.model;
-  if (variant === 0 && arch === 'modern') return def.model;
-  return proceduralParts(variant > 0 ? variantSpec(def.spec, variant) : def.spec, arch);
+  const parts = !def.spec || (variant === 0 && arch === 'modern') ? def.model : proceduralParts(variant > 0 ? variantSpec(def.spec, variant) : def.spec, arch);
+  // (the renderer's own pieces — construction sites, cranes — have no lot)
+  return def.id.startsWith('__') || !def.footprint ? parts : [lotBase(def), ...parts];
 }
 
 /**
@@ -776,6 +789,12 @@ float sfNoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (
     float joint = 1.0 - smoothstep(0.0, 0.06 + fwidth(u) * 2.0, min(j, 1.0 - j));
     float tone = 0.92 + 0.16 * sfHash(vec2(floor(u / 0.42 + row * 0.5), row));
     diffuseColor.rgb *= mix(1.0, shade * tone * (1.0 - 0.25 * joint), near);
+  } else if (ny >= 0.96 && diffuseColor.g > diffuseColor.r * 1.12 && diffuseColor.g > diffuseColor.b * 1.2) {
+    // Lawn: mown in stripes, with blades and darker clumps.
+    float stripe = step(0.5, fract(vSfPos.x / 3.2));
+    float blades = sfHash(floor(vSfPos.xz * 9.0));
+    float clump = sfNoise(vSfPos.xz * 0.45);
+    diffuseColor.rgb *= mix(1.0, (0.95 + 0.08 * stripe) * (0.9 + 0.14 * blades) * (0.9 + 0.16 * clump), near);
   } else if (ny >= 0.96) {
     diffuseColor.rgb *= mix(1.0, 0.92 + 0.12 * sfHash(floor(vSfPos.xz * 7.0)), near * 0.8);
   } else {
@@ -784,7 +803,7 @@ float sfNoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (
 }`,
       );
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|surface1-${roofs ? 'r' : 'w'}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|surface2-${roofs ? 'r' : 'w'}`;
 }
 
 let materials: { plain: MeshStandardMaterial; facade: MeshStandardMaterial } | null = null;

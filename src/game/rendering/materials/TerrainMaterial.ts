@@ -16,6 +16,8 @@ export interface TerrainUniforms {
   uGridOpacity: IUniform<number>;
   uHoverRect: IUniform<Vector4>;
   uHoverColor: IUniform<Color>;
+  /** 1 just after the highlight moved, fading to 0 (a little pop). */
+  uHoverPulse: IUniform<number>;
   uUnlockMask: IUniform<DataTexture>;
   /** Zone overlay (see ZoneOverlay): R zone, G zoneable, B built, A preview. */
   uZoneTex: IUniform<DataTexture>;
@@ -54,6 +56,7 @@ export class TerrainMaterial extends MeshStandardMaterial {
       uGridOpacity: { value: 0 },
       uHoverRect: { value: new Vector4(1, 1, 0, 0) },
       uHoverColor: { value: new Color(0x4fe3b0) },
+      uHoverPulse: { value: 0 },
       uUnlockMask: { value: mask },
       uZoneTex: { value: emptyZoneTex() },
       uZoneMode: { value: 0 },
@@ -91,14 +94,39 @@ export class TerrainMaterial extends MeshStandardMaterial {
     this.uniforms.uUnlockMask.value.needsUpdate = true;
   }
 
+  /** Where the highlight is heading (it slides there, see `tick`). */
+  private hoverTarget: Vector4 | null = null;
+
   setHover(minX: number, minZ: number, maxX: number, maxZ: number, color: Color | number): void {
-    this.uniforms.uHoverRect.value.set(minX, minZ, maxX, maxZ);
+    const shown = this.uniforms.uHoverRect.value;
+    const t = this.hoverTarget;
+    if (!t || shown.x > shown.z) {
+      // Appears where it is (no slide in from elsewhere), with a pop.
+      shown.set(minX, minZ, maxX, maxZ);
+      this.uniforms.uHoverPulse.value = 1;
+    } else if (t.x !== minX || t.y !== minZ || t.z !== maxX || t.w !== maxZ) {
+      this.uniforms.uHoverPulse.value = Math.max(this.uniforms.uHoverPulse.value, 0.55);
+    }
+    this.hoverTarget = (t ?? new Vector4()).set(minX, minZ, maxX, maxZ);
     if (typeof color === 'number') this.uniforms.uHoverColor.value.setHex(color);
     else this.uniforms.uHoverColor.value.copy(color);
   }
 
   clearHover(): void {
+    this.hoverTarget = null;
     this.uniforms.uHoverRect.value.set(1, 1, 0, 0);
+  }
+
+  /** Every frame: the highlight slides to its cell and its pop fades. */
+  tick(dt: number): void {
+    const t = this.hoverTarget;
+    if (t) {
+      const k = 1 - Math.exp(-dt * 24);
+      const v = this.uniforms.uHoverRect.value;
+      v.set(v.x + (t.x - v.x) * k, v.y + (t.y - v.y) * k, v.z + (t.z - v.z) * k, v.w + (t.w - v.w) * k);
+      if (Math.abs(v.x - t.x) + Math.abs(v.y - t.y) + Math.abs(v.z - t.z) + Math.abs(v.w - t.w) < 0.01) v.copy(t);
+    }
+    this.uniforms.uHoverPulse.value *= Math.exp(-dt * 7);
   }
 }
 
@@ -117,6 +145,7 @@ const float WATER = ${WATER_LEVEL.toFixed(2)};
 uniform float uGridOpacity;
 uniform vec4 uHoverRect;
 uniform vec3 uHoverColor;
+uniform float uHoverPulse;
 uniform sampler2D uUnlockMask;
 uniform sampler2D uZoneTex;
 uniform float uZoneMode;
@@ -245,6 +274,10 @@ const FRAGMENT_COLOR = /* glsl */ `
   float macro = rcNoise(p * 0.0042) * 0.65 + rcNoise(p * 0.017 + 3.7) * 0.35;
   vec3 meadow = mix(vec3(0.86, 1.06, 0.8), vec3(1.16, 1.03, 0.7), smoothstep(0.3, 0.75, macro));
   diffuseColor.rgb *= mix(vec3(1.0), meadow, grassy);
+  // Mottled turf: soft-edged darker blotches of thicker grass, a few metres across.
+  float blot = smoothstep(0.5, 0.6, rcNoise(p * 0.085 + rcNoise(p * 0.31) * 0.9));
+  float blot2 = smoothstep(0.55, 0.62, rcNoise(p * 0.21 + 5.3));
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.86, 0.78) * (1.0 - 0.05 * blot2), max(blot, blot2 * 0.6) * grassy);
   // Up close: blades of grass and a few flowers (faded out with distance, so no shimmer).
   float near = 1.0 - smoothstep(0.05, 0.3, length(fwidth(p)));
   if (near > 0.0 && grassy > 0.0) {
@@ -309,14 +342,34 @@ const FRAGMENT_EMISSIVE = /* glsl */ `
 {
   vec2 p = vWorldPos.xz;
   if (uHoverRect.x <= uHoverRect.z) {
-    vec2 ins2 = step(uHoverRect.xy, p) * step(p, uHoverRect.zw);
+    // The highlight swells a little as it pops in.
+    vec4 hr = uHoverRect + vec4(-1.0, -1.0, 1.0, 1.0) * uHoverPulse * 0.45;
+    vec2 ins2 = step(hr.xy, p) * step(p, hr.zw);
     float ins = ins2.x * ins2.y;
-    vec2 dmin = p - uHoverRect.xy;
-    vec2 dmax = uHoverRect.zw - p;
+    vec2 dmin = p - hr.xy;
+    vec2 dmax = hr.zw - p;
     float edgeD = min(min(dmin.x, dmin.y), min(dmax.x, dmax.y));
     float edgeW = fwidth(p.x) * 1.6 + 0.3;
     float edge = ins * (1.0 - smoothstep(0.0, edgeW, edgeD));
-    totalEmissiveRadiance += uHoverColor * (ins * 0.18 + edge * 0.85);
+    // A pale rim inside the edge, a faint fill.
+    float rim = ins * (1.0 - smoothstep(edgeW, edgeW + 0.5, edgeD)) * (1.0 - edge);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.95, 0.9), rim * 0.35 + ins * 0.06);
+    totalEmissiveRadiance += uHoverColor * (ins * 0.14 + edge * (0.85 + uHoverPulse * 0.8));
+    // Ink corner marks just outside each corner (like a selection frame on a drawing).
+    vec2 size = hr.zw - hr.xy;
+    float arm = clamp(min(size.x, size.y) * 0.28, 0.8, 2.6);
+    vec2 c0 = hr.xy - 0.35;
+    vec2 c1 = hr.zw + 0.35;
+    vec2 q = vec2(p.x < (hr.x + hr.z) * 0.5 ? p.x - c0.x : c1.x - p.x, p.y < (hr.y + hr.w) * 0.5 ? p.y - c0.y : c1.y - p.y);
+    float lw = fwidth(p.x) * 2.2 + 0.2;
+    float markX = step(0.0, q.x) * step(q.x, arm) * (1.0 - smoothstep(0.0, lw, abs(q.y)));
+    float markY = step(0.0, q.y) * step(q.y, arm) * (1.0 - smoothstep(0.0, lw, abs(q.x)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.035, 0.05), max(markX, markY));
+    // The cell grid shows faintly around the cursor, fading out with distance.
+    vec2 hc = (hr.xy + hr.zw) * 0.5;
+    float around = 1.0 - smoothstep(max(size.x, size.y) * 0.5 + 4.0, max(size.x, size.y) * 0.5 + 26.0, length(p - hc));
+    float gl = rcGridLine(p / CELL) * (1.0 - smoothstep(0.3, 0.85, max(fwidth(p.x / CELL), fwidth(p.y / CELL))));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.97, 1.0), gl * around * 0.4);
   }
   float e = max(2.0, fwidth(p.x) * 1.5);
   float c = rcUnlocked(p);
