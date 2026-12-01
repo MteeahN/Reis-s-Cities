@@ -15,7 +15,6 @@ import { DecorTool } from './DecorTool';
 import { TransitTool } from './TransitTool';
 import { FieldTool } from './FieldTool';
 import { MetroTool } from './MetroTool';
-import { DisasterTool } from './DisasterTool';
 import type { Tool, ToolContext } from './Tool';
 
 /** Routes pointer/key input to the single active tool. */
@@ -38,7 +37,6 @@ export class ToolManager implements InputListener {
   readonly transit: TransitTool;
   readonly field: FieldTool;
   readonly metro: MetroTool;
-  readonly disaster: DisasterTool;
   private active: Tool;
   private readonly tools: Record<ToolId, Tool>;
 
@@ -61,7 +59,6 @@ export class ToolManager implements InputListener {
     this.transit = new TransitTool(ctx);
     this.field = new FieldTool(ctx);
     this.metro = new MetroTool(ctx);
-    this.disaster = new DisasterTool(ctx);
     this.tools = {
       select: this.select,
       road: this.road,
@@ -81,7 +78,6 @@ export class ToolManager implements InputListener {
       transit: this.transit,
       field: this.field,
       metro: this.metro,
-      disaster: this.disaster,
     };
     this.active = this.select;
     this.active.activate();

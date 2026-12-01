@@ -8,19 +8,66 @@ import { needsGrade, type Look } from './Looks';
 
 /** Saturation, contrast and tint on the final (display) colours. */
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uTint: { value: [0, 0, 0] } },
+  uniforms: { tDiffuse: { value: null }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uTint: { value: [0, 0, 0] }, uPaper: { value: 0 }, uRes: { value: new Vector2(1, 1) } },
   vertexShader: `varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform sampler2D tDiffuse;
 uniform float uSaturation;
 uniform float uContrast;
 uniform vec3 uTint;
+uniform float uPaper;
+uniform vec2 uRes;
 varying vec2 vUv;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
-  vec4 c = texture2D(tDiffuse, vUv);
-  float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec2 px = vUv * uRes;
+  // A hand's wobble: lines and edges waver a little, like drawn by hand.
+  vec2 wob = (vec2(vnoise(px * 0.018), vnoise(px * 0.018 + 17.3)) - 0.5) * 2.2 * uPaper / uRes;
+  vec4 c = texture2D(tDiffuse, vUv + wob);
+  float l = luma(c.rgb);
   vec3 col = mix(vec3(l), c.rgb, uSaturation);
   col = (col - 0.5) * uContrast + 0.5 + uTint;
+  if (uPaper > 0.0) {
+    vec2 t = 1.0 / uRes;
+    // Pencil lines where the picture changes sharply (Sobel on brightness).
+    float tl = luma(texture2D(tDiffuse, vUv + wob + vec2(-t.x, t.y)).rgb);
+    float tc = luma(texture2D(tDiffuse, vUv + wob + vec2(0.0, t.y)).rgb);
+    float tr = luma(texture2D(tDiffuse, vUv + wob + vec2(t.x, t.y)).rgb);
+    float ml = luma(texture2D(tDiffuse, vUv + wob + vec2(-t.x, 0.0)).rgb);
+    float mr = luma(texture2D(tDiffuse, vUv + wob + vec2(t.x, 0.0)).rgb);
+    float bl = luma(texture2D(tDiffuse, vUv + wob + vec2(-t.x, -t.y)).rgb);
+    float bc = luma(texture2D(tDiffuse, vUv + wob + vec2(0.0, -t.y)).rgb);
+    float br = luma(texture2D(tDiffuse, vUv + wob + vec2(t.x, -t.y)).rgb);
+    float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
+    float gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
+    float edge = smoothstep(0.12, 0.42, length(vec2(gx, gy)));
+    // Watercolour: colours flatten into a few washes and pale towards the paper.
+    vec3 washed = floor(col * 7.0 + 0.5) / 7.0;
+    col = mix(col, washed, 0.35);
+    vec3 paper = vec3(0.965, 0.94, 0.875);
+    float grain = vnoise(px * 0.9) * 0.55 + vnoise(px * 0.23) * 0.45;
+    float fibres = vnoise(vec2(px.x * 0.05, px.y * 1.3));
+    col = mix(paper, col, 0.8) * (0.95 + 0.07 * grain) - 0.025 * fibres;
+    // Pencil hatching in the shadows: one direction, crossed where it is darker.
+    vec3 pencil = vec3(0.24, 0.22, 0.2);
+    float d1 = fract((px.x + px.y) / 6.0);
+    float d2 = fract((px.x - px.y) / 6.0);
+    float jitter = vnoise(px * 0.08) * 0.25;
+    float h1 = (1.0 - smoothstep(0.08, 0.22, abs(d1 - 0.5 + jitter * 0.4) - 0.3)) * (1.0 - smoothstep(0.34, 0.5, l));
+    float h2 = (1.0 - smoothstep(0.08, 0.22, abs(d2 - 0.5 - jitter * 0.4) - 0.3)) * (1.0 - smoothstep(0.16, 0.3, l));
+    col = mix(col, pencil, clamp(h1 * 0.22 + h2 * 0.22, 0.0, 0.4) * uPaper);
+    col = mix(col, pencil, edge * 0.55 * uPaper);
+    // Paper darkens a touch towards the corners.
+    vec2 q = vUv - 0.5;
+    col *= 1.0 - dot(q, q) * 0.28 * uPaper;
+  }
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
 }`,
 };
@@ -86,6 +133,8 @@ export class PostProcessing {
     this.grade.uniforms.uSaturation.value = this.look.saturation;
     this.grade.uniforms.uContrast.value = this.look.contrast;
     this.grade.uniforms.uTint.value = this.look.tint;
+    this.grade.uniforms.uPaper.value = this.look.paper ?? 0;
+    this.grade.uniforms.uRes.value.set(this.width * this.renderer.getPixelRatio(), this.height * this.renderer.getPixelRatio());
   }
 
   setSize(w: number, h: number): void {
@@ -95,6 +144,7 @@ export class PostProcessing {
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(w, h);
     }
+    this.grade?.uniforms.uRes.value.set(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
   }
 
   /** @param night 0–1: lowers the threshold and raises the strength after dark. */

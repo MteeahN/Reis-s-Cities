@@ -93,6 +93,15 @@ class InstancePool {
     this.sync();
   }
 
+  /** Moves an instance (construction: the building rising). */
+  setMatrix(id: number, matrix: Matrix4): void {
+    const idx = this.indexOf.get(id);
+    if (idx === undefined) return;
+    this.mesh.setMatrixAt(idx, matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.boundingSphere = null;
+  }
+
   setColor(id: number, color: Color): void {
     const idx = this.indexOf.get(id);
     if (idx === undefined) return;
@@ -133,11 +142,15 @@ const TINTS = [0xffffff, 0xfff1e0, 0xe8f0ff, 0xfff8d6, 0xf6e6e6, 0xe9f5e4].map((
 const WHITE = new Color(0xffffff);
 const ABANDONED = new Color(0x77736c);
 const BURNING = new Color(0xff6a2a);
+/** A building going up: a touch paler (fresh render, no paint yet). */
+const CONSTRUCTION = new Color(0xece6dc);
+
+/** Builds go fast at first (foundations, frame), then slow (fitting out). */
+const easeBuild = (p: number) => Math.min(1, Math.max(0.03, 1 - (1 - p) * (1 - p)));
 
 /** Unit construction site (one 8×8 m cell); scaled to the lot per instance. */
 const SITE_PARTS: BuildingPart[] = [
   { shape: 'box', size: [7.6, 0.25, 7.6], pos: [0, 0, 0], color: '#8a6f52' },
-  { shape: 'box', size: [5.2, 2.2, 5.2], pos: [0, 0.25, -0.6], color: '#a8a39a' },
   { shape: 'cylinder', size: [0.18, 6, 0.18], pos: [-3, 0.25, -3.4], color: '#d9a531', segments: 5 },
   { shape: 'cylinder', size: [0.18, 6, 0.18], pos: [3, 0.25, -3.4], color: '#d9a531', segments: 5 },
   { shape: 'cylinder', size: [0.18, 6, 0.18], pos: [-3, 0.25, 2.2], color: '#d9a531', segments: 5 },
@@ -147,6 +160,29 @@ const SITE_PARTS: BuildingPart[] = [
   { shape: 'box', size: [1.4, 0.9, 1], pos: [2.4, 0.25, 3], color: '#c2c0ba' },
 ];
 const SITE_DEF = { id: '__construction_site', model: SITE_PARTS } as unknown as BuildingDef;
+
+/** Tower crane: a lattice mast (unit height, stretched to the building) and a turning jib with its cab. */
+const MAST_DEF = { id: '__crane_mast', model: [{ shape: 'box', size: [1, 1, 1], pos: [0, 0, 0], color: '#e0a321' }] as BuildingPart[] } as unknown as BuildingDef;
+const JIB_DEF = {
+  id: '__crane_jib',
+  model: [
+    { shape: 'box', size: [16, 0.7, 0.7], pos: [5.5, 0, 0], color: '#e0a321' },
+    { shape: 'box', size: [5, 0.6, 0.6], pos: [-4.5, 0, 0], color: '#e0a321' },
+    { shape: 'box', size: [2.2, 1.4, 1.2], pos: [-6.2, -1.4, 0], color: '#7a7f86' },
+    { shape: 'box', size: [1.4, 1.3, 1.4], pos: [0.4, -1.3, 0], color: '#3f4448' },
+    { shape: 'pyramid', size: [1, 2.6, 1], pos: [0, 0.7, 0], color: '#e0a321' },
+    { shape: 'box', size: [0.05, 4, 0.05], pos: [10, -4, 0], color: '#2b2e31' },
+    { shape: 'box', size: [0.5, 0.4, 0.5], pos: [10, -4.4, 0], color: '#d93636' },
+  ] as BuildingPart[],
+} as unknown as BuildingDef;
+
+/** How far along a construction looks (smoothed between the simulation's steps). */
+interface Rising {
+  shown: number;
+  height: number;
+  /** Crane turning phase (radians). */
+  phase: number;
+}
 
 interface PoolSet {
   all: InstancePool[];
@@ -169,6 +205,11 @@ export class BuildingRenderer {
   private litFn: ((b: PlacedBuilding) => number) | null = null;
   private readonly foundation: InstancePool;
   private readonly site: InstancePool;
+  private readonly mast: InstancePool;
+  private readonly jib: InstancePool;
+  /** Buildings under construction and how far up they are drawn. */
+  private readonly rising = new Map<number, Rising>();
+  private time = 0;
   private readonly foundationGeo = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   private readonly foundationMat = new MeshStandardMaterial({ color: 0x9c968a, roughness: 0.95 });
   private readonly unsub: () => void;
@@ -180,6 +221,8 @@ export class BuildingRenderer {
     const mats = buildingMaterials();
     this.mats = mats;
     this.site = new InstancePool(buildingGeometry(SITE_DEF, 0, false).plain!, mats.plain, this.group, 16);
+    this.mast = new InstancePool(buildingGeometry(MAST_DEF, 0, false).plain!, mats.plain, this.group, 8);
+    this.jib = new InstancePool(buildingGeometry(JIB_DEF, 0, false).plain!, mats.plain, this.group, 8);
     this.foundation = new InstancePool(this.foundationGeo, this.foundationMat, this.group, 32);
     // Render what already exists, then follow changes.
     this.handle({ added: [...registry.items.values()], removed: [] });
@@ -238,13 +281,25 @@ export class BuildingRenderer {
     for (const b of c.removed) {
       for (const pool of this.poolsOf(b)?.all ?? []) pool.remove(b.id);
       this.site.remove(b.id);
+      this.mast.remove(b.id);
+      this.jib.remove(b.id);
       this.foundation.remove(b.id);
     }
+    for (const b of c.removed) if (!c.added.some((a) => a.id === b.id && a.state === 'construction')) this.rising.delete(b.id);
     for (const b of c.added) {
       const def = getBuilding(b.defId);
       if (b.state === 'construction') {
-        const m = BuildingRenderer.modelMatrix(b, new Matrix4(), new Vector3(def.footprint[0], 1, def.footprint[1]));
-        this.site.add(b.id, m, WHITE);
+        // The site, and the building itself rising out of it (see update).
+        const r = this.rising.get(b.id) ?? { shown: b.progress, height: this.heightOf(b), phase: (b.id * 2.3) % (Math.PI * 2) };
+        this.rising.set(b.id, r);
+        this.site.add(b.id, this.siteMatrix(b, r), WHITE);
+        const set = this.poolsOf(b);
+        const m = this.risingMatrix(b, r);
+        for (const pool of set?.all ?? []) pool.add(b.id, m, CONSTRUCTION);
+        if (r.height > 7) {
+          this.mast.add(b.id, this.mastMatrix(b, r), WHITE);
+          this.jib.add(b.id, this.jibMatrix(b, r), WHITE);
+        }
       } else {
         const m = BuildingRenderer.modelMatrix(b);
         const color = this.colorFor(b);
@@ -266,6 +321,67 @@ export class BuildingRenderer {
         );
         this.foundation.add(b.id, f, WHITE);
       }
+    }
+  }
+
+  /** Height of a building's model (m). */
+  private heightOf(b: PlacedBuilding): number {
+    const def = getBuilding(b.defId);
+    const style = def.spec ? (b.style ?? 'modern') : 'modern';
+    return buildingGeometry(def, BuildingRenderer.variantOf(b), true, style).height;
+  }
+
+  /** The finished model, sunk into the ground by what is not built yet. */
+  private risingMatrix(b: PlacedBuilding, r: Rising): Matrix4 {
+    const m = BuildingRenderer.modelMatrix(b);
+    m.elements[13] -= (1 - easeBuild(r.shown)) * (r.height + 0.4);
+    return m;
+  }
+
+  /** Scaffold around the lot, as high as the building has risen (and a little more). */
+  private siteMatrix(b: PlacedBuilding, r: Rising): Matrix4 {
+    const def = getBuilding(b.defId);
+    const up = Math.max(0.35, (easeBuild(r.shown) * r.height + 1.5) / 6);
+    return BuildingRenderer.modelMatrix(b, new Matrix4(), new Vector3(def.footprint[0], Math.min(up, Math.max(1, r.height / 6 + 0.25)), def.footprint[1]));
+  }
+
+  private craneBase(b: PlacedBuilding): Vector3 {
+    const def = getBuilding(b.defId);
+    // At the back corner of the lot.
+    return new Vector3(-def.footprint[0] * 4 + 1.2, 0, -def.footprint[1] * 4 + 1.2);
+  }
+
+  private mastMatrix(b: PlacedBuilding, r: Rising): Matrix4 {
+    const base = BuildingRenderer.modelMatrix(b);
+    const h = r.height + 6;
+    return base.multiply(new Matrix4().compose(this.craneBase(b), new Quaternion(), new Vector3(1, h, 1)));
+  }
+
+  private jibMatrix(b: PlacedBuilding, r: Rising): Matrix4 {
+    const base = BuildingRenderer.modelMatrix(b);
+    const p = this.craneBase(b).setY(r.height + 6);
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), r.phase + Math.sin(this.time * 0.35 + r.phase) * 1.2);
+    return base.multiply(new Matrix4().compose(p, turn, new Vector3(1, 1, 1)));
+  }
+
+  /**
+   * Construction animation, every frame: the building rises smoothly towards
+   * how far the works have got, the scaffold climbs with it and the crane
+   * swings its jib to and fro.
+   */
+  update(dt: number): void {
+    if (this.rising.size === 0) return;
+    this.time += dt;
+    for (const [id, r] of this.rising) {
+      const b = this.registry.items.get(id);
+      if (!b || b.state !== 'construction') continue;
+      // Ease towards the simulation's progress, and creep on between its steps.
+      const target = Math.min(1, b.progress + 0.02);
+      r.shown += (target - r.shown) * Math.min(1, dt * 1.5);
+      const m = this.risingMatrix(b, r);
+      for (const pool of this.poolsOf(b)?.all ?? []) pool.setMatrix(id, m);
+      this.site.setMatrix(id, this.siteMatrix(b, r));
+      if (r.height > 7) this.jib.setMatrix(id, this.jibMatrix(b, r));
     }
   }
 

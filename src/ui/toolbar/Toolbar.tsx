@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { DISASTERS } from '../../game/systems/Disasters';
 import { CROPS, FARMHOUSE_ID, PLOW_COST } from '../../game/data/farm';
 import { styleOpensAt } from '../../game/data/stories';
 import type { DecorToolState, DemolishFilter, PaintToolState, RoadMode, TerrainToolState, ToolId, TrafficToolMode, ZoneToolState } from '../../game/core/events';
@@ -46,7 +45,6 @@ const TOOLS: ToolEntry[] = [
   { id: 'traffic', label: 'Trafik', icon: 'traffic', tool: 'traffic', hotkey: 'K' },
   { id: 'transit', label: 'Otobüs', icon: 'bus', tool: 'transit', hotkey: 'O' },
   { id: 'metro', label: 'Metro', icon: 'junction', tool: 'metro' },
-  { id: 'disaster', label: 'Afetler', icon: 'warning', tool: 'disaster' },
   { id: 'move', label: 'Taşı', icon: 'move', tool: 'move', hotkey: 'M' },
   { id: 'demolish', label: 'Yıkım', icon: 'demolish', tool: 'demolish', hotkey: 'X' },
 ];
@@ -268,29 +266,6 @@ function TransitPicker() {
         <div>bilet {formatMoney(Math.round(t.faresPerDay))}/gün · işletme {formatMoney(Math.round(t.upkeepPerDay))}/gün</div>
         <div className="transit-hint">{st.hint ?? (st.mode === 'line' && st.draft.length ? `${st.draft.length} durak seçildi` : '')}</div>
       </div>
-    </div>
-  );
-}
-
-/** Disasters: which one, where (a click), and whether they may also strike on their own. */
-function DisasterPicker() {
-  const st = useGameStore((s) => s.disasterTool);
-  const random = useGameStore((s) => s.settings.gameplay.randomDisasters);
-  return (
-    <div className="subtoolbar panel" data-testid="disaster-picker">
-      <div className="mode-group row" role="group" aria-label="Afet">
-        {DISASTERS.map((d) => (
-          <button key={d.id} className={`mode-btn ${st.kind === d.id ? 'active' : ''}`} onClick={() => getGame()?.setDisasterTool({ kind: d.id })} title={d.description} data-testid={`disaster-${d.id}`}>
-            {d.name}
-          </button>
-        ))}
-      </div>
-      <div className="divider vertical" />
-      <label className="toggle small" title="Afetler arada bir kendiliğinden de olsun (yaklaşık 45 günde bir, 300 nüfustan sonra; yaratıcı modda olmaz)">
-        <input type="checkbox" checked={random} onChange={() => getGame()?.setGameplay({ randomDisasters: !random })} data-testid="random-disasters" />
-        <span>Rastgele afetler</span>
-      </label>
-      <span className="muted small text-red">Haritaya tıklayın: afet orada başlar · geri alınamaz</span>
     </div>
   );
 }
@@ -963,7 +938,6 @@ export function Toolbar() {
       {tool === 'paint' && <PaintPicker />}
       {tool === 'field' && <FieldPicker />}
       {tool === 'metro' && <MetroPicker />}
-      {tool === 'disaster' && <DisasterPicker />}
       {tool === 'transit' && <TransitPicker />}
       {tool === 'decor' && <DecorPicker />}
       {(tool === 'power' || tool === 'powerline') && <InfraPicker group="power" lineKind="power" />}

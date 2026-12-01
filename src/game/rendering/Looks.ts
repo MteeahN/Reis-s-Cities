@@ -6,7 +6,7 @@
  * costs nothing; the others add one cheap full-screen pass.
  */
 
-export type LookId = 'standard' | 'soft' | 'gloomy' | 'vivid';
+export type LookId = 'sketch' | 'standard' | 'soft' | 'gloomy' | 'vivid';
 
 export interface Look {
   id: LookId;
@@ -25,9 +25,12 @@ export interface Look {
   contrast: number;
   /** Added to the final colour (small, signed): warm > 0 red, cool > 0 blue. */
   tint: [number, number, number];
+  /** Drawn on paper (0: off, 1: full): paper tone and grain, washed colours, pencil edges, hatched shadows, a hand's wobble. */
+  paper?: number;
 }
 
 export const LOOKS: readonly Look[] = [
+  { id: 'sketch', name: 'Kağıt çizimi', description: 'Şehir, plan kâğıdına kalem ve suluboyayla çizilmiş gibi: kâğıt dokusu, kurşun kalem çizgileri, taranmış gölgeler.', sun: 0.95, sky: 1.2, exposure: 1.04, fogTint: 0xf2ead8, fogMix: 0.55, fogNear: 0.85, ink: 1.45, saturation: 0.72, contrast: 0.96, tint: [0.01, 0.006, -0.004], paper: 1 },
   { id: 'standard', name: 'Standart', description: 'Oyunun olağan görünümü.', sun: 1, sky: 1, exposure: 1, fogTint: 0xbfd3e2, fogMix: 0, fogNear: 1, ink: 1, saturation: 1, contrast: 1, tint: [0, 0, 0] },
   { id: 'soft', name: 'Yumuşak', description: 'Sıcak, yumuşak ışık; gölgeler hafif, çizgiler ince.', sun: 0.82, sky: 1.25, exposure: 1.06, fogTint: 0xf1e2cf, fogMix: 0.35, fogNear: 0.8, ink: 0.55, saturation: 0.92, contrast: 0.9, tint: [0.025, 0.012, -0.01] },
   { id: 'gloomy', name: 'Kasvetli', description: 'Bulutlu, soğuk ve soluk bir gün.', sun: 0.45, sky: 0.95, exposure: 0.9, fogTint: 0x9aa4ad, fogMix: 0.7, fogNear: 0.45, ink: 0.85, saturation: 0.62, contrast: 1.05, tint: [-0.012, -0.004, 0.02] },
@@ -37,4 +40,4 @@ export const LOOKS: readonly Look[] = [
 export const getLook = (id: LookId): Look => LOOKS.find((l) => l.id === id) ?? LOOKS[0];
 
 /** Does the look need the grading pass? */
-export const needsGrade = (l: Look): boolean => l.saturation !== 1 || l.contrast !== 1 || l.tint.some((v) => v !== 0);
+export const needsGrade = (l: Look): boolean => l.saturation !== 1 || l.contrast !== 1 || l.tint.some((v) => v !== 0) || (l.paper ?? 0) > 0;

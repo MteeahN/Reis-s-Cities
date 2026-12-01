@@ -1,5 +1,4 @@
 import { archStyleAt, archStyleIndex, type ArchStyle } from '../data/styles';
-import { Disasters } from './Disasters';
 import { Metro, METRO_STATION_ID, TUNNEL_COST } from '../simulation/Metro';
 import { Farms, type Farmhouse } from './Farms';
 import { FARMHOUSE_ID, MAX_FIELD_SLOPE, PLOW_COST } from '../data/farm';
@@ -81,28 +80,7 @@ export class City {
   readonly farms = new Farms();
   /** Metro lines (stations are buildings). */
   readonly metro = new Metro();
-  /** Disasters playing out (fire, earthquake, tornado, meteor, flood). */
-  readonly disasters: Disasters = new Disasters(this);
 
-  /** A disaster wipes a building away (no refund); grown ones leave their lot to regrow. */
-  wreckBuilding(id: number): void {
-    const b = this.buildings.items.get(id);
-    if (!b) return;
-    if (b.zone) return this.removeGrowable(id);
-    this.occupancy.clearBuilding(id, b.cells);
-    this.buildings.remove(id);
-  }
-
-  /** Trees and decorations in a circle are swept away. */
-  clearDisasterArea(x: number, z: number, r: number): void {
-    this.world.vegetation.clearWhere(x - r, z - r, x + r, z + r, (px, pz) => Math.hypot(px - x, pz - z) <= r);
-    this.clearPropsWhere((p) => Math.hypot(p.x - x, p.z - z) <= r);
-  }
-
-  /** A meteor's crater: a bowl dug into the ground (roads and buildings left to the impact itself). */
-  craterAt(x: number, z: number, r: number): void {
-    for (let n = 0; n < 6; n++) this.editTerrain('lower', x, z, r, 1.4, 0, true);
-  }
   /** Airport traffic today (null: no working airport). */
   airport: { passengers: number; visitors: number } | null = null;
 
@@ -598,7 +576,7 @@ export class City {
    * cells that end up under water lose their zoning. Returns the vertices
    * changed, or an error.
    */
-  editTerrain(op: TerrainOp, x: number, z: number, radius: number, amount: number, target = 0, free = false): { changed: number; error: string | null } {
+  editTerrain(op: TerrainOp, x: number, z: number, radius: number, amount: number, target = 0): { changed: number; error: string | null } {
     const field = this.world.field;
     const h = field.heights;
     const V = field.verts;
@@ -666,7 +644,7 @@ export class City {
       }
     }
     if (next.size === 0) return { changed: 0, error: locked ? 'Yol, bina ya da satın alınmamış arazi değiştirilemez' : null };
-    const cost = free ? 0 : Math.round(volume * TERRAIN_PRICE);
+    const cost = Math.round(volume * TERRAIN_PRICE);
     if (!this.treasury.canAfford(cost)) return { changed: 0, error: 'Yetersiz bütçe' };
     if (cost > 0) this.treasury.spend(cost, 'infra');
     const stroke = this.terrainStroke;

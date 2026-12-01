@@ -1,5 +1,4 @@
 import type { ArchStyle } from '../data/styles';
-import type { DisasterKind } from '../systems/Disasters';
 import type { FarmStats } from '../systems/Farms';
 import type { StoryView } from '../systems/Story';
 import type { ChallengeView } from '../systems/Challenge';
@@ -22,7 +21,7 @@ import type { StatsSample } from '../systems/StatsHistory';
 import type { FollowState } from '../rendering/VehicleRenderer';
 import type { DecreeView } from '../systems/Decrees';
 
-export type ToolId = 'select' | 'road' | 'building' | 'demolish' | 'zone' | 'power' | 'water' | 'services' | 'powerline' | 'pipe' | 'traffic' | 'move' | 'terrain' | 'paint' | 'decor' | 'transit' | 'field' | 'metro' | 'disaster';
+export type ToolId = 'select' | 'road' | 'building' | 'demolish' | 'zone' | 'power' | 'water' | 'services' | 'powerline' | 'pipe' | 'traffic' | 'move' | 'terrain' | 'paint' | 'decor' | 'transit' | 'field' | 'metro';
 
 /** Transit tool: placing stops or drawing a line (stops picked so far). */
 export interface TransitToolState {
@@ -84,10 +83,6 @@ export interface TransitView {
 }
 
 /** Ground paint brush: paint id (0 erases) and radius (m). */
-export interface DisasterToolState {
-  kind: DisasterKind;
-}
-
 export interface MetroToolState {
   /** Stations picked so far, in order. */
   picked: number[];
@@ -394,7 +389,6 @@ export type GameEvents = {
   paintTool: PaintToolState;
   fieldTool: FieldToolState;
   metroTool: MetroToolState;
-  disasterTool: DisasterToolState;
   metro: MetroView;
   /** Fields, how many are worked, and their sales. */
   farms: FarmStats;

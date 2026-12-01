@@ -1,7 +1,4 @@
 import { bezierTangent } from '../entities/road/curve';
-import { DISASTERS, type DisasterKind, type DisasterReport } from '../systems/Disasters';
-import { DisasterRenderer } from '../rendering/DisasterRenderer';
-import type { DisasterToolState } from './events';
 import { DriveController } from '../camera/DriveController';
 import { carModels, vehicleMaterial } from '../rendering/VehicleModels';
 import { BoxGeometry, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
@@ -163,9 +160,6 @@ export class Game {
   fields!: FieldRenderer;
   metroRenderer!: MetroRenderer;
   planes!: AirportRenderer;
-  disasterView!: DisasterRenderer;
-  private disasterTally: DisasterReport = { destroyed: 0, damaged: 0, burning: 0, evicted: 0 };
-  private disasterFlush = 0;
   private transitRenderer!: TransitRenderer;
   private transitSeen = -1;
   /** First-person walking (null: the city camera). */
@@ -282,8 +276,6 @@ export class Game {
     this.scene.add(this.metroRenderer.group);
     this.planes = new AirportRenderer(this.city);
     this.scene.add(this.planes.group);
-    this.disasterView = new DisasterRenderer(this.city.disasters, this.world.heightAt);
-    this.scene.add(this.disasterView.group);
     this.powerLineRenderer = new PowerLineRenderer(this.city.powerLines, this.world.heightAt);
     this.pipeRenderer = new PipeRenderer(this.city.pipes, this.world.heightAt);
     this.scene.add(this.pipeRenderer.group);
@@ -373,7 +365,6 @@ export class Game {
       setTransitRoutes: (on) => this.transitRenderer.setRoutesVisible(on),
       setMetroVisible: (on) => this.metroRenderer.setVisible(on),
       onMetroChange: () => this.emitMetro(),
-      triggerDisaster: (kind, x, z) => this.triggerDisaster(kind, x, z),
       tick: () => this.sim.tick,
       roadInfo: (id) => this.roadInfo(id),
       buildingInfo: (id) => this.buildingInfo(id),
@@ -572,7 +563,6 @@ export class Game {
       this.events.emit('history', this.history.samples.slice());
       this.measureChallenge(st, m);
       this.measureStory(st, m);
-      this.maybeRandomDisaster(st.total);
       this.measureCareer(st);
     }
     const ctx = this.achievementContext();
@@ -606,42 +596,6 @@ export class Game {
       commercial: st.buildingsByZone.commercial,
       industrial: st.buildingsByZone.industrial,
     };
-  }
-
-  /** The disaster tool: start one where the player clicked. */
-  triggerDisaster(kind: DisasterKind, x: number, z: number): void {
-    const res = this.city.disasters.start(kind, x, z);
-    if (res.error) {
-      this.events.emit('toast', { kind: 'warning', text: res.error });
-      return;
-    }
-    this.events.emit('sfx', 'error');
-    const name = DISASTERS.find((d) => d.id === kind)!.name;
-    this.events.emit('toast', { kind: 'error', text: `${name}!` });
-    this.reportDisaster(res.report, true);
-  }
-
-  setDisasterTool(patch: Partial<DisasterToolState>): void {
-    this.tools.disaster.setState(patch);
-  }
-
-  private reportDisaster(r: DisasterReport, start: boolean): void {
-    const parts = [r.destroyed ? `${r.destroyed} bina yıkıldı` : '', r.damaged ? `${r.damaged} bina hasar gördü, boşaldı` : '', r.burning ? `${r.burning} bina yanıyor` : '', r.evicted >= 1 ? `${Math.round(r.evicted)} kişi evsiz kaldı` : ''].filter(Boolean);
-    if (parts.length) this.events.emit('toast', { kind: 'error', text: parts.join(', ') });
-    else if (start) this.events.emit('toast', { kind: 'info', text: 'Şimdilik hasar yok' });
-  }
-
-  /** Random disasters (when allowed): rare, and only once the town is a real place. */
-  private maybeRandomDisaster(population: number): void {
-    if (!this.settings.gameplay.randomDisasters || population < 300 || this.city.sandbox) return;
-    // About once in 45 game days (checked every game hour).
-    if (Math.random() >= 1 / (45 * 24)) return;
-    const r = this.city.disasters.startRandom();
-    if (!r) return;
-    const name = DISASTERS.find((d) => d.id === r.kind)!.name;
-    this.events.emit('sfx', 'error');
-    this.events.emit('toast', { kind: 'error', text: `Afet: ${name}!` });
-    this.reportDisaster(r.report, true);
   }
 
   /** A goal metric's current value. */
@@ -803,6 +757,7 @@ export class Game {
     this.lighting.update(this.cameraCtl.target, this.cameraCtl.distance);
     this.furniture.update(this.dayNight.night, this.cameraCtl.distance);
     this.buildingRenderer.setDetailVisible(this.cameraCtl.distance < this.settings.graphics.buildingDetail);
+    this.buildingRenderer.update(dt * Math.min(1, Math.max(0.15, this.sim.speed)));
     const hour = Math.floor(this.minuteOfDay() / 60);
     if (hour !== this.litHour) this.refreshLighting();
     this.ambienceTimer -= dt;
@@ -833,26 +788,6 @@ export class Game {
     this.fields.update();
     this.metroRenderer.update();
     this.planes.update(dt * Math.min(1, this.sim.speed));
-    // Disasters play out in game time (paused: frozen).
-    const hit = this.city.disasters.update(dt * Math.min(2, this.sim.speed));
-    // Damage as it happens is gathered and reported every few seconds, not per frame.
-    if (hit) for (const k of ['destroyed', 'damaged', 'burning', 'evicted'] as const) this.disasterTally[k] += hit[k];
-    this.disasterFlush -= dt;
-    if (this.disasterFlush <= 0) {
-      this.disasterFlush = 2.5;
-      const d = this.disasterTally;
-      if (d.destroyed + d.burning + d.damaged > 0) this.reportDisaster(d, false);
-      this.disasterTally = { destroyed: 0, damaged: 0, burning: 0, evicted: 0 };
-    }
-    this.disasterView.update();
-    const shake = this.disasterView.shake();
-    if (shake > 0) {
-      const cam = this.cameraCtl.camera;
-      cam.position.x += (Math.random() - 0.5) * shake;
-      cam.position.y += (Math.random() - 0.5) * shake * 0.6;
-      cam.position.z += (Math.random() - 0.5) * shake;
-      cam.updateMatrixWorld();
-    }
     this.city.refreshUtilities();
     // Keep the inspector's live numbers (residents, construction…) fresh.
     this.selectionRefresh -= dt;
@@ -871,7 +806,8 @@ export class Game {
 
     // Grid overlay fade
     const t = this.tools.activeId;
-    const gridTarget = !this.walk && (this.gridUser || t === 'road' || t === 'building') ? 1 : 0;
+    const paperGrid = !this.walk && !this.photo && this.settings.graphics.look === 'sketch' ? 0.18 : 0;
+    const gridTarget = !this.walk && (this.gridUser || t === 'road' || t === 'building') ? 1 : paperGrid;
     this.gridOpacity += (gridTarget - this.gridOpacity) * Math.min(1, dt * 10);
     this.world.terrainMaterial.uniforms.uGridOpacity.value = this.gridOpacity < 0.01 ? 0 : this.gridOpacity;
 

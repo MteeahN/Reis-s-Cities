@@ -176,7 +176,50 @@ export class RoadRenderer {
    * not overlap; the junction surface fills the space with curved kerbs.
    * Zero at dead ends and on straight continuations of the same road type.
    */
+  /** Setbacks per junction, cached until the roads change. */
+  private readonly setbackCache = new Map<number, Map<number, number>>();
+  /** Edges too short to show between two junctions: both junction surfaces take half each. */
+  private readonly swallowed = new Set<number>();
+
+  /**
+   * Metres each road stops short of this junction. A road between two
+   * junctions that is shorter than both of them need is not drawn at all:
+   * each junction takes half of it and their surfaces meet in the middle
+   * (no stub of road with its kerbs and crossings left between them).
+   */
   private setbacks(nodeId: number): Map<number, number> {
+    const hit = this.setbackCache.get(nodeId);
+    if (hit) return hit;
+    const raw = this.rawSetbacks(nodeId);
+    const out = new Map<number, number>();
+    for (const [eid, need] of raw) {
+      const e = this.graph.edges.get(eid)!;
+      const len = this.edgeProfile(eid)?.length ?? 0;
+      const other = e.a === nodeId ? e.b : e.a;
+      const otherNeed = other !== nodeId && this.graph.nodes.get(other)?.edges.length && this.needsCap(other) ? (this.rawSetbacks(other).get(eid) ?? 0) : 0;
+      if (otherNeed > 0 && need + otherNeed > len - 1) {
+        out.set(eid, len / 2);
+        this.swallowed.add(eid);
+      } else {
+        out.set(eid, Math.min(need, len * 0.45));
+        this.swallowed.delete(eid);
+      }
+    }
+    this.setbackCache.set(nodeId, out);
+    return out;
+  }
+
+  /** Is this road swallowed by the junctions at its ends (see setbacks)? */
+  isSwallowed(edgeId: number): boolean {
+    const e = this.graph.edges.get(edgeId);
+    if (!e) return false;
+    this.setbacks(e.a);
+    this.setbacks(e.b);
+    return this.swallowed.has(edgeId);
+  }
+
+  /** What each road would need to stop short of this junction, unclamped. */
+  private rawSetbacks(nodeId: number): Map<number, number> {
     const out = new Map<number, number>();
     const n = this.graph.nodes.get(nodeId);
     if (!n || n.edges.length < 2 || !this.needsCap(nodeId)) return out;
@@ -202,7 +245,7 @@ export class RoadRenderer {
         need = Math.max(need, (o.half + me.half * Math.cos(a)) / Math.sin(a));
       }
       const corner = Math.max(me.sw, ...ends.map((e) => e.sw)) + 1.5;
-      out.set(me.eid, Math.min(Math.max(0, need) + corner, me.len * 0.45));
+      out.set(me.eid, Math.max(0, need) + corner);
     }
     return out;
   }
@@ -249,12 +292,13 @@ export class RoadRenderer {
       const d = backs.get(eid) ?? 0;
       const atA = e.a === nodeId;
       sampleProfile(prof, atA ? d : prof.length - d, sp);
-      ends.push({ frame: { x: sp.x, z: sp.z, y: sp.y, tx: atA ? sp.tx : -sp.tx, tz: atA ? sp.tz : -sp.tz }, width: type.width, sidewalk: type.sidewalk });
+      ends.push({ frame: { x: sp.x, z: sp.z, y: sp.y, tx: atA ? sp.tx : -sp.tx, tz: atA ? sp.tz : -sp.tz }, width: type.width, sidewalk: type.sidewalk, crossing: !this.swallowed.has(eid) });
     }
     return buildJunctionMesh(n, this.nodeHeight(nodeId) + lift + 0.01, ends, this.heightAt);
   }
 
   private handleChange(change: RoadChange): void {
+    this.setbackCache.clear();
     const affectedNodes = new Set<number>();
     for (const id of change.removed) {
       this.profiles.delete(id);
@@ -271,6 +315,14 @@ export class RoadRenderer {
       if (!e) continue;
       affectedNodes.add(e.a);
       affectedNodes.add(e.b);
+    }
+    // A junction's shape depends on its neighbours' (a short road between two junctions is shared): rebuild those too.
+    for (const nid of [...affectedNodes]) {
+      const n = this.graph.nodes.get(nid);
+      if (n) for (const eid of n.edges) {
+        const e = this.graph.edges.get(eid);
+        if (e) affectedNodes.add(e.a === nid ? e.b : e.a);
+      }
     }
     const edgesToBuild = new Set<number>(change.added);
     for (const nid of affectedNodes) {
@@ -305,7 +357,8 @@ export class RoadRenderer {
       const chunk = chunkOf(mid.x, mid.z);
       const degA = this.graph.nodes.get(e.a)?.edges.length ?? 0;
       const degB = this.graph.nodes.get(e.b)?.edges.length ?? 0;
-      const data = buildEdgeMesh(curve, type.width, this.nodeHeight(e.a), this.nodeHeight(e.b), this.heightAt, RoadRenderer.liftFor(e.typeId), {
+      // A short road taken whole by the junctions at its ends draws nothing of its own.
+      const data = this.isSwallowed(eid) ? { positions: [], normals: [], uvs: [], indices: [], pillars: [] } : buildEdgeMesh(curve, type.width, this.nodeHeight(e.a), this.nodeHeight(e.b), this.heightAt, RoadRenderer.liftFor(e.typeId), {
         sidewalk: type.sidewalk,
         trimA: this.setbackAt(e.a, eid),
         trimB: this.setbackAt(e.b, eid),

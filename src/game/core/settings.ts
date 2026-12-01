@@ -43,8 +43,6 @@ export interface GameplaySettings {
   cameraSpeed: number;
   /** Slow, smooth camera for filming (F2). */
   slowCamera: boolean;
-  /** Disasters may strike on their own (rarely). */
-  randomDisasters: boolean;
 }
 
 export const FPS_CAPS = [0, 30, 60] as const;
@@ -87,12 +85,13 @@ export function nextGraphics(cur: GraphicsSettings, patch: Partial<GraphicsSetti
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  graphics: { preset: 'auto', ...presetValues('high'), dayNight: 'cycle', streetLights: 0.45, look: 'standard' },
+  graphics: { preset: 'auto', ...presetValues('high'), dayNight: 'cycle', streetLights: 0.45, look: 'sketch' },
   audio: { master: 0.8, ambience: 0.7, effects: 0.8, muted: false },
-  gameplay: { autosave: true, autosaveMinutes: 3, uiScale: 1, tutorial: true, fpsCap: 0, cameraSpeed: 1, slowCamera: false, randomDisasters: false },
+  gameplay: { autosave: true, autosaveMinutes: 3, uiScale: 1, tutorial: true, fpsCap: 0, cameraSpeed: 1, slowCamera: false },
 };
 
 const KEY = 'reis.settings.v1';
+const SKETCH_KEY = 'reis.look.sketch';
 const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const oneOf = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
 
@@ -117,7 +116,7 @@ export function sanitizeSettings(raw: unknown): Settings {
       buildingDetail: clamp(g.buildingDetail, 200, 1600, dg.buildingDetail),
       bloom: typeof g.bloom === 'boolean' ? g.bloom : dg.bloom,
       dayNight: oneOf(g.dayNight, ['cycle', 'morning', 'day', 'evening', 'night'] as const, dg.dayNight),
-      look: oneOf(g.look, ['standard', 'soft', 'gloomy', 'vivid'] as const, dg.look),
+      look: oneOf(g.look, ['sketch', 'standard', 'soft', 'gloomy', 'vivid'] as const, dg.look),
       streetLights: clamp(g.streetLights, 0, 1, dg.streetLights),
     },
     audio: {
@@ -134,7 +133,6 @@ export function sanitizeSettings(raw: unknown): Settings {
       fpsCap: (FPS_CAPS as readonly number[]).includes(p.fpsCap as number) ? (p.fpsCap as number) : dp.fpsCap,
       cameraSpeed: (CAMERA_SPEEDS as readonly number[]).includes(p.cameraSpeed as number) ? (p.cameraSpeed as number) : dp.cameraSpeed,
       slowCamera: typeof p.slowCamera === 'boolean' ? p.slowCamera : dp.slowCamera,
-      randomDisasters: typeof p.randomDisasters === 'boolean' ? p.randomDisasters : dp.randomDisasters,
     },
   };
 }
@@ -142,7 +140,13 @@ export function sanitizeSettings(raw: unknown): Settings {
 export function loadSettings(): Settings {
   try {
     const s = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-    return sanitizeSettings(s ? JSON.parse(s) : null);
+    const out = sanitizeSettings(s ? JSON.parse(s) : null);
+    // The paper drawing became the game's look: shown once to players who had another one saved.
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(SKETCH_KEY)) {
+      out.graphics.look = 'sketch';
+      localStorage.setItem(SKETCH_KEY, '1');
+    }
+    return out;
   } catch {
     return sanitizeSettings(null);
   }

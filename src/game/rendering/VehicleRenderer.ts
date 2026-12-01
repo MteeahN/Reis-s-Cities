@@ -626,7 +626,10 @@ export class VehicleRenderer {
     const node = t.linkToNode(l);
     if (v.cleared === node) return Infinity;
     const edge = t.linkEdge[l];
-    const nextEdge = t.linkEdge[v.path.links[v.idx + 1]];
+    // A short road shared by two close junctions is inside one junction: nobody stops in the middle of it.
+    if (this.roadRenderer.isSwallowed(edge)) return Infinity;
+    const next = v.path.links[v.idx + 1];
+    const nextEdge = t.linkEdge[next];
     const stopLine = t.linkLen[l] - this.roadRenderer.setbackAt(node, edge) - 1.5;
     if (v.s > stopLine + 0.4) return Infinity; // already in the junction
     const st = this.signals.state(node, edge);
@@ -645,7 +648,10 @@ export class VehicleRenderer {
     // (Lights already separate the streams. A long wait lets it go anyway, so a stalled crossing can never lock it.)
     if (!hold && st !== 'green' && st !== 'amber' && v.s > stopLine - 6) {
       const crossing = this.inJunction.get(node);
-      if (crossing !== undefined && crossing !== edge && v.junctionWait < 6) {
+      // Through a short shared road into the next junction: wait here (not in the middle) while that one is taken by another road.
+      const beyond = this.roadRenderer.isSwallowed(nextEdge) ? this.inJunction.get(t.linkToNode(next)) : undefined;
+      const busy = (crossing !== undefined && crossing !== edge) || (beyond !== undefined && beyond !== nextEdge);
+      if (busy && v.junctionWait < 6) {
         v.junctionWait += dt;
         hold = true;
       }
@@ -759,6 +765,9 @@ export class VehicleRenderer {
     }
   }
 
+  private readonly arc = new Float64Array(13);
+  private readonly arcPt = { x: 0, z: 0 };
+
   /** Lane centre and travel direction at `s` metres along a link. */
   private lanePoint(l: number, s: number, lane: number, out: LanePoint): LanePoint | null {
     const t = this.traffic;
@@ -824,25 +833,45 @@ export class VehicleRenderer {
     const a = this.lanePoint(from.l, from.s, from.lane, this.p0);
     const b = this.lanePoint(to.l, to.s, to.lane, this.p2);
     if (!a || !b) return this.lanePoint(l, v.s, v.lane, out);
-    // Control point: where the arriving and leaving lane lines meet (straight through: the midpoint).
-    let cx = (a.x + b.x) / 2;
-    let cz = (a.z + b.z) / 2;
-    const den = a.dx * b.dz - a.dz * b.dx;
-    if (Math.abs(den) > 1e-3) {
-      const k = ((b.x - a.x) * b.dz - (b.z - a.z) * b.dx) / den;
-      const gap = Math.hypot(b.x - a.x, b.z - a.z);
-      if (k > 0 && k < gap * 1.5) {
-        cx = a.x + a.dx * k;
-        cz = a.z + a.dz * k;
-      }
+    // A cubic curve leaving along the arriving lane and arriving along the leaving one: it stays
+    // in the junction even on sharp turns (a road branching off at a narrow angle), where the
+    // lane lines meet far behind the junction and a single control point would cut across the island.
+    const gap = Math.hypot(b.x - a.x, b.z - a.z);
+    const L = gap * 0.45;
+    const c1x = a.x + a.dx * L;
+    const c1z = a.z + a.dz * L;
+    const c2x = b.x - b.dx * L;
+    const c2z = b.z - b.dz * L;
+    const at = (w: number, o: { x: number; z: number }) => {
+      const i = 1 - w;
+      o.x = i * i * i * a.x + 3 * i * i * w * c1x + 3 * i * w * w * c2x + w * w * w * b.x;
+      o.z = i * i * i * a.z + 3 * i * i * w * c1z + 3 * i * w * w * c2z + w * w * w * b.z;
+      return o;
+    };
+    // Even speed along the curve: u is the share of the distance travelled, mapped to the curve parameter by arc length.
+    const N = 12;
+    const lens = this.arc;
+    const q = this.arcPt;
+    at(0, q);
+    let px = q.x;
+    let pz = q.z;
+    lens[0] = 0;
+    for (let k = 1; k <= N; k++) {
+      at(k / N, q);
+      lens[k] = lens[k - 1] + Math.hypot(q.x - px, q.z - pz);
+      px = q.x;
+      pz = q.z;
     }
-    const w = Math.max(0, Math.min(1, u));
-    const iw = 1 - w;
-    out.x = iw * iw * a.x + 2 * iw * w * cx + w * w * b.x;
-    out.z = iw * iw * a.z + 2 * iw * w * cz + w * w * b.z;
+    const goal = Math.max(0, Math.min(1, u)) * lens[N];
+    let k = 1;
+    while (k < N && lens[k] < goal) k++;
+    const seg = lens[k] - lens[k - 1];
+    const w = Math.max(0, Math.min(1, (k - 1 + (seg > 1e-6 ? (goal - lens[k - 1]) / seg : 0)) / N));
+    at(w, out);
     out.y = a.y + (b.y - a.y) * w;
-    const tx = 2 * iw * (cx - a.x) + 2 * w * (b.x - cx);
-    const tz = 2 * iw * (cz - a.z) + 2 * w * (b.z - cz);
+    const iw = 1 - w;
+    const tx = 3 * iw * iw * (c1x - a.x) + 6 * iw * w * (c2x - c1x) + 3 * w * w * (b.x - c2x);
+    const tz = 3 * iw * iw * (c1z - a.z) + 6 * iw * w * (c2z - c1z) + 3 * w * w * (b.z - c2z);
     const tl = Math.hypot(tx, tz) || 1;
     out.dx = tx / tl;
     out.dz = tz / tl;

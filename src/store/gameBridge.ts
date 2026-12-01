@@ -63,7 +63,6 @@ export async function startGame(container: HTMLElement): Promise<void> {
   ev.on('paintTool', (paintTool) => set({ paintTool }));
   ev.on('fieldTool', (fieldTool) => set({ fieldTool }));
   ev.on('metroTool', (metroTool) => set({ metroTool }));
-  ev.on('disasterTool', (disasterTool) => set({ disasterTool }));
   ev.on('metro', (metro) => set({ metro }));
   ev.on('farms', (farms) => set({ farms }));
   ev.on('transitTool', (transitTool) => set({ transitTool }));

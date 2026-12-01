@@ -1,5 +1,4 @@
 import type { ArchStyle } from '../game/data/styles';
-import type { DisasterToolState } from '../game/core/events';
 import type { PhotoSettings, StreetView } from '../game/core/events';
 import type { MetroToolState, MetroView } from '../game/core/events';
 import type { FarmStats } from '../game/systems/Farms';
@@ -93,7 +92,6 @@ export interface GameUIState {
   paintTool: PaintToolState;
   fieldTool: FieldToolState;
   metroTool: MetroToolState;
-  disasterTool: DisasterToolState;
   metro: MetroView | null;
   farms: FarmStats | null;
   transitTool: TransitToolState;
@@ -190,7 +188,6 @@ export const INITIAL_GAME_STATE = {
   paintTool: { paint: 1, radius: 4 } as PaintToolState,
   fieldTool: { crop: 1 } as FieldToolState,
   metroTool: { picked: [], length: 0, cost: 0, error: null } as MetroToolState,
-  disasterTool: { kind: 'fire' } as DisasterToolState,
   metro: null as MetroView | null,
   farms: null as FarmStats | null,
   transitTool: { mode: 'stop', draft: [], editLine: null, hint: null } as TransitToolState,

@@ -269,10 +269,12 @@ describe('Picture looks', () => {
     expect(needsGrade(getLook('standard'))).toBe(false);
     for (const l of LOOKS.filter((x) => x.id !== 'standard')) expect(needsGrade(l)).toBe(true);
     const g = DEFAULT_SETTINGS.graphics;
-    expect(g.look).toBe('standard');
+    // The game's own look is the paper drawing.
+    expect(g.look).toBe('sketch');
+    expect(getLook('sketch').paper).toBe(1);
     const vivid = nextGraphics({ ...g, preset: 'low' }, { look: 'vivid' }, 'high');
     expect(vivid.preset).toBe('low');
     expect(vivid.look).toBe('vivid');
-    expect(sanitizeSettings({ graphics: { look: 'neon', dayNight: 'evening' } }).graphics).toMatchObject({ look: 'standard', dayNight: 'evening' });
+    expect(sanitizeSettings({ graphics: { look: 'neon', dayNight: 'evening' } }).graphics).toMatchObject({ look: 'sketch', dayNight: 'evening' });
   });
 });

@@ -190,11 +190,13 @@ export function buildEdgeMesh(
   const len = prof.cum[prof.cum.length - 1];
   let trimA = Math.max(0, opts.trimA ?? 0);
   let trimB = Math.max(0, opts.trimB ?? 0);
-  if (trimA + trimB > len - 0.5) {
+  if (trimA + trimB > len - 0.5 && trimA + trimB < len - 0.01) {
     const k = Math.max(0, len - 0.5) / (trimA + trimB || 1);
     trimA *= k;
     trimB *= k;
   }
+  // Taken whole by the junctions at its ends: nothing of the road itself is drawn.
+  if (trimA + trimB >= len - 0.01) return { positions: [], normals: [], uvs: [], indices: [], pillars: [] };
   const rows = trimRows(prof, trimA, len - trimB);
   // Mitred ends: turn the end row to the shared direction and widen it by 1 / cos(half the bend).
   const widen = rows.map(() => 1);
@@ -300,6 +302,8 @@ export interface JunctionEnd {
   frame: EndFrame;
   width: number;
   sidewalk: number;
+  /** Draw a zebra crossing where it enters (not on a short road shared with the next junction). */
+  crossing?: boolean;
 }
 
 /** Where line p + s·d meets line q + t·e (s, t ≥ 0 and not too far), else null. */
@@ -394,7 +398,7 @@ export function buildJunctionMesh(centre: P2, centreY: number, ends: JunctionEnd
   }
   // Zebra crossings across each urban road where it enters the junction.
   for (const sd of sides) {
-    if (sd.e.sidewalk <= 0) continue;
+    if (sd.e.sidewalk <= 0 || sd.e.crossing === false) continue;
     const t = sd.t;
     const y = Math.max(sd.e.frame.y, centreY) + 0.015;
     const span = Math.hypot(sd.li.x - sd.ri.x, sd.li.z - sd.ri.z);
