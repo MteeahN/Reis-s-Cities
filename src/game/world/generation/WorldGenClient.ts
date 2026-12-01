@@ -1,9 +1,9 @@
-import { generateWorld, type GeneratedWorld, type ProgressFn } from './generateWorld';
+import { generateWorld, type GeneratedWorld, type MapOptions, type ProgressFn } from './generateWorld';
 import type { WorldGenRequest, WorldGenResponse } from './protocol';
 
 /** Runs world generation in a Web Worker so the main thread stays responsive. */
-export function requestWorld(seed: number, onProgress: ProgressFn): Promise<GeneratedWorld> {
-  if (typeof Worker === 'undefined') return Promise.resolve(generateWorld(seed, onProgress));
+export function requestWorld(seed: number, onProgress: ProgressFn, opts: MapOptions = {}): Promise<GeneratedWorld> {
+  if (typeof Worker === 'undefined') return Promise.resolve(generateWorld(seed, onProgress, opts));
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('../../../workers/worldgen.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<WorldGenResponse>) => {
@@ -21,7 +21,7 @@ export function requestWorld(seed: number, onProgress: ProgressFn): Promise<Gene
       worker.terminate();
       reject(new Error(e.message || 'Dünya oluşturma işçisi başarısız oldu'));
     };
-    const req: WorldGenRequest = { seed };
+    const req: WorldGenRequest = { seed, opts };
     worker.postMessage(req);
   });
 }

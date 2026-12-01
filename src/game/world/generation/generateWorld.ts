@@ -4,6 +4,13 @@ import { Heightfield } from '../Heightfield';
 import { OuterGrid, buildOuterAxis } from '../OuterGrid';
 import { hash2 } from './rng';
 import { TerrainShape } from './TerrainShape';
+import type { CoverKind, MapKind } from '../../data/maps';
+
+/** Which ready-made map and starting ground cover a world is generated with. */
+export interface MapOptions {
+  map?: MapKind;
+  cover?: CoverKind;
+}
 
 export const Species = { Pine: 0, Broadleaf: 1, Rock: 2 } as const;
 export type Species = (typeof Species)[keyof typeof Species];
@@ -19,6 +26,8 @@ export interface VegetationSet {
 
 export interface GeneratedWorld {
   seed: number;
+  map: MapKind;
+  cover: CoverKind;
   heights: Float32Array;
   outerAxis: Float32Array;
   outerHeights: Float32Array;
@@ -84,7 +93,9 @@ export function scatterVegetation(shape: TerrainShape, field: Heightfield, seed:
       let density = shape.forestDensity(x, z) * 0.62;
       const rd = shape.riverDistance(x, z);
       density += smoothstep(120, 45, rd) * 0.18; // riparian strip
-      density *= 0.3 + 0.7 * smoothstep(0.1, 0.42, edge); // keep the centre open for building
+      if (shape.cover === 'clear' && edge < 1) continue; // a cleared field: no trees on the map
+      if (shape.cover === 'forest') density = Math.max(density * 1.15, 0.45);
+      else density *= 0.3 + 0.7 * smoothstep(0.1, 0.42, edge); // keep the centre open for building
       density = Math.max(density, 0.012); // lone trees in meadows
       if (r0 > density) continue;
 
@@ -126,8 +137,10 @@ export function scatterOuterVegetation(shape: TerrainShape, outer: OuterGrid, se
 }
 
 /** Full deterministic world generation. Runs in the world-gen worker. */
-export function generateWorld(seed: number, progress: ProgressFn = () => {}): GeneratedWorld {
-  const shape = new TerrainShape(seed);
+export function generateWorld(seed: number, progress: ProgressFn = () => {}, opts: MapOptions = {}): GeneratedWorld {
+  const map = opts.map ?? 'river';
+  const cover = opts.cover ?? 'natural';
+  const shape = new TerrainShape(seed, map, cover);
   progress(0.05, 'Arazi şekillendiriliyor');
   const heights = generateHeights(shape);
   const field = new Heightfield(heights);
@@ -139,5 +152,5 @@ export function generateWorld(seed: number, progress: ProgressFn = () => {}): Ge
   progress(0.8, 'Doğal çevre tamamlanıyor');
   const outerVegetation = scatterOuterVegetation(shape, outer, seed);
   progress(1, 'Dünya hazır');
-  return { seed, heights, outerAxis: outerData.axis, outerHeights: outerData.heights, vegetation, outerVegetation };
+  return { seed, map, cover, heights, outerAxis: outerData.axis, outerHeights: outerData.heights, vegetation, outerVegetation };
 }

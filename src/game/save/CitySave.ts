@@ -1,13 +1,19 @@
 import type { PetitionData } from '../systems/Petitions';
+import type { MetroSave } from '../simulation/Metro';
+import type { FarmSave } from '../systems/Farms';
+import { StoryRun, type StorySave } from '../systems/Story';
+import { ChallengeRun, type ChallengeSave } from '../systems/Challenge';
+import { isCoverKind, isMapKind, type CoverKind, type MapKind } from '../data/maps';
 import type { ExportKind } from '../systems/Exports';
 import { APP_VERSION, GRID_CELLS, TILES_PER_SIDE, type GameSpeed } from '../core/config';
-import { ALL_BUILDINGS } from '../data/buildings';
+import { knownBuilding } from '../data/buildings';
 import { ROAD_TYPES } from '../data/roads';
-import { ARCH_STYLES, isArchStyle } from '../data/styles';
+import { ARCH_STYLES, isArchStyle, type ArchStyle } from '../data/styles';
 import { PAINTS } from '../data/decor';
 import type { PlacedProp } from '../systems/UndoHistory';
 import type { TransitData } from '../simulation/Transit';
-import { HEIGHT_LIMITS } from '../data/buildings';
+import { HEIGHT_LIMITS, ZONE_KINDS } from '../data/buildings';
+import type { DecreeSave } from '../systems/Decrees';
 import { ZoneType } from '../data/zones';
 import type { PlacedBuilding } from '../entities/building/BuildingRegistry';
 import type { RoadGraphData } from '../entities/road/RoadGraph';
@@ -38,12 +44,22 @@ export interface SavedLine {
 export interface CityState {
   /** Sandbox (creative) mode; absent in older saves = normal game. */
   sandbox?: boolean;
+  /** The challenge the city is played as. */
+  challenge?: ChallengeSave;
+  /** Fields and crops. */
+  farms?: FarmSave;
+  /** Metro lines. */
+  metro?: MetroSave;
+  story?: StorySave;
+  career?: { mainStyle: ArchStyle; title: number };
   /** District architecture per cell, run-length encoded [style, count, …]; absent = all modern. */
   styles?: number[];
   /** District wealth per cell, run-length encoded; absent = mixed. */
   wealth?: number[];
   /** District height limit per cell, run-length encoded; absent = none. */
   heights?: number[];
+  /** Finer zone type per cell (RLE, index into ZONE_KINDS). */
+  kinds?: number[];
   roads: RoadGraphData;
   /** Reshaped land: pairs of heightfield vertex index and height (absent: as generated). */
   terrain?: number[];
@@ -55,6 +71,10 @@ export interface CityState {
   transit?: TransitData;
   petitions?: PetitionData;
   exports?: Partial<Record<ExportKind, number>>;
+  /** Tons in each landfill: [building id, tons]. */
+  garbageFill?: [number, number][];
+  /** Decrees in force / cooling down, service budgets. */
+  decrees?: DecreeSave;
   buildings: { nextId: number; items: SavedBuilding[] };
   /** Run-length encoded zone per cell: [value, count, …]. */
   zones: number[];
@@ -89,6 +109,9 @@ export interface CitySaveData {
   cityId: string;
   name: string;
   seed: number;
+  /** Ready-made map and starting cover the terrain is regenerated with (absent: the river valley, natural). */
+  map?: MapKind;
+  cover?: CoverKind;
   savedAt: number;
   clock: { tick: number; gameMinutes: number; speed: GameSpeed; paused: boolean };
   camera: CameraSave | null;
@@ -144,10 +167,18 @@ export function serializeCity(city: City, sim: CitySimulation): CityState {
     styles: rle(city.districtStyle),
     wealth: rle(city.districtWealth),
     heights: rle(city.districtHeight),
+    kinds: rle(city.districtKind),
     ...(city.paint.some((v) => v !== 0) ? { paint: rle(city.paint) } : {}),
     ...(city.transit.stops.size ? { transit: city.transit.serialize() } : {}),
     ...(city.petitions.list.length || city.petitions.trust ? { petitions: city.petitions.serialize() } : {}),
     ...(city.exports.any ? { exports: city.exports.serialize() } : {}),
+    decrees: city.decrees.serialize(),
+    challenge: city.challenge?.serialize(),
+    farms: city.farms.serialize(),
+    metro: city.metro.serialize(),
+    story: city.story?.serialize(),
+    career: city.career ?? undefined,
+    ...(city.garbage.fill.size ? { garbageFill: [...city.garbage.fill.entries()].map(([id, t]) => [id, Math.round(t * 10) / 10] as [number, number]) } : {}),
     ...(city.props.size ? { props: { nextId: city.nextPropIdValue, items: [...city.props.values()].map((x) => ({ ...x })) } } : {}),
     ...(city.entries.length ? { entries: city.entries.map((e) => ({ x: e.x, z: e.z })) } : {}),
     ...(city.entryLink ? { entryLink: { x: city.entryLink.x, z: city.entryLink.z } } : {}),
@@ -176,6 +207,11 @@ export function restoreCity(city: City, sim: CitySimulation, s: CityState, tick:
   }
   city.treasury.restore(s.treasury.balance, s.treasury.spent, s.treasury.refunded);
   if (s.sandbox === true) city.enableSandbox();
+  if (s.challenge && typeof s.challenge === 'object' && s.challenge.def && Array.isArray(s.challenge.def.goal?.tiers)) city.startChallenge(ChallengeRun.restore(s.challenge), false);
+  if (s.metro && Array.isArray(s.metro.lines)) city.metro.restore(s.metro);
+  if (s.farms && Array.isArray(s.farms.crop) && Array.isArray(s.farms.growth)) city.farms.restore(s.farms);
+  if (s.story && typeof s.story === 'object' && s.story.def && Array.isArray(s.story.def.steps)) city.startStory(StoryRun.restore(s.story), false);
+  if (s.career && typeof s.career === 'object' && (ARCH_STYLES as readonly string[]).includes(s.career.mainStyle)) city.career = { mainStyle: s.career.mainStyle, title: Number(s.career.title) || 0 };
   const pt = (p: unknown): p is { x: number; z: number } => !!p && typeof p === 'object' && Number.isFinite((p as { x: number }).x) && Number.isFinite((p as { z: number }).z);
   const entries = Array.isArray(s.entries) ? s.entries.filter(pt) : pt(s.entry) ? [s.entry] : [];
   if (entries.length) {
@@ -186,6 +222,7 @@ export function restoreCity(city: City, sim: CitySimulation, s: CityState, tick:
   if (Array.isArray(s.styles)) unrle(s.styles, city.districtStyle, ARCH_STYLES.length);
   if (Array.isArray(s.wealth)) unrle(s.wealth, city.districtWealth, 4);
   if (Array.isArray(s.heights)) unrle(s.heights, city.districtHeight, HEIGHT_LIMITS.length);
+  if (Array.isArray(s.kinds)) unrle(s.kinds, city.districtKind, ZONE_KINDS.length);
   if (Array.isArray(s.paint)) {
     unrle(s.paint, city.paint, PAINTS.length + 1);
     city.paintVersion++;
@@ -194,6 +231,9 @@ export function restoreCity(city: City, sim: CitySimulation, s: CityState, tick:
   if (s.transit && typeof s.transit === 'object') city.transit.restore(s.transit);
   city.petitions.restore(s.petitions);
   city.exports.restore(s.exports);
+  city.decrees.restore(s.decrees);
+  city.garbage.fill.clear();
+  for (const [id, t] of s.garbageFill ?? []) if (city.buildings.items.has(id)) city.garbage.fill.set(id, t);
   city.migrateGrowableZones();
   city.economy.restore(s.economy);
   city.population.restore(s.population, (id) => city.buildings.items.get(id)?.zone === ZoneType.Residential);
@@ -220,6 +260,8 @@ export function validateSave(raw: unknown): { data: CitySaveData; warnings: stri
   if (!num(r.version)) fail('sürüm bilgisi yok');
   if ((r.version as number) > SAVE_VERSION) fail(`kayıt daha yeni bir oyun sürümüyle (${String(r.appVersion)}) yapılmış`);
   if (!num(r.seed) || typeof r.name !== 'string' || typeof r.cityId !== 'string') fail('şehir bilgisi eksik');
+  if (r.map !== undefined && !isMapKind(r.map)) fail('harita türü tanınmadı');
+  if (r.cover !== undefined && !isCoverKind(r.cover)) fail('başlangıç kaplaması tanınmadı');
   if (!isObj(r.clock) || !num(r.clock.tick) || !num(r.clock.gameMinutes)) fail('oyun saati eksik');
   const c = r.city;
   if (!isObj(c)) fail('şehir verisi eksik');
@@ -243,11 +285,10 @@ export function validateSave(raw: unknown): { data: CitySaveData; warnings: stri
   if (s.roads.edges.length < edgesBefore) warnings.push(`${edgesBefore - s.roads.edges.length} yol parçası tanınmadı ve atlandı`);
 
   // Buildings: unknown models are dropped (and their households with them).
-  const defs = new Set(ALL_BUILDINGS.map((b) => b.id));
   if (!Array.isArray(s.buildings.items)) fail('bina verisi bozuk');
   const before = s.buildings.items.length;
   const inside = (b: SavedBuilding) => b.i >= 0 && b.j >= 0 && b.i + b.w <= GRID_CELLS && b.j + b.d <= GRID_CELLS;
-  s.buildings.items = s.buildings.items.filter((b) => isObj(b) && num(b.id) && defs.has(b.defId) && num(b.i) && num(b.j) && num(b.w) && num(b.d) && inside(b));
+  s.buildings.items = s.buildings.items.filter((b) => isObj(b) && num(b.id) && knownBuilding(b.defId) && num(b.i) && num(b.j) && num(b.w) && num(b.d) && inside(b));
   if (s.buildings.items.length < before) warnings.push(`${before - s.buildings.items.length} bina tanınmadı ve atlandı`);
 
   for (const kind of ['power', 'pipe'] as const) {

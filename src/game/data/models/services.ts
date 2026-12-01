@@ -410,3 +410,43 @@ export function waterTreatmentModel(): Parts {
   fenceRect(p, 23.3, 23.3, 1.8, C.metalDark, 5);
   return p;
 }
+
+/** Landfill (4×4): terraced mound of capped and open cells, a compactor on top, gatehouse and weighbridge. */
+export function landfillModel(): Parts {
+  const p: Parts = [];
+  box(p, [31.6, 0.3, 31.6], [0, 0, 0], '#7d7564');
+  // Stepped mound: older cells grassed over, the working face bare.
+  box(p, [24, 2.2, 22], [-2, 0.3, -2], '#6f8f4e');
+  box(p, [19, 2, 17], [-2, 2.5, -2.5], '#7a8f55');
+  box(p, [13, 1.8, 11], [-3, 4.5, -3], '#8c7f66');
+  box(p, [7, 0.6, 6], [-4, 6.3, -3.5], '#6d6556');
+  // Litter heap on the working face, in a few muted colours.
+  for (let k = 0; k < 9; k++) box(p, [1.2, 0.5 + (k % 3) * 0.3, 1.1], [-7 + (k % 3) * 1.6, 6.3, -6 + Math.floor(k / 3) * 1.5], ['#8d8a83', '#5f6b7a', '#9b8f73'][k % 3]);
+  vehicle(p, -1.5, -4.5, '#d9b23a', '#3b3b3b', false, 4.6, 2.4);
+  // Access ramp, gatehouse and weighbridge.
+  box(p, [3.2, 0.25, 12], [11, 0.3, 4], '#5e5a52');
+  box(p, [4, 3, 3], [11.5, 0.3, 12.5], '#c9c2b2');
+  box(p, [4.4, 0.4, 3.4], [11.5, 3.3, 12.5], '#59615a');
+  box(p, [3, 0.15, 7], [6.5, 0.3, 12], '#3c3c3c');
+  for (let k = 0; k < 5; k++) tree(p, -14 + k * 5.5, 14.2, 0.9, 'cone');
+  fenceRect(p, 31.4, 31.4, 2, C.metalDark, 8);
+  return p;
+}
+
+/** Incinerator (3×3): boiler hall, bunker, tall stack and a flue-gas cleaning block. */
+export function incineratorModel(): Parts {
+  const p: Parts = [];
+  box(p, [23.6, 0.3, 23.6], [0, 0, 0], C.concreteDark);
+  box(p, [12, 14, 10], [-3, 0.3, -3], '#9aa3a8', { facade: 'industrial' });
+  box(p, [12.4, 0.5, 10.4], [-3, 14.3, -3], '#5f686d');
+  box(p, [7, 9, 9], [6.5, 0.3, -3.5], '#b9a88d', { facade: 'industrial' });
+  box(p, [7.4, 0.5, 9.4], [6.5, 9.3, -3.5], '#6b5f50');
+  // Tipping hall doors facing the yard.
+  for (let k = 0; k < 3; k++) box(p, [2.2, 3.6, 0.12], [-7 + k * 3.2, 0.3, 2.06], C.metalDark);
+  cyl(p, 1.3, 34, [-8, 0.3, -7], '#c8cdd0', 16);
+  for (const y of [28, 31]) cyl(p, 1.38, 0.8, [-8, y, -7], '#b8453a', 16);
+  box(p, [5, 6, 4], [1.5, 0.3, 6.5], '#8c969b');
+  vehicle(p, 3.5, 9.5, '#e4e2dc', '#3d8a4d', false, 7, 2.8);
+  fenceRect(p, 23.4, 23.4, 2, C.metalDark, 6);
+  return p;
+}

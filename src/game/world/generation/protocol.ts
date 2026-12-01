@@ -1,7 +1,8 @@
-import type { GeneratedWorld } from './generateWorld';
+import type { GeneratedWorld, MapOptions } from './generateWorld';
 
 export interface WorldGenRequest {
   seed: number;
+  opts?: MapOptions;
 }
 
 export type WorldGenResponse =

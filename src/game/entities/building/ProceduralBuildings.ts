@@ -2,6 +2,7 @@ import { CELL_SIZE } from '../../core/config';
 import type { BuildingPart } from '../../data/buildings';
 import { ARCH_STYLE_DEFS, type ArchStyle } from '../../data/styles';
 import { decorate, reshapeMassing, restyleSpec, styledHouseRoof, type Block } from './styleDecor';
+import type { Wings } from '../../data/shapes';
 
 export type ProceduralStyle = 'house' | 'rowhouse' | 'courtyard' | 'apartment' | 'tower' | 'shop' | 'office' | 'mall' | 'hotel' | 'casino' | 'warehouse' | 'factory';
 
@@ -17,6 +18,8 @@ export interface ProceduralSpec {
   /** Lot surface: grass / paving / concrete. */
   ground: 'grass' | 'paving' | 'concrete';
   variant?: number;
+  /** Wings built out behind the main block (hand-shaped buildings). */
+  wings?: Wings;
 }
 
 const GROUND = { grass: '#6f9a4a', paving: '#bdb6a6', concrete: '#a29d93' };
@@ -110,6 +113,7 @@ function solarPanels(parts: Parts, x: number, y: number, z: number, w: number, d
  * rooftop equipment, yards), not only colours.
  */
 export function proceduralParts(spec: ProceduralSpec, arch: ArchStyle = 'modern'): BuildingPart[] {
+  if (spec.wings) return wingLayout(spec, arch).parts;
   const s = restyleSpec(spec, arch);
   const W = s.footprint[0] * CELL_SIZE;
   const D = s.footprint[1] * CELL_SIZE;
@@ -689,6 +693,71 @@ export function proceduralParts(spec: ProceduralSpec, arch: ArchStyle = 'modern'
   }
   if (block) decorate(parts, arch, reshapeMassing(parts, arch, block, s, v), s, v);
   return parts;
+}
+
+/**
+ * A winged building: wings on the back yard if there is room; else (a block
+ * that fills its lot) the main block keeps to the front, one cell shallower,
+ * and the wings take the last cell. The floor space the wings add (as a share
+ * of the main block's) and the main block's depth in cells.
+ */
+export function wingLayout(spec: ProceduralSpec, arch: ArchStyle = 'modern'): { parts: BuildingPart[]; share: number; mainDepth: number } {
+  const wings = spec.wings!;
+  const [w, d] = spec.footprint;
+  const W = w * CELL_SIZE;
+  const D = d * CELL_SIZE;
+  const look = restyleSpec(spec, arch);
+  const plain = proceduralParts({ ...spec, wings: undefined }, arch);
+  let share = addWings(plain, wings, W, D, look.wall, look.accent);
+  if (share > 0 || d < 2) return { parts: plain, share, mainDepth: d };
+  const parts = proceduralParts({ ...spec, footprint: [w, d - 1], wings: undefined }, arch).map((p) => ({ ...p, pos: [p.pos[0], p.pos[1], p.pos[2] + CELL_SIZE / 2] as [number, number, number] }));
+  parts[0] = { ...parts[0], size: [W - 0.3, 0.12, D - 0.3], pos: [0, 0, 0] };
+  share = addWings(parts, wings, W, D, look.wall, look.accent);
+  return { parts, share, mainDepth: d - 1 };
+}
+
+/**
+ * Adds wings behind the main block, on the back yard: one at a side (L), one
+ * in the middle (T) or one at each side (U). Whatever stood there (trees,
+ * sheds, parked cars) is cleared. Returns the floor space they add as a share
+ * of the main block's (0: no room behind it).
+ */
+export function addWings(parts: BuildingPart[], wings: Wings, _W: number, D: number, wall: string, roof: string): number {
+  const main = mainBlock(parts);
+  if (!main) return 0;
+  const back = -D / 2 + 0.5;
+  const zFront = main.z0 + 0.2;
+  const wd = zFront - back;
+  if (wd < 2.5) return 0;
+  const span = main.x1 - main.x0;
+  const ww = Math.max(2.5, Math.min(6, span / 3));
+  const xs = wings === 'L' ? [main.x0 + ww / 2] : wings === 'T' ? [(main.x0 + main.x1) / 2] : [main.x0 + ww / 2, main.x1 - ww / 2];
+  const h = Math.max(3, Math.min(main.h, Math.floor(main.h / 3 - 1) * 3));
+  const cz = (zFront + back) / 2;
+  const inWing = (p: BuildingPart) => xs.some((x) => Math.abs(p.pos[0] - x) < ww / 2 + 0.6) && p.pos[2] < zFront && p.pos[2] > back - 0.6;
+  // Keep the lot's ground plate (first part); clear what stood where the wings go.
+  for (let k = parts.length - 1; k >= 1; k--) if (inWing(parts[k]) && !parts[k].facade) parts.splice(k, 1);
+  for (const x of xs) {
+    parts.push({ shape: 'box', size: [ww, h, wd], pos: [x, 0.1, cz], color: wall, facade: main.facade });
+    parts.push({ shape: 'box', size: [ww + 0.3, 0.35, wd + 0.3], pos: [x, h + 0.1, cz], color: roof });
+  }
+  return (xs.length * ww * wd * h) / Math.max(1, span * (main.z1 - main.z0) * main.h);
+}
+
+/** The largest window-clad block standing on the ground: the building's main body. */
+function mainBlock(parts: BuildingPart[]): { x0: number; x1: number; z0: number; z1: number; h: number; facade: BuildingPart['facade'] } | null {
+  let best: BuildingPart | null = null;
+  for (const p of parts) {
+    if (p.shape !== 'box' || !p.facade || p.pos[1] > 0.6 || p.rot) continue;
+    if (!best || p.size[0] * p.size[2] > best.size[0] * best.size[2]) best = p;
+  }
+  if (!best) return null;
+  const [w, h, d] = best.size;
+  const [x, y, z] = best.pos;
+  // Upper blocks over the same plan (stepped towers) count towards the height.
+  let top = y + h;
+  for (const p of parts) if (p.shape === 'box' && p.facade && Math.abs(p.pos[0] - x) < w / 2 && Math.abs(p.pos[2] - z) < d / 2) top = Math.max(top, p.pos[1] + p.size[1]);
+  return { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: top - y, facade: best.facade };
 }
 
 /** Colour palettes that growable variants rotate through (data, not engine logic). */

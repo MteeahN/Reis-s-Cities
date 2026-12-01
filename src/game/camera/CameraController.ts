@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three';
+import { SLOW_CAMERA } from '../core/settings';
 import { CAMERA, WATER_LEVEL, WORLD_SIZE } from '../core/config';
 import { MouseButton, type Input } from '../core/Input';
 import { angleDelta, clamp, dampFactor } from '../../utils/math';
@@ -105,8 +106,16 @@ export class CameraController {
   /**
    * @param cursorGround ground point under the cursor (for zoom-to-cursor), if any
    */
+  /** Speed multiplier (settings) and the slow filming mode (smoother too). */
+  speedScale = 1;
+  slow = false;
+
   update(dt: number, input: Input, viewportHeight: number, cursorGround: Vector3 | null): void {
-    const { dx, dy, wheel } = input.consume();
+    const raw = input.consume();
+    const sp = this.speedScale * (this.slow ? SLOW_CAMERA : 1);
+    const dx = raw.dx * sp;
+    const dy = raw.dy * sp;
+    const wheel = raw.wheel * sp;
     const fast = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
 
     // Keyboard pan
@@ -118,7 +127,7 @@ export class CameraController {
     if (input.isDown('KeyA') || input.isDown('ArrowLeft')) mx -= 1;
     if (mx !== 0 || mz !== 0) {
       const len = Math.hypot(mx, mz);
-      const speed = (this.desiredDistance * 1.15 + 40) * (fast ? 2.6 : 1) * dt;
+      const speed = (this.desiredDistance * 1.15 + 40) * (fast ? 2.6 : 1) * sp * dt;
       const fx = this.forwardX;
       const fz = this.forwardZ;
       // right = (cos yaw, -sin yaw)
@@ -130,7 +139,7 @@ export class CameraController {
     }
 
     // Keyboard rotate
-    const rotSpeed = 1.7 * dt;
+    const rotSpeed = 1.7 * sp * dt;
     if (input.isDown('KeyQ')) this.desiredYaw += rotSpeed;
     if (input.isDown('KeyE')) this.desiredYaw -= rotSpeed;
 
@@ -163,9 +172,11 @@ export class CameraController {
     this.clampDesired();
 
     // Damping
-    const kMove = dampFactor(this.transition ? 4.5 : 11, dt);
-    const kRot = dampFactor(13, dt);
-    const kZoom = dampFactor(this.transition ? 4.5 : 10, dt);
+    // The filming camera eases in and out much more gently.
+    const soft = this.slow ? 0.25 : 1;
+    const kMove = dampFactor((this.transition ? 4.5 : 11) * soft, dt);
+    const kRot = dampFactor(13 * soft, dt);
+    const kZoom = dampFactor((this.transition ? 4.5 : 10) * soft, dt);
     this.target.x += (this.desiredTarget.x - this.target.x) * kMove;
     this.target.z += (this.desiredTarget.z - this.target.z) * kMove;
     const gy = this.groundAt(this.target.x, this.target.z);

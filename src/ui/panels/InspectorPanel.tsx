@@ -1,5 +1,5 @@
 import { ARCH_STYLE_DEFS } from '../../game/data/styles';
-import type { BuildingInfo, RoadInfo } from '../../game/core/events';
+import type { BuildingInfo, FieldInfo, RoadInfo, ShapeOption } from '../../game/core/events';
 import { getBuilding, growablePrice } from '../../game/data/buildings';
 import { getRoadType } from '../../game/data/roads';
 import { LINE_TYPES } from '../../game/data/infrastructure';
@@ -9,6 +9,57 @@ import { getGame } from '../../store/gameBridge';
 import { useGameStore } from '../../store/gameStore';
 import { formatMeters, formatMoney, formatNumber } from '../../utils/format';
 import { Icon } from '../components/Icon';
+
+/** Hand-shaping a growable: storeys, look, lot and wings, each with its price. */
+function ShapeSection({ b, shape }: { b: BuildingInfo; shape: NonNullable<BuildingInfo['shape']> }) {
+  const unit = b.residents > 0 ? 'kişi' : 'iş';
+  const tip = (o: ShapeOption) => o.error ?? `${formatNumber(o.capacity)} ${unit}${o.price > 0 ? `, ${formatMoney(o.price)}` : ', ücretsiz'}`;
+  const Step = ({ o, label, change, testId }: { o: ShapeOption; label: string; change: Parameters<NonNullable<ReturnType<typeof getGame>>['reshapeBuilding']>[1]; testId: string }) => (
+    <button className="btn small shape-step" disabled={!!o.error} title={tip(o)} onClick={() => getGame()?.reshapeBuilding(b.id, change)} data-testid={testId}>
+      {label}
+    </button>
+  );
+  const o = shape.options;
+  const [w, d] = shape.size;
+  return (
+    <div className="shape-section" data-testid="shape-section">
+      <div className="section-title">Biçim</div>
+      <div className="shape-row">
+        <span>Kat</span>
+        <Step o={o.floorsDown} label="−" change={{ floors: shape.floors - 1 }} testId="shape-floors-down" />
+        <b data-testid="shape-floors">{shape.floors}</b>
+        <Step o={o.floorsUp} label="+" change={{ floors: shape.floors + 1 }} testId="shape-floors-up" />
+      </div>
+      <div className="shape-row">
+        <span>Görünüş</span>
+        <button className="btn small shape-step" title="Ücretsiz" onClick={() => getGame()?.reshapeBuilding(b.id, { variant: (shape.variant + shape.variants - 1) % shape.variants })} data-testid="shape-variant-prev">‹</button>
+        <b data-testid="shape-variant">{shape.variant + 1} / {shape.variants}</b>
+        <button className="btn small shape-step" title="Ücretsiz" onClick={() => getGame()?.reshapeBuilding(b.id, { variant: (shape.variant + 1) % shape.variants })} data-testid="shape-variant-next">›</button>
+      </div>
+      <div className="shape-row">
+        <span>Cephe</span>
+        <Step o={o.narrower} label="−" change={{ size: [w - 1, d] }} testId="shape-narrower" />
+        <b>{w} kare</b>
+        <Step o={o.wider} label="+" change={{ size: [w + 1, d] }} testId="shape-wider" />
+      </div>
+      <div className="shape-row">
+        <span>Derinlik</span>
+        <Step o={o.shallower} label="−" change={{ size: [w, d - 1] }} testId="shape-shallower" />
+        <b>{d} kare</b>
+        <Step o={o.deeper} label="+" change={{ size: [w, d + 1] }} testId="shape-deeper" />
+      </div>
+      <div className="shape-row">
+        <span>Kanat</span>
+        {(['L', 'T', 'U'] as const).map((k) => (
+          <button key={k} className={`btn small shape-step ${shape.wings === k ? 'active' : ''}`} disabled={shape.wings !== k && !!o[`wings${k}`].error} title={tip(o[`wings${k}`])} onClick={() => getGame()?.reshapeBuilding(b.id, { wings: shape.wings === k ? undefined : k })} data-testid={`shape-wings-${k}`}>
+            {k}
+          </button>
+        ))}
+      </div>
+      <p className="hint">Büyütmenin bedeli eklenen yerle orantılı; görünüş ücretsiz. Kütlesi elle değişen bina kendiliğinden büyümez.</p>
+    </div>
+  );
+}
 
 function KV({ k, v, cls, testId }: { k: string; v: React.ReactNode; cls?: string; testId?: string }) {
   return (
@@ -29,9 +80,18 @@ function Errors({ valid, errors, okText }: { valid: boolean; errors: string[]; o
   );
 }
 
-function CellDetails({ cell, zone, landValue, pollution }: { cell: CellInfo; zone: number; landValue: number; pollution: number }) {
+function CellDetails({ cell, zone, landValue, pollution, field }: { cell: CellInfo; zone: number; landValue: number; pollution: number; field?: FieldInfo }) {
   return (
     <>
+      {field && (
+        <>
+          <KV k="Tarla" v={field.crop} testId="field-crop" />
+          <KV k="Büyüme" v={`%${Math.round(field.growth * 100)}`} />
+          <KV k="Toprak verimi" v={`%${Math.round(field.fertility * 100)}`} cls={field.fertility >= 0.9 ? 'text-green' : field.fertility < 0.6 ? 'text-yellow' : undefined} />
+          <KV k="Bakım" v={field.care > 0 ? `%${Math.round(field.care * 100)}` : 'Yakında çiftlik evi yok'} cls={field.care > 0 ? undefined : 'text-red'} />
+          {field.daysLeft !== null && <KV k="Hasada" v={`${field.daysLeft.toFixed(1)} gün`} />}
+        </>
+      )}
       <KV k="Bölge" v={zone ? getZone(zone as ZoneKind).name : 'Yok'} />
       <KV k="Arazi değeri" v={landValue} testId="cell-land-value" />
       {pollution > 0 && <KV k="Kirlilik" v={pollution} cls="text-yellow" />}
@@ -117,6 +177,21 @@ function GrowableDetails({ b }: { b: BuildingInfo }) {
           testId="building-commute"
         />
       )}
+      {b.travel && (
+        <KV
+          k="İşe gidiş"
+          v={[b.travel.car >= 0.05 ? `arabayla %${Math.round(b.travel.car * 100)}` : '', b.travel.bus >= 0.05 ? `otobüsle %${Math.round(b.travel.bus * 100)}` : '', b.travel.metro >= 0.05 ? `metroyla %${Math.round(b.travel.metro * 100)}` : '', b.travel.walk >= 0.05 ? `yürüyerek / bisikletle %${Math.round(b.travel.walk * 100)}` : ''].filter(Boolean).join(' · ')}
+          testId="building-travel"
+        />
+      )}
+      {b.parking && (
+        <KV
+          k="Otopark"
+          v={`evde ${b.parking.cars} araba · sokakta ${b.parking.streetParked}/${b.parking.streetSpaces} yer dolu${b.parking.illegal > 0 ? `, ${b.parking.illegal} kaçak park` : ''}${b.parking.unmet > 0 ? `, ${b.parking.unmet} araç yer bulamıyor` : ''}`}
+          cls={b.parking.unmet + b.parking.illegal > 0 ? 'text-yellow' : undefined}
+          testId="building-parking"
+        />
+      )}
       {b.happiness !== null && <KV k="Mutluluk" v={`%${b.happiness}`} cls={b.happiness >= 50 ? 'text-green' : 'text-yellow'} />}
       <KV k="Yol erişimi" v={b.roadAccess ? 'Var' : 'Yok — terk edilecek'} cls={b.roadAccess ? 'text-green' : 'text-red'} />
       {b.pollution > 0 && <KV k="Kirlilik üretimi" v={b.pollution} />}
@@ -125,6 +200,17 @@ function GrowableDetails({ b }: { b: BuildingInfo }) {
       {b.health !== null && <KV k="Sağlık" v={`%${b.health}`} cls={b.health >= 50 ? 'text-green' : 'text-yellow'} />}
       <KV k="Suç" v={b.crime} cls={b.crime > 35 ? 'text-red' : undefined} />
       <Coverage b={b} />
+      {b.quote && (
+        <blockquote className="resident-quote" data-testid="resident-quote">
+          “{b.quote}”
+        </blockquote>
+      )}
+      {b.shape && <ShapeSection b={b} shape={b.shape} />}
+      {b.zone > 0 && (
+        <button className={`btn full ${b.heritage ? 'active' : ''}`} onClick={() => getGame()?.toggleHeritage(b.id)} title="Sit alanı: bina olduğu gibi korunur; seviye atlamaz, bölge değişse de yıkılmaz." data-testid="btn-heritage">
+          {b.heritage ? 'Sit alanını kaldır' : 'Sit alanı ilan et'}
+        </button>
+      )}
       {b.level < 3 && b.state === 'active' && (
         <div className="levelup">
           <div className="section-title">Seviye {b.level + 1} için</div>
@@ -135,6 +221,12 @@ function GrowableDetails({ b }: { b: BuildingInfo }) {
                 <button className="btn full upgrade-btn" onClick={() => getGame()?.upgradeBuilding(b.id)} data-testid="btn-upgrade">
                   <Icon name="upgrade" size={14} /> Şimdi yükselt ({formatMoney(b.upgradePrice)})
                 </button>
+              )}
+              {b.upgradeGain && (
+                <p className="hint" data-testid="upgrade-gain">
+                  {b.upgradeGain.occupants > 0 ? `+${b.upgradeGain.occupants} ${b.residents > 0 ? 'kişi' : 'iş'}, ` : ''}vergi günde {formatMoney(b.upgradeGain.taxNow)} → {formatMoney(b.upgradeGain.taxNext)}
+                  {b.upgradeGain.paybackDays !== null ? `, ${b.upgradeGain.paybackDays} günde kendini öder` : ''}
+                </p>
               )}
             </>
           ) : (
@@ -364,7 +456,7 @@ export function InspectorPanel() {
             <Icon name="close" size={14} />
           </button>
         </div>
-        {selection.kind === 'cell' && <CellDetails cell={selection.cell} zone={selection.zone} landValue={selection.landValue} pollution={selection.pollution} />}
+        {selection.kind === 'cell' && <CellDetails cell={selection.cell} zone={selection.zone} landValue={selection.landValue} pollution={selection.pollution} field={selection.field} />}
         {selection.kind === 'road' && <RoadDetails road={selection.road} />}
         {selection.kind === 'building' && <BuildingDetails b={selection.building} />}
         <button className="btn secondary full" onClick={() => getGame()?.focusSelection()}>

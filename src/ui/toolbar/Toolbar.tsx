@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import { DISASTERS } from '../../game/systems/Disasters';
+import { CROPS, FARMHOUSE_ID, PLOW_COST } from '../../game/data/farm';
+import { styleOpensAt } from '../../game/data/stories';
 import type { DecorToolState, DemolishFilter, PaintToolState, RoadMode, TerrainToolState, ToolId, TrafficToolMode, ZoneToolState } from '../../game/core/events';
 import { getProp, PAINTS, PROP_GROUPS, PROPS, type PropGroup } from '../../game/data/decor';
 import { BUS_DAILY_UPKEEP, BUS_PRICE, DEPOT_BUSES, STOP_COST as BUS_STOP_COST } from '../../game/simulation/Transit';
 import { LIGHTS_COST, STOP_COST } from '../../game/tools/TrafficTool';
 import { TERRAIN_BRUSH, TERRAIN_PRICE } from '../../game/tools/TerrainTool';
 import { ZONES } from '../../game/data/zones';
+import { ZONE_KINDS } from '../../game/data/buildings';
 import { buildingsInGroup, growablePrice, storeysOf, ZONED_BUILDINGS, type BuildingDef } from '../../game/data/buildings';
 import { ARCH_STYLE_DEFS, ARCH_STYLES, type ArchStyle } from '../../game/data/styles';
 import { LINE_TYPES } from '../../game/data/infrastructure';
@@ -37,9 +41,12 @@ const TOOLS: ToolEntry[] = [
   { id: 'services', label: 'Hizmetler', icon: 'services', tool: 'services', hotkey: 'J' },
   { id: 'terrain', label: 'Arazi', icon: 'terrain', tool: 'terrain', hotkey: 'E' },
   { id: 'paint', label: 'Kaplama', icon: 'brush', tool: 'paint', hotkey: 'Q' },
+  { id: 'field', label: 'Çiftlik', icon: 'tree', tool: 'field' },
   { id: 'decor', label: 'Süsler', icon: 'bench', tool: 'decor', hotkey: 'N' },
   { id: 'traffic', label: 'Trafik', icon: 'traffic', tool: 'traffic', hotkey: 'K' },
   { id: 'transit', label: 'Otobüs', icon: 'bus', tool: 'transit', hotkey: 'O' },
+  { id: 'metro', label: 'Metro', icon: 'junction', tool: 'metro' },
+  { id: 'disaster', label: 'Afetler', icon: 'warning', tool: 'disaster' },
   { id: 'move', label: 'Taşı', icon: 'move', tool: 'move', hotkey: 'M' },
   { id: 'demolish', label: 'Yıkım', icon: 'demolish', tool: 'demolish', hotkey: 'X' },
 ];
@@ -265,6 +272,113 @@ function TransitPicker() {
   );
 }
 
+/** Disasters: which one, where (a click), and whether they may also strike on their own. */
+function DisasterPicker() {
+  const st = useGameStore((s) => s.disasterTool);
+  const random = useGameStore((s) => s.settings.gameplay.randomDisasters);
+  return (
+    <div className="subtoolbar panel" data-testid="disaster-picker">
+      <div className="mode-group row" role="group" aria-label="Afet">
+        {DISASTERS.map((d) => (
+          <button key={d.id} className={`mode-btn ${st.kind === d.id ? 'active' : ''}`} onClick={() => getGame()?.setDisasterTool({ kind: d.id })} title={d.description} data-testid={`disaster-${d.id}`}>
+            {d.name}
+          </button>
+        ))}
+      </div>
+      <div className="divider vertical" />
+      <label className="toggle small" title="Afetler arada bir kendiliğinden de olsun (yaklaşık 45 günde bir, 300 nüfustan sonra; yaratıcı modda olmaz)">
+        <input type="checkbox" checked={random} onChange={() => getGame()?.setGameplay({ randomDisasters: !random })} data-testid="random-disasters" />
+        <span>Rastgele afetler</span>
+      </label>
+      <span className="muted small text-red">Haritaya tıklayın: afet orada başlar · geri alınamaz</span>
+    </div>
+  );
+}
+
+/** Metro: pick stations in order to dig a line; the lines with their riders; close a line. */
+function MetroPicker() {
+  const st = useGameStore((s) => s.metroTool);
+  const m = useGameStore((s) => s.metro);
+  return (
+    <div className="subtoolbar panel" data-testid="metro-picker">
+      <button
+        className="mode-btn"
+        onClick={() => {
+          getGame()?.setTool('services');
+          getGame()?.setBuildingType('metro_station');
+        }}
+        title="Önce istasyonları kurun (₺6.000, 800 nüfusta açılır)"
+        data-testid="place-metro-station"
+      >
+        <Icon name="building" size={14} /> İstasyon kur
+      </button>
+      <div className="divider vertical" />
+      <span className="small" data-testid="metro-plan">
+        {st.picked.length === 0
+          ? 'İstasyonlara sırayla tıklayın'
+          : `${st.picked.length} istasyon · ${(st.length / 1000).toFixed(2)} km tünel · ${formatMoney(st.cost)}`}
+        {st.error ? <span className="text-red"> · {st.error}</span> : null}
+      </span>
+      <button className="mode-btn primary" disabled={st.picked.length < 2 || !!st.error} onClick={() => getGame()?.buildMetroLine()} title="Hattı kur (Enter)" data-testid="metro-build">
+        Hattı kur
+      </button>
+      {st.picked.length > 0 && (
+        <button className="mode-btn" onClick={() => getGame()?.clearMetroPick()} title="Baştan (Esc) · son istasyonu geri al (Backspace)">
+          Temizle
+        </button>
+      )}
+      {m && m.lines.length > 0 && <div className="divider vertical" />}
+      {m?.lines.map((l) => (
+        <span key={l.id} className="metro-line-chip" style={{ borderColor: l.color }} title={`${l.km.toFixed(2)} km · ${l.active}/${l.stations} istasyon çalışıyor`}>
+          <b style={{ color: l.color }}>{l.name}</b> {Math.round(l.riders).toLocaleString('tr-TR')} yolcu/gün
+          <button className="icon-btn small" onClick={() => getGame()?.removeMetroLine(l.id)} title="Hattı kapat (tünel bedelinin yarısı geri)" data-testid={`metro-remove-${l.id}`}>
+            <Icon name="close" size={12} />
+          </button>
+        </span>
+      ))}
+      {m?.airport && <span className="muted small">· Havalimanı: günde {m.airport.passengers.toLocaleString('tr-TR')} yolcu</span>}
+    </div>
+  );
+}
+
+/** Fields: crops to sow (drag a rectangle), clearing, the farmhouse, and how the farms are doing. */
+function FieldPicker() {
+  const st = useGameStore((s) => s.fieldTool);
+  const farms = useGameStore((s) => s.farms);
+  const set = (patch: { crop: number }) => getGame()?.setFieldTool(patch);
+  return (
+    <div className="subtoolbar panel" data-testid="field-picker">
+      <div className="mode-group row" role="group" aria-label="Ürün">
+        {CROPS.filter((c) => c.id > 0).map((c) => (
+          <button key={c.id} className={`mode-btn ${st.crop === c.id ? 'active' : ''}`} onClick={() => set({ crop: c.id })} title={`${c.days} günde hasat · kare başı ~${c.yield} t · ton ₺${c.price}`} data-testid={`crop-${c.key}`}>
+            <span className="surface-swatch" style={{ background: c.ripe }} aria-hidden />
+            {c.name}
+          </button>
+        ))}
+        <button className={`mode-btn ${st.crop === 0 ? 'active' : ''}`} onClick={() => set({ crop: 0 })} title="Tarlayı kaldır (ücretsiz)" data-testid="crop-erase">
+          <Icon name="demolish" size={14} /> Kaldır
+        </button>
+      </div>
+      <div className="divider vertical" />
+      <button
+        className="mode-btn"
+        onClick={() => {
+          getGame()?.setTool('services');
+          getGame()?.setBuildingType(FARMHOUSE_ID);
+        }}
+        title="Tarlaları ekip biçen çiftlik evi (12 kare içi, 96 kareye kadar)"
+        data-testid="place-farmhouse"
+      >
+        <Icon name="building" size={14} /> Çiftlik evi
+      </button>
+      <span className="muted small">
+        Sürükleyip dikdörtgen çizin · düz, boş, bölgesiz arazi · kare ₺{PLOW_COST}
+        {farms && farms.fields > 0 ? ` · ${farms.fields} kare tarla, ${farms.tended} kare ekili-bakımlı · günde ₺${Math.round(farms.dailyIncome).toLocaleString('tr-TR')}` : ''}
+      </span>
+    </div>
+  );
+}
+
 function PaintPicker() {
   const st = useGameStore((s) => s.paintTool);
   const set = (patch: Partial<PaintToolState>) => getGame()?.setPaintTool(patch);
@@ -315,8 +429,37 @@ function DecorPicker() {
         </button>
       ))}
       <div className="divider vertical" />
+      <div className="mode-group" role="group" aria-label="Yerleştirme">
+        {([['single', 'Tek'], ['row', 'Sıra'], ['scatter', 'Serpme']] as const).map(([m, label]) => (
+          <button key={m} className={`mode-btn ${st.mode === m ? 'active' : ''}`} onClick={() => set({ mode: m })} title={m === 'single' ? 'Tıklayarak tek tek' : m === 'row' ? 'Sürükleyerek çizgi boyunca, aralıklı' : 'Sürükleyerek çizilen dairenin içine serpiştir'} data-testid={`decor-mode-${m}`}>
+            {label}
+          </button>
+        ))}
+        {st.mode === 'row' && (
+          <select value={st.spacing} onChange={(e) => set({ spacing: Number(e.target.value) })} title="Aralık" data-testid="decor-spacing">
+            <option value={0}>Bitişik</option>
+            {[2, 3, 4, 6, 8, 12].map((v) => (
+              <option key={v} value={v}>{v} m</option>
+            ))}
+          </select>
+        )}
+        {st.mode === 'scatter' && (
+          <select value={st.density} onChange={(e) => set({ density: Number(e.target.value) })} title="Sıklık" data-testid="decor-density">
+            {[[1, 'Seyrek'], [4, 'Orta'], [10, 'Sık']].map(([v, l]) => (
+              <option key={v} value={v}>{l}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="mode-group" role="group" aria-label="Ayna">
+        {([['none', 'Ayna yok'], ['z', 'Ayna ↔'], ['x', 'Ayna ↕']] as const).map(([m, label]) => (
+          <button key={m} className={`mode-btn ${st.mirror === m ? 'active' : ''}`} onClick={() => set({ mirror: m })} title={m === 'none' ? 'Yansıtma kapalı' : m === 'z' ? 'Doğu–batı yansıt: her parçanın dikey çizginin öbür yanına simetriği konur' : 'Kuzey–güney yansıt: her parçanın yatay çizginin öbür yanına simetriği konur'} data-testid={`decor-mirror-${m}`}>
+            {label}
+          </button>
+        ))}
+      </div>
       <span className="muted small decor-hint">
-        {st.error ? <span className="text-red">{st.error}</span> : 'Tıklayın: yerleştir'} · R: döndür ({st.rot}°) · görünüm içindir
+        {st.error ? <span className="text-red">{st.error}</span> : st.mode === 'single' ? 'Tıklayın: yerleştir' : st.mode === 'row' ? 'Sürükleyin: sıra' : 'Sürükleyin: daire'} · R: döndür ({st.rot}°){st.mirror !== 'none' ? ' · Shift+tık: ayna çizgisini taşı' : ''}
       </span>
     </div>
   );
@@ -328,6 +471,11 @@ const TERRAIN_OPS: { id: TerrainToolState['op']; name: string; hint: string }[] 
   { id: 'flatten', name: 'Düzle', hint: 'Basmaya başladığınız noktanın yüksekliğine düzler' },
   { id: 'smooth', name: 'Yumuşat', hint: 'Engebeleri yumuşatır' },
   { id: 'pond', name: 'Gölet', hint: 'Su seviyesinin altına kazar; çukur suyla dolar' },
+  { id: 'canal', name: 'Kanal', hint: 'Düz tabanlı, dik kenarlı su yolu kazar; sürükleyerek uzatın' },
+  { id: 'beach', name: 'Plaj', hint: 'Suya yumuşakça inen kıyı yapar (ortası suya yakın, kenarı yükselir)' },
+  { id: 'hill', name: 'Tepe', hint: 'Yuvarlak, yumuşak bir tepe yükseltir' },
+  { id: 'mountain', name: 'Dağ', hint: 'Sırtlı, engebeli bir zirve yükseltir' },
+  { id: 'erode', name: 'Erozyon', hint: 'Dik yamaçlardan toprağı aşağı akıtır: keskin kenarlar aşınır' },
 ];
 
 function TerrainPicker() {
@@ -344,7 +492,7 @@ function TerrainPicker() {
       </div>
       <div className="divider vertical" />
       <div className="mode-group row" role="group" aria-label="Fırça boyutu">
-        {(['S', 'M', 'L'] as const).map((s) => (
+        {(['XS', 'S', 'M', 'L', 'XL'] as const).map((s) => (
           <button key={s} className={`mode-btn ${st.size === s ? 'active' : ''}`} onClick={() => set({ size: s })} title={`Fırça yarıçapı ${TERRAIN_BRUSH[s]} m ( [ / ] )`} data-testid={`terrain-size-${s}`}>
             {s} · {TERRAIN_BRUSH[s]} m
           </button>
@@ -405,26 +553,30 @@ function ZonePicker() {
   const set = (patch: Partial<ZoneToolState>) => getGame()?.setZoneTool(patch);
   return (
     <div className="subtoolbar panel" data-testid="zone-picker">
-      {ZONES.map((z) => {
+      {ZONES.flatMap((z) => [
+        { z, kind: 0, name: z.name, meta: z.description.split('.')[0], title: z.description, id: z.id },
+        // Finer types of the zone (houses, row houses, apartments; shops, malls).
+        ...ZONE_KINDS.flatMap((k, i) => (i > 0 && k.zone === z.type ? [{ z, kind: i, name: k.name, meta: k.description.split(':')[0], title: k.description, id: `${z.id}-${k.id}` }] : [])),
+      ]).map(({ z, kind, name, meta, title, id }) => {
         const unlocked = maxPop >= z.unlockPopulation;
         return (
           <button
-            key={z.id}
-            className={`road-type zone-card ${zt.zone === z.type ? 'active' : ''} ${unlocked ? '' : 'locked'}`}
+            key={id}
+            className={`road-type zone-card ${zt.zone === z.type && (zt.kind ?? 0) === kind ? 'active' : ''} ${unlocked ? '' : 'locked'} ${kind ? 'zone-kind' : ''}`}
             disabled={!unlocked}
-            onClick={() => set({ zone: z.type })}
-            title={unlocked ? z.description : `Kilitli — ${formatNumber(z.unlockPopulation)} nüfusta açılır`}
-            data-testid={`zone-${z.id}`}
+            onClick={() => set({ zone: z.type, kind })}
+            title={unlocked ? title : `Kilitli — ${formatNumber(z.unlockPopulation)} nüfusta açılır`}
+            data-testid={`zone-${id}`}
           >
             <span className="zone-swatch" style={{ background: ZONE_HEX(z.color) }} />
-            <span className="road-name">{z.name}</span>
+            <span className="road-name">{name}</span>
             <span className="road-meta">
-              {unlocked ? z.description.split('.')[0] : (<><Icon name="lock" size={11} /> {formatNumber(z.unlockPopulation)} nüfus</>)}
+              {unlocked ? meta : (<><Icon name="lock" size={11} /> {formatNumber(z.unlockPopulation)} nüfus</>)}
             </span>
           </button>
         );
       })}
-      <button className={`road-type zone-card ${zt.zone === 0 ? 'active' : ''}`} onClick={() => set({ zone: 0 })} data-testid="zone-erase" title="Bölgeyi kaldır">
+      <button className={`road-type zone-card ${zt.zone === 0 ? 'active' : ''}`} onClick={() => set({ zone: 0, kind: 0 })} data-testid="zone-erase" title="Bölgeyi kaldır">
         <span className="zone-swatch erase" />
         <span className="road-name">Kaldır</span>
         <span className="road-meta">Bölgelemeyi sil</span>
@@ -499,6 +651,7 @@ function DistrictRulesPicker() {
 function StylePicker() {
   const style = useGameStore((s) => s.zoneTool.style);
   const pick = (id: ArchStyle) => getGame()?.setZoneTool({ style: id });
+  const career = useGameStore((s) => s.career);
   return (
     <div className="style-picker" role="group" aria-label="Mimari stil" data-testid="style-picker">
       <span className="stepper-label">Stil</span>
@@ -506,7 +659,7 @@ function StylePicker() {
         {ARCH_STYLES.map((id) => {
           const d = ARCH_STYLE_DEFS[id];
           return (
-            <button key={id} className={`style-btn ${style === id ? 'active' : ''}`} onClick={() => pick(id)} title={`${d.name}: ${d.description}`} data-testid={`style-${id}`}>
+            <button key={id} className={`style-btn ${style === id ? 'active' : ''} ${career && !career.styles.includes(id) ? 'locked' : ''}`} onClick={() => pick(id)} title={career && !career.styles.includes(id) ? `${d.name}: ${styleOpensAt(career.mainStyle, id).toLocaleString('tr-TR')} nüfusta açılır` : `${d.name}: ${d.description}`} data-testid={`style-${id}`}>
               <span className="style-swatch" aria-hidden>
                 {d.swatch.map((c) => (
                   <i key={c} style={{ background: c }} />
@@ -537,7 +690,9 @@ const SERVICE_TABS: { id: string; name: string; ids: string[] }[] = [
   { id: 'safety', name: 'Güvenlik', ids: ['police_station', 'fire_station'] },
   { id: 'health', name: 'Sağlık', ids: ['clinic', 'hospital'] },
   { id: 'education', name: 'Eğitim', ids: ['kindergarten', 'school', 'high_school', 'university', 'library'] },
-  { id: 'city', name: 'Ulaşım ve otopark', ids: ['parking_small', 'parking_lot', 'parking_garage', 'parking_underground', 'bus_depot', 'garbage_depot'] },
+  { id: 'city', name: 'Ulaşım ve otopark', ids: ['metro_station', 'airport', 'parking_small', 'parking_lot', 'parking_garage', 'parking_underground', 'bus_depot'] },
+  { id: 'garbage', name: 'Çöp', ids: ['garbage_depot', 'landfill', 'incinerator'] },
+  { id: 'farm', name: 'Çiftlik', ids: ['farmhouse'] },
   { id: 'parks', name: 'Parklar', ids: ['park_small', 'park_large', 'formal_garden', 'carousel_park', 'playground', 'allotments', 'sports_field', 'swimming_pool'] },
 ];
 
@@ -806,6 +961,9 @@ export function Toolbar() {
       {tool === 'traffic' && <TrafficPicker />}
       {tool === 'terrain' && <TerrainPicker />}
       {tool === 'paint' && <PaintPicker />}
+      {tool === 'field' && <FieldPicker />}
+      {tool === 'metro' && <MetroPicker />}
+      {tool === 'disaster' && <DisasterPicker />}
       {tool === 'transit' && <TransitPicker />}
       {tool === 'decor' && <DecorPicker />}
       {(tool === 'power' || tool === 'powerline') && <InfraPicker group="power" lineKind="power" />}
@@ -822,12 +980,12 @@ export function Toolbar() {
               className={`tool ${active ? 'active' : ''} ${available ? '' : 'locked'} ${t.id === 'demolish' ? 'danger' : ''}`}
               disabled={!available}
               onClick={() => t.tool && getGame()?.setTool(t.tool)}
-              title={available ? `${t.label} (${t.hotkey})` : `${t.label} — Aşama ${t.phase} ile gelecek`}
+              title={available ? (t.hotkey ? `${t.label} (${t.hotkey})` : t.label) : `${t.label} — Aşama ${t.phase} ile gelecek`}
               data-testid={`tool-${t.id}`}
             >
               <Icon name={t.icon} size={22} />
               <span className="tool-label">{t.label}</span>
-              {available ? <kbd>{t.hotkey}</kbd> : <span className="tool-lock"><Icon name="lock" size={10} /></span>}
+              {available ? (t.hotkey ? <kbd>{t.hotkey}</kbd> : null) : <span className="tool-lock"><Icon name="lock" size={10} /></span>}
             </button>
           );
         })}

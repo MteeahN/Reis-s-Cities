@@ -134,12 +134,16 @@ function allocate(consumers: { id: number; net: number; amount: number }[], supp
  * PIPE_SERVICE_RADIUS of a pipe are served, producers/outlets connect
  * within PIPE_CONNECT_RADIUS. Each network has its own supply.
  */
-export function computeUtilities(buildings: Iterable<PlacedBuilding>, powerLineCells: Uint16Array, pipeCells: Uint16Array): UtilityResult {
+/**
+ * @param streetCells cells under streets: cables and pipes run along every street
+ *   (a power line or pipe is needed only where no street goes)
+ */
+export function computeUtilities(buildings: Iterable<PlacedBuilding>, powerLineCells: Uint16Array, pipeCells: Uint16Array, streetCells?: Uint8Array): UtilityResult {
   const list = [...buildings].filter((b) => b.state !== 'abandoned');
 
   // ---- electricity
   const conduct = scratchConduct;
-  for (let k = 0; k < N * N; k++) conduct[k] = powerLineCells[k] > 0 ? 1 : 0;
+  for (let k = 0; k < N * N; k++) conduct[k] = powerLineCells[k] > 0 || (streetCells && streetCells[k] > 0) ? 1 : 0;
   for (const b of list) {
     for (let y = b.j - 1; y <= b.j + b.d; y++) {
       for (let x = b.i - 1; x <= b.i + b.w; x++) if (x >= 0 && y >= 0 && x < N && y < N) conduct[y * N + x] = 1;
@@ -169,7 +173,7 @@ export function computeUtilities(buildings: Iterable<PlacedBuilding>, powerLineC
 
   // ---- water & sewage
   const pipeMask = scratchPipeMask;
-  for (let k = 0; k < N * N; k++) pipeMask[k] = pipeCells[k] > 0 ? 1 : 0;
+  for (let k = 0; k < N * N; k++) pipeMask[k] = pipeCells[k] > 0 || (streetCells && streetCells[k] > 0) ? 1 : 0;
   const pipes = labelComponents(pipeMask, scratchPipeIds);
   const reach = pipeReach(pipes.ids, Math.max(PIPE_SERVICE_RADIUS, PIPE_CONNECT_RADIUS));
   const netNear = (b: PlacedBuilding, radius: number): number => {

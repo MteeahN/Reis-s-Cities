@@ -110,6 +110,11 @@ export class Occupancy {
     this.roadCells.set(edgeId, cells);
   }
 
+  /** Cells an edge's road covers (empty if none). */
+  cellsOfRoad(edgeId: number): readonly number[] {
+    return this.roadCells.get(edgeId) ?? [];
+  }
+
   clearRoad(edgeId: number): void {
     const cells = this.roadCells.get(edgeId);
     if (!cells) return;

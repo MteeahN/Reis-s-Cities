@@ -18,6 +18,10 @@ export interface DailyRates {
   exportSales: number;
   /** Fines for illegal parking (income). */
   parkingFines: number;
+  /** Crops sold from the fields (income). */
+  farmSales?: number;
+  /** Passenger fees at the airport (income). */
+  airportFees?: number;
   loanPayments: number;
 }
 
@@ -77,6 +81,8 @@ export const ZERO_RATES: DailyRates = {
  * tracking. Rates are computed by the simulation from the workforce.
  */
 export class Economy {
+  /** The bank lends nothing (a challenge rule). */
+  loansBlocked = false;
   readonly taxRates: Record<TaxKind, number> = { residential: TAX.default, commercial: TAX.default, industrial: TAX.default };
   rates: DailyRates = { ...ZERO_RATES };
   today: DayLedger = emptyDay(0);
@@ -155,7 +161,7 @@ export class Economy {
   /** Projected net per day at current rates (taxes − upkeep − loan payments). */
   projectedDailyNet(): number {
     const r = this.rates;
-    return r.taxResidential + r.taxCommercial + r.taxIndustrial + r.transitFares + (r.exportSales ?? 0) + (r.parkingFines ?? 0) - r.upkeepRoads - r.upkeepBuildings - r.upkeepPower - r.upkeepWater - r.upkeepServices - r.upkeepTransit - r.loanPayments;
+    return r.taxResidential + r.taxCommercial + r.taxIndustrial + r.transitFares + (r.exportSales ?? 0) + (r.parkingFines ?? 0) + (r.farmSales ?? 0) + (r.airportFees ?? 0) - r.upkeepRoads - r.upkeepBuildings - r.upkeepPower - r.upkeepWater - r.upkeepServices - r.upkeepTransit - r.loanPayments;
   }
 
   /** Applies `days` (fraction of a game day) of income and expenses. */
@@ -176,6 +182,8 @@ export class Economy {
     t.charge(rates.upkeepTransit * days, 'upkeepTransit');
     t.credit((rates.exportSales ?? 0) * days, 'exportSales');
     t.credit((rates.parkingFines ?? 0) * days, 'parkingFines');
+    t.credit((rates.farmSales ?? 0) * days, 'farmSales');
+    t.credit((rates.airportFees ?? 0) * days, 'airportFees');
     for (const loan of this.loans) {
       const pay = Math.min(loan.remaining, loan.dailyPayment * days);
       loan.remaining -= pay;
@@ -202,7 +210,7 @@ export class Economy {
 
   takeLoan(offerId: string): Loan | null {
     const offer = LOAN_OFFERS.find((o) => o.id === offerId);
-    if (!offer || this.loans.length >= MAX_LOANS || this.treasury.unlimited) return null;
+    if (!offer || this.loansBlocked || this.loans.length >= MAX_LOANS || this.treasury.unlimited) return null;
     const total = offer.amount * (1 + offer.interest);
     const loan: Loan = { id: this.nextLoanId++, offerId, amount: offer.amount, remaining: total, dailyPayment: total / offer.days, daysLeft: offer.days };
     this.loans.push(loan);

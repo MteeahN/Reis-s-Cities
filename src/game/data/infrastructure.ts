@@ -1,6 +1,6 @@
 import type { BuildingDef } from './buildings';
-import { allotmentsModel, busDepotModel, carouselParkModel, parkingSmallModel, parkingUndergroundModel, clinicModel, formalGardenModel, kindergartenModel, libraryModel, parkingGarageModel, parkingLotModel, playgroundModel, sportsFieldModel, swimmingPoolModel, universityModel } from './models/civic2';
-import { coalPlantModel, fireStationModel, garbageModel, highSchoolModel, hospitalModel, parkLargeModel, parkSmallModel, policeModel, schoolModel, sewageOutletModel, waterPumpModel, waterTowerModel, waterTreatmentModel, windTurbineModel } from './models/services';
+import { metroStationModel, airportModel, farmhouseModel, allotmentsModel, busDepotModel, carouselParkModel, parkingSmallModel, parkingUndergroundModel, clinicModel, formalGardenModel, kindergartenModel, libraryModel, parkingGarageModel, parkingLotModel, playgroundModel, sportsFieldModel, swimmingPoolModel, universityModel } from './models/civic2';
+import { coalPlantModel, fireStationModel, garbageModel, incineratorModel, landfillModel, highSchoolModel, hospitalModel, parkLargeModel, parkSmallModel, policeModel, schoolModel, sewageOutletModel, waterPumpModel, waterTowerModel, waterTreatmentModel, windTurbineModel } from './models/services';
 
 /**
  * Infrastructure and public-service buildings (Phase 5). Same data-driven
@@ -221,7 +221,7 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   infra({
     id: 'garbage_depot',
     name: 'Çöp Toplama Tesisi',
-    description: 'Çevresindeki binaların çöpünü toplar. Biraz kirletir.',
+    description: 'Çevresindeki binaların çöpünü toplar; preseyle günde 8 ton çöpü kendisi de ortadan kaldırır (yaklaşık 6.000 kişi). Fazlası için çöp sahası ya da yakma tesisi gerekir. Biraz kirletir.',
     group: 'service',
     footprint: [2, 2],
     cost: 4000,
@@ -230,7 +230,37 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
     pollution: 25,
     unlockPopulation: 0,
     service: { kind: 'garbage', radius: 40, capacity: 4000 },
+    garbage: { rate: 8 },
     model: garbageModel(),
+  }),
+  infra({
+    id: 'landfill',
+    name: 'Çöp Sahası',
+    description: 'Toplanan çöpü gömer: günde 60 ton alır, 40.000 tonda dolar ve kapanır. Ucuz ama kokar ve arsa değerini düşürür; konutlardan uzağa kurun.',
+    group: 'service',
+    footprint: [4, 4],
+    cost: 6000,
+    maintenance: 150,
+    workers: 8,
+    pollution: 45,
+    unlockPopulation: 300,
+    garbage: { rate: 60, storage: 40000 },
+    landValueEffect: { amount: -10, radius: 14 },
+    model: landfillModel(),
+  }),
+  infra({
+    id: 'incinerator',
+    name: 'Çöp Yakma Tesisi',
+    description: 'Toplanan çöpü yakar: günde 120 ton, hiç dolmaz. Pahalı ve havayı kirletir.',
+    group: 'service',
+    footprint: [3, 3],
+    cost: 18000,
+    maintenance: 600,
+    workers: 25,
+    pollution: 60,
+    unlockPopulation: 2000,
+    garbage: { rate: 120 },
+    model: incineratorModel(),
   }),
   infra({
     id: 'bus_depot',
@@ -387,6 +417,46 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
     unlockPopulation: 0,
     landValueEffect: { amount: 10, radius: 4 },
     model: playgroundModel(),
+  }),
+  infra({
+    id: 'metro_station',
+    name: 'Metro İstasyonu',
+    description: 'Yeraltı treninin istasyonu. Metro aracıyla istasyonları sırayla tıklayıp hat kurun: 420 m yürüme mesafesindeki evler metroyla işe ve alışverişe gider, yollar rahatlar.',
+    group: 'service',
+    footprint: [1, 1],
+    cost: 6000,
+    maintenance: 140,
+    workers: 4,
+    pollution: 0,
+    unlockPopulation: 800,
+    model: metroStationModel(),
+  }),
+  infra({
+    id: 'airport',
+    name: 'Havalimanı',
+    description: 'Yolcu uçuşları: şehrin büyüklüğüyle artan yolcu (günde en çok 4.000), yolcu başı ₺6 harç. Gelen ziyaretçiler ticaret ve ofis talebini artırır. Gürültülü ve kirletir; konutlardan uzağa kurun.',
+    group: 'service',
+    footprint: [8, 4],
+    unique: true,
+    cost: 60000,
+    maintenance: 1400,
+    workers: 120,
+    pollution: 45,
+    unlockPopulation: 2000,
+    model: airportModel(),
+  }),
+  infra({
+    id: 'farmhouse',
+    name: 'Çiftlik Evi',
+    description: 'Çevresindeki 12 kare içindeki tarlaları eker ve biçer: tam kadroyla 96 kareye bakar, işçi eksikse daha azına. Tarlaları Çiftlik aracıyla çizin; ürünün satışı belediye kasasına gelir.',
+    group: 'service',
+    footprint: [2, 2],
+    cost: 2500,
+    maintenance: 80,
+    workers: 10,
+    pollution: 0,
+    unlockPopulation: 0,
+    model: farmhouseModel(),
   }),
   infra({
     id: 'allotments',

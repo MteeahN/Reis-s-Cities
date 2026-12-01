@@ -30,6 +30,8 @@ export interface CellZoning {
   style: number;
   wealth: number;
   height: number;
+  /** Finer zone type (absent in older entries: any). */
+  kind?: number;
 }
 
 /** A power line or pipe segment as built. */
@@ -58,6 +60,7 @@ export type UndoEntry =
   | { kind: 'terrain'; label: string; vertices: number[]; before: number[]; after: number[]; net: number }
   | { kind: 'paint'; label: string; texels: number[]; before: number[]; after: number[]; net: number }
   | { kind: 'prop'; label: string; op: 'place' | 'remove'; prop: PlacedProp; net: number }
+  | { kind: 'props'; label: string; props: PlacedProp[]; net: number }
   | { kind: 'transit'; label: string; before: TransitData; after: TransitData; net: number }
   | { kind: 'upgrade'; label: string; id: number; from: { defId: string; level: number }; to: { defId: string; level: number }; net: number };
 

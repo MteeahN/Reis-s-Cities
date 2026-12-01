@@ -37,10 +37,23 @@ export interface GameplaySettings {
   uiScale: number;
   /** Show the step-by-step tutorial for new cities. */
   tutorial: boolean;
+  /** Frames a second at most (0: as many as the screen shows). Lower saves power and heat. */
+  fpsCap: number;
+  /** Camera speed multiplier (pan, turn, zoom). */
+  cameraSpeed: number;
+  /** Slow, smooth camera for filming (F2). */
+  slowCamera: boolean;
+  /** Disasters may strike on their own (rarely). */
+  randomDisasters: boolean;
 }
 
+export const FPS_CAPS = [0, 30, 60] as const;
+export const CAMERA_SPEEDS = [0.5, 0.75, 1, 1.5, 2] as const;
+/** The slow (filming) camera moves at this share of the normal speed. */
+export const SLOW_CAMERA = 0.22;
+
 export const AUTOSAVE_MINUTES = [1, 3, 5, 10] as const;
-export const UI_SCALES = [0.85, 1, 1.15, 1.3] as const;
+export const UI_SCALES = [0.75, 0.85, 1, 1.15, 1.3, 1.5] as const;
 
 export interface Settings {
   graphics: GraphicsSettings;
@@ -76,7 +89,7 @@ export function nextGraphics(cur: GraphicsSettings, patch: Partial<GraphicsSetti
 export const DEFAULT_SETTINGS: Settings = {
   graphics: { preset: 'auto', ...presetValues('high'), dayNight: 'cycle', streetLights: 0.45, look: 'standard' },
   audio: { master: 0.8, ambience: 0.7, effects: 0.8, muted: false },
-  gameplay: { autosave: true, autosaveMinutes: 3, uiScale: 1, tutorial: true },
+  gameplay: { autosave: true, autosaveMinutes: 3, uiScale: 1, tutorial: true, fpsCap: 0, cameraSpeed: 1, slowCamera: false, randomDisasters: false },
 };
 
 const KEY = 'reis.settings.v1';
@@ -118,6 +131,10 @@ export function sanitizeSettings(raw: unknown): Settings {
       autosaveMinutes: (AUTOSAVE_MINUTES as readonly number[]).includes(p.autosaveMinutes as number) ? (p.autosaveMinutes as number) : dp.autosaveMinutes,
       uiScale: (UI_SCALES as readonly number[]).includes(p.uiScale as number) ? (p.uiScale as number) : dp.uiScale,
       tutorial: typeof p.tutorial === 'boolean' ? p.tutorial : dp.tutorial,
+      fpsCap: (FPS_CAPS as readonly number[]).includes(p.fpsCap as number) ? (p.fpsCap as number) : dp.fpsCap,
+      cameraSpeed: (CAMERA_SPEEDS as readonly number[]).includes(p.cameraSpeed as number) ? (p.cameraSpeed as number) : dp.cameraSpeed,
+      slowCamera: typeof p.slowCamera === 'boolean' ? p.slowCamera : dp.slowCamera,
+      randomDisasters: typeof p.randomDisasters === 'boolean' ? p.randomDisasters : dp.randomDisasters,
     },
   };
 }

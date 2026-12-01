@@ -19,6 +19,8 @@ export interface DemandInputs {
   officeUnlocked?: boolean;
   /** Tax rate minus the neutral rate, per zone (positive = taxed above neutral). */
   taxPressure?: { residential: number; commercial: number; industrial: number };
+  /** Visitors a day arriving by air (they shop, stay in hotels and do business). */
+  visitors?: number;
 }
 
 export interface Demand {
@@ -53,7 +55,7 @@ export function targetDemand(d: DemandInputs): Demand {
     100,
   );
 
-  const targetC = d.population * COMMERCIAL_JOBS_PER_RESIDENT + d.industrialJobs * 0.1;
+  const targetC = d.population * COMMERCIAL_JOBS_PER_RESIDENT + d.industrialJobs * 0.1 + (d.visitors ?? 0) * 0.06;
   const commercial = d.commercialUnlocked
     ? clamp(50 + (100 * (targetC - d.commercialJobs)) / Math.max(15, targetC) - tp.commercial * TAX.demandPerPoint.commercial, 0, 100)
     : 0;
@@ -64,7 +66,7 @@ export function targetDemand(d: DemandInputs): Demand {
     : 0;
 
   // Offices follow the educated labour force (they pay business tax at the commercial rate).
-  const targetO = (d.educatedLabor ?? 0) * OFFICE_JOBS_PER_EDUCATED;
+  const targetO = (d.educatedLabor ?? 0) * OFFICE_JOBS_PER_EDUCATED + (d.visitors ?? 0) * 0.03;
   const officeJobs = d.officeJobs ?? 0;
   const office = d.officeUnlocked
     ? clamp(50 + (100 * (targetO - officeJobs)) / Math.max(15, targetO) - tp.commercial * TAX.demandPerPoint.commercial, 0, 100)

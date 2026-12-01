@@ -29,6 +29,12 @@ export interface ToolContext {
   buildingInfo(id: number): BuildingInfo | null;
   /** Show the bus line routes (transit tool). */
   setTransitRoutes(on: boolean): void;
+  /** Show the metro lines (metro tool). */
+  setMetroVisible?(on: boolean): void;
+  /** Metro lines changed (refresh the views). */
+  onMetroChange?(): void;
+  /** Starts a disaster at a ground point (the disaster tool). */
+  triggerDisaster?(kind: import('../systems/Disasters').DisasterKind, x: number, z: number): void;
   /** Follow the vehicle at a ground point with the camera; false if there is none there (any follow stops). */
   followVehicleAt?(x: number, z: number): boolean;
 }

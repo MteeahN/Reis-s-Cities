@@ -7,7 +7,8 @@
  * grow automatically (houses, shops, factories…) are added in Phase 3 with
  * `placement: 'zone'` and per-level models.
  */
-import { proceduralParts, type ProceduralSpec } from '../entities/building/ProceduralBuildings';
+import { proceduralParts, variantSpec, wingLayout, type ProceduralSpec } from '../entities/building/ProceduralBuildings';
+import { parseShaped } from './shapes';
 import { ZoneType, type ZoneKind } from './zones';
 import { INFRA_BUILDINGS } from './infrastructure';
 import { cityHallModel, clockTowerModel, monumentModel, plazaModel } from './models/landmarks';
@@ -67,6 +68,8 @@ export interface BuildingDef {
   group?: 'landmark' | 'power' | 'water' | 'service';
   /** Utility production/capacity (power plants, pumps, sewage). */
   utility?: UtilitySpec;
+  /** Garbage disposal: tons a day it takes, and how much it can hold in all (landfills; none: burnt or pressed away). */
+  garbage?: { rate: number; storage?: number };
   /** Public service coverage (police, fire, health, education, garbage). */
   service?: ServiceSpec;
   model: BuildingPart[];
@@ -74,6 +77,10 @@ export interface BuildingDef {
   spec?: ProceduralSpec;
   /** Who a growable is built for: 1 modest, 2 middle, 3 wealthy (zoned buildings only). */
   wealth?: Wealth;
+  /** Hand-shaped growable: the template it was shaped from. */
+  baseId?: string;
+  /** One look only (a shaped growable carries its chosen look in its spec). */
+  fixedLook?: boolean;
 }
 
 /** Household wealth a growable is built for. */
@@ -248,8 +255,11 @@ export const WEALTH_LABEL: Record<Wealth, string> = { 1: 'Mütevazı', 2: 'Orta'
 
 /** Storeys a growable rises to (roughly what a passer-by would count). */
 export function storeysOf(def: BuildingDef): number {
-  const s = def.spec;
-  if (!s) return 1;
+  return def.spec ? storeysOfSpec(def.spec) : 1;
+}
+
+/** Storeys of a growable spec. */
+export function storeysOfSpec(s: ProceduralSpec): number {
   if (s.style === 'warehouse' || s.style === 'factory') return 1 + Math.floor(s.floors / 2);
   if (s.style === 'tower') return s.floors + 1;
   // Hotels and casinos: two podium storeys under the tower.
@@ -360,8 +370,49 @@ export const buildingsInGroup = (group: NonNullable<BuildingDef['group']>): Buil
 
 const byId = new Map(ALL_BUILDINGS.map((b) => [b.id, b]));
 
+/** Storeys a hand-shaped growable may be given, by style (spec floors). */
+export const FLOOR_RANGE: Record<ProceduralSpec['style'], [number, number]> = {
+  house: [1, 3], rowhouse: [1, 4], courtyard: [2, 8], apartment: [2, 16], tower: [4, 30], shop: [1, 4],
+  office: [2, 30], mall: [1, 4], hotel: [3, 20], casino: [2, 12], warehouse: [1, 4], factory: [1, 4],
+};
+
+/**
+ * A shaped growable (see shapes.ts): the template's model rebuilt with the
+ * shape, its capacity scaled by lot area, storeys and the wings' floor space.
+ */
+function deriveShaped(id: string): BuildingDef | undefined {
+  const { base, shape } = parseShaped(id);
+  const t = byId.get(base);
+  if (!t?.spec || t.placement !== 'zone' || base === id || t.zone === undefined || t.level === undefined) return undefined;
+  let spec: ProceduralSpec = shape.variant ? variantSpec(t.spec, shape.variant) : { ...t.spec };
+  if (shape.floors !== undefined) spec = { ...spec, floors: shape.floors };
+  if (shape.size) spec = { ...spec, footprint: shape.size };
+  if (shape.wings) spec = { ...spec, wings: shape.wings };
+  const winged = shape.wings ? wingLayout(spec) : null;
+  const wingShare = winged?.share ?? 0;
+  const scale = ((spec.footprint[0] * (winged?.mainDepth ?? spec.footprint[1])) / (t.footprint[0] * t.footprint[1])) * (storeysOfSpec(spec) / storeysOf(t)) * (1 + wingShare);
+  const def = zoned({
+    id, name: t.name, zone: t.zone, level: t.level, spec,
+    residents: t.residents ? Math.max(1, Math.round(t.residents * scale)) : undefined,
+    workers: t.workers ? Math.max(1, Math.round(t.workers * scale)) : undefined,
+    pollution: t.pollution, wealth: t.wealth, landValue: t.landValueEffect,
+  });
+  def.baseId = base;
+  def.fixedLook = true;
+  return def;
+}
+
+/** True when the id names a catalogue entry or a shaped growable of one. */
+export function knownBuilding(id: string): boolean {
+  return byId.has(id) || (id.includes('@') && !!deriveShaped(id));
+}
+
 export const getBuilding = (id: string): BuildingDef => {
-  const b = byId.get(id);
+  let b = byId.get(id);
+  if (!b && id.includes('@')) {
+    b = deriveShaped(id);
+    if (b) byId.set(id, b);
+  }
   if (!b) throw new Error(`Unknown building: ${id}`);
   return b;
 };
@@ -381,24 +432,58 @@ export function growablePrice(def: BuildingDef): number {
 export interface DistrictRules {
   /** 0 any, else the wealth buildings are built for (homes only). */
   wealth?: number;
+  /** Index into ZONE_KINDS (0: any kind of the zone). */
+  kind?: number;
   /** Index into HEIGHT_LIMITS. */
   height?: number;
 }
 
 /**
+ * Finer zone types, as the zoning tool offers them: each is a zone and the
+ * kind of buildings that grow in it (index 0: any kind of the zone).
+ */
+export interface ZoneKindDef {
+  id: string;
+  zone: ZoneKind;
+  name: string;
+  description: string;
+  /** Which templates of the zone are of this kind. */
+  test: (id: string) => boolean;
+}
+export const ZONE_KINDS: ZoneKindDef[] = [
+  { id: 'any', zone: ZoneType.Residential, name: 'Karışık', description: 'Bölgenin her türlü binası', test: () => true },
+  { id: 'houses', zone: ZoneType.Residential, name: 'Evler', description: 'Müstakil evler, köşkler, villalar: bahçeli, az kişi', test: (id) => /house|cottage|villa|mansion|lodge|estate/.test(id) },
+  { id: 'rows', zone: ZoneType.Residential, name: 'Sıra evler', description: 'Bitişik sıra evler ve avlulu bloklar: sokak boyu dizilir', test: (id) => /_row|court/.test(id) },
+  { id: 'apartments', zone: ZoneType.Residential, name: 'Apartmanlar', description: 'Apartmanlar ve kuleler: çok kişi, daha yüksek başlar', test: (id) => /apt|tower|lowrise/.test(id) },
+  { id: 'shops', zone: ZoneType.Commercial, name: 'Dükkânlar', description: 'Sokak dükkânları, kafeler, mağazalar', test: (id) => /shop|store(?!_l)|market|_row|cafe|bistro|boutique|com2_office/.test(id) },
+  { id: 'malls', zone: ZoneType.Commercial, name: 'Alışveriş merkezleri', description: 'Büyük mağazalar, pasajlar, oteller, AVM: geniş parsel, çok iş', test: (id) => /store_l|arcade|hotel|casino|mall/.test(id) },
+];
+
+/**
  * Growable templates for a zone/level, optionally restricted to a footprint
  * and to a district's rules. The height limit is strict; the wealth is a
  * preference (other homes are used when none of that wealth fits the lot).
+ * A zone kind keeps to its own buildings; a kind with none at this level
+ * starts with its lowest level that has some (apartments start as level 2),
+ * except when a footprint is asked for (levelling up keeps the lot).
  */
 export function zonedTemplates(zone: ZoneKind, level: number, footprint?: [number, number], rules?: DistrictRules): BuildingDef[] {
   const cap = HEIGHT_LIMITS[rules?.height ?? 0] ?? Infinity;
-  const all = ZONED_BUILDINGS.filter(
-    (b) =>
-      b.zone === zone &&
-      b.level === level &&
-      (!footprint || (b.footprint[0] === footprint[0] && b.footprint[1] === footprint[1])) &&
-      storeysOf(b) <= cap,
-  );
+  const kind = rules?.kind ? ZONE_KINDS[rules.kind] : undefined;
+  const pick = (lv: number, ofKind: boolean) =>
+    ZONED_BUILDINGS.filter(
+      (b) =>
+        b.zone === zone &&
+        b.level === lv &&
+        (!footprint || (b.footprint[0] === footprint[0] && b.footprint[1] === footprint[1])) &&
+        storeysOf(b) <= cap &&
+        (!ofKind || !kind || kind.zone !== zone || kind.test(b.id)),
+    );
+  let all = pick(level, true);
+  if (all.length === 0 && kind && kind.zone === zone) {
+    if (!footprint) for (let lv = level + 1; lv <= 3 && all.length === 0; lv++) all = pick(lv, true);
+    if (all.length === 0) all = pick(level, false);
+  }
   const w = rules?.wealth ?? 0;
   if (!w || zone !== ZoneType.Residential) return all;
   const matching = all.filter((b) => b.wealth === w);

@@ -154,7 +154,7 @@ export class ProblemIcons {
       else if (def.electricity > 0 && !def.utility && !u.power.has(b.id)) kind = 'power';
       else if (def.water > 0 && !def.utility && !u.water.has(b.id)) kind = 'water';
       else if (def.water > 0 && !def.utility && !u.sewage.has(b.id)) kind = 'sewage';
-      else if (garbageMatters && b.zone && this.city.services.average('garbage', b.cells) < 0.3) kind = 'garbage';
+      else if (garbageMatters && b.zone && !this.city.garbageCollected(b)) kind = 'garbage';
       else if (upgradeable(b.id)) kind = 'upgrade';
       if (!kind) continue;
       const h = buildingGeometry(def).height;

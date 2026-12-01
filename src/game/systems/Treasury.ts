@@ -23,6 +23,9 @@ export type FlowCategory =
   | 'refunds'
   | 'loan'
   | 'loanPayment'
+  | 'grant'
+  | 'farmSales'
+  | 'airportFees'
   /** Money paid out when the city completes a mission. */
   | 'reward';
 

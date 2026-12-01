@@ -38,7 +38,10 @@ export class ServiceCoverage {
   readonly crime = new Uint8Array(N * N);
   readonly loads = new Map<number, StationLoad>();
 
-  recompute(buildings: Iterable<PlacedBuilding>, households: Map<number, Household>, unemploymentRate: number, maturity: number): void {
+  /**
+   * @param funding budget share of a service kind (1 = 100 %): scales each station's capacity
+   */
+  recompute(buildings: Iterable<PlacedBuilding>, households: Map<number, Household>, unemploymentRate: number, maturity: number, funding: (kind: ServiceKind) => number = () => 1): void {
     const all = [...buildings];
     const homes = all.filter((b) => b.zone === ZoneType.Residential && b.state === 'active');
     const workplaces = all.filter((b) => b.state === 'active' && getBuilding(b.defId).workers > 0);
@@ -65,8 +68,9 @@ export class ServiceCoverage {
         else served += hh.ages[0] + hh.ages[1] + hh.ages[2] + hh.ages[3];
       }
       if (svc.kind === 'garbage') for (const w of workplaces) if (inRange(w)) served += w.occupants;
-      const effectiveness = Math.min(1, svc.capacity / Math.max(1, served));
-      this.loads.set(s.id, { kind: svc.kind, served, capacity: svc.capacity, effectiveness });
+      const capacity = svc.capacity * funding(svc.kind);
+      const effectiveness = Math.min(1, capacity / Math.max(1, served));
+      this.loads.set(s.id, { kind: svc.kind, served, capacity, effectiveness });
 
       const field = this.fields[svc.kind];
       const r0 = Math.ceil(r);

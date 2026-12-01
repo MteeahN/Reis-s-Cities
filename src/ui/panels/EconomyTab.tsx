@@ -79,11 +79,73 @@ function ExportsSection() {
   );
 }
 
+/** The mayor's decrees: a day of good will, at a price, with a cooldown. */
+function DecreesSection() {
+  const eco = useGameStore((s) => s.economy);
+  if (!eco?.decrees) return null;
+  return (
+    <>
+      <div className="section-title">Fermanlar</div>
+      {eco.decrees.map((d) => (
+        <div className="decree-row" key={d.id} data-testid={`decree-${d.id}`}>
+          <div className="decree-text">
+            <strong>{d.name}</strong>
+            <small>{d.description}</small>
+          </div>
+          <button
+            className="btn small"
+            disabled={d.activeDays > 0 || d.readyIn > 0}
+            onClick={() => getGame()?.issueDecree(d.id)}
+            title={d.cost > 0 ? `Bedeli ${formatMoney(d.cost)}` : 'Ücretsiz'}
+            data-testid={`decree-${d.id}-issue`}
+          >
+            {d.activeDays > 0 ? 'Yürürlükte' : d.readyIn > 0 ? `${Math.ceil(d.readyIn)} gün sonra` : d.cost > 0 ? `İlan et · ${formatMoney(d.cost)}` : 'İlan et'}
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Service budgets: capacity and upkeep follow; voters notice cuts. */
+function FundingSection() {
+  const eco = useGameStore((s) => s.economy);
+  if (!eco?.funding) return null;
+  return (
+    <>
+      <div className="section-title">Hizmet bütçeleri</div>
+      {eco.funding.map((f) => (
+        <div className="tax-row" key={f.kind}>
+          <div className="tax-head">
+            <span>{f.name}</span>
+            <strong data-testid={`funding-${f.kind}-value`}>%{f.percent}</strong>
+          </div>
+          <input
+            type="range"
+            min={50}
+            max={150}
+            step={5}
+            value={f.percent}
+            onChange={(e) => getGame()?.setFunding(f.kind, Number(e.target.value))}
+            aria-label={`${f.name} bütçesi`}
+            data-testid={`funding-${f.kind}`}
+          />
+          <div className="tax-foot">
+            <span className={f.percent < 100 ? 'text-yellow' : f.percent > 100 ? 'text-green' : 'muted'}>
+              {f.percent === 100 ? 'Olağan' : f.percent < 100 ? 'Kısıldı: daha az kişiye yeter, onay düşer' : 'Artırıldı: daha çok kişiye yeter, gider artar'}
+            </span>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function EconomyTab() {
   const eco = useGameStore((s) => s.economy);
   if (!eco) return null;
   const r = eco.rates;
-  const income = r.taxResidential + r.taxCommercial + r.taxIndustrial + (r.transitFares ?? 0) + (r.exportSales ?? 0) + (r.parkingFines ?? 0);
+  const income = r.taxResidential + r.taxCommercial + r.taxIndustrial + (r.transitFares ?? 0) + (r.exportSales ?? 0) + (r.parkingFines ?? 0) + (r.farmSales ?? 0) + (r.airportFees ?? 0);
   const expenses = r.upkeepRoads + r.upkeepBuildings + r.upkeepPower + r.upkeepWater + r.upkeepServices + (r.upkeepTransit ?? 0) + r.loanPayments;
   const t = eco.today.lines;
   const construction = (t.constructionRoads ?? 0) + (t.constructionBuildings ?? 0) + (t.constructionInfra ?? 0);
@@ -136,12 +198,16 @@ export function EconomyTab() {
         );
       })}
 
+      <DecreesSection />
+      <FundingSection />
       <div className="section-title">Günlük gelir</div>
       <Line k="Konut vergisi" v={r.taxResidential} testId="eco-tax-r" />
       <Line k="Ticaret vergisi" v={r.taxCommercial} />
       <Line k="Sanayi vergisi" v={r.taxIndustrial} />
       {(r.transitFares ?? 0) > 0 && <Line k="Otobüs biletleri" v={r.transitFares} testId="eco-transit-fares" />}
       {(r.parkingFines ?? 0) > 0 && <Line k="Park cezaları" v={r.parkingFines} note="kaçak park, polis kapsamasına göre" testId="eco-parking-fines" />}
+      {(r.airportFees ?? 0) > 0 && <Line k="Havalimanı harçları" v={r.airportFees!} note="yolcu başı ₺6" testId="eco-airport" />}
+      {(r.farmSales ?? 0) > 0 && <Line k="Tarım ürünleri" v={r.farmSales!} note="tarlaların hasadı" testId="eco-farms" />}
       {(r.exportSales ?? 0) > 0 && <Line k="Komşulara satış" v={r.exportSales} note="fazla elektrik, su, arıtma" testId="eco-exports" />}
       <div className="section-title">Günlük gider</div>
       <Line k="Yol bakımı" v={-r.upkeepRoads} testId="eco-upkeep-roads" />

@@ -23,7 +23,8 @@ export type InfoLayerId =
   | 'traffic'
   | 'noise'
   | 'happiness'
-  | 'transit';
+  | 'transit'
+  | 'eras';
 
 export interface InfoLayerDef {
   id: InfoLayerId;
@@ -34,7 +35,7 @@ export interface InfoLayerDef {
 
 export const INFO_LAYERS: readonly InfoLayerDef[] = [
   { id: 'power', name: 'Elektrik', legend: [['#ffd23c', 'Şebekede elektrik var'], ['#3fd18a', 'Bina besleniyor'], ['#f05a50', 'Bina elektriksiz']] },
-  { id: 'water', name: 'Su', legend: [['#1f5fd0', 'Su borusu'], ['#4aa3ff', 'Su hizmet alanı'], ['#f05a50', 'Bina susuz']] },
+  { id: 'water', name: 'Su', legend: [['#1f5fd0', 'Su borusu (sokakların altında da)'], ['#4aa3ff', 'Su hizmet alanı'], ['#f05a50', 'Bina susuz']] },
   { id: 'sewage', name: 'Kanalizasyon', legend: [['#1f5fd0', 'Boru'], ['#a67c45', 'Kanalizasyon alanı'], ['#f05a50', 'Atık su toplanmıyor']] },
   { id: 'police', name: 'Polis', legend: [['#3fd18a', 'İyi kapsama'], ['#f05a50', 'Kapsama yok']] },
   { id: 'crime', name: 'Suç oranı', legend: [['#3fd18a', 'Düşük'], ['#f05a50', 'Yüksek']] },
@@ -48,7 +49,14 @@ export const INFO_LAYERS: readonly InfoLayerDef[] = [
   { id: 'noise', name: 'Gürültü', legend: [['#3fd18a', 'Sessiz'], ['#ff8a3c', 'Gürültülü (trafik, sanayi)']] },
   { id: 'transit', name: 'Toplu taşıma', legend: [['#2f7dd1', 'Çalışan hattın durağına yürüme mesafesi'], ['#8a8f96', 'Hatsız / otobüssüz durak çevresi'], ['#3fd18a', 'Otobüse binen haneler']] },
   { id: 'happiness', name: 'Mutluluk', legend: [['#f05a50', 'Mutsuz'], ['#ffd23c', 'Orta'], ['#3fd18a', 'Mutlu']] },
+  { id: 'eras', name: 'Dönemler ve miras', legend: [['#7a4a2a', 'Kuruluş (60+ gün)'], ['#b07a4a', 'Eski (30–60 gün)'], ['#d9c3a0', 'Yerleşik (10–30 gün)'], ['#e8eef2', 'Yeni (10 günden az)'], ['#f2c94c', 'Sit alanı (miras)']] },
 ];
+
+/** Era of a building by its age in days (the eras layer). */
+export function eraOf(ageDays: number): 0 | 1 | 2 | 3 {
+  return ageDays >= 60 ? 0 : ageDays >= 30 ? 1 : ageDays >= 10 ? 2 : 3;
+}
+const ERA_COLORS = [0x7a4a2a, 0xb07a4a, 0xd9c3a0, 0xe8eef2];
 
 const BAD = [240, 90, 80];
 const MID = [255, 210, 60];
@@ -210,8 +218,13 @@ export function buildingLayerColor(layer: InfoLayerId, b: PlacedBuilding, city: 
     case 'transit': {
       if (b.defId === DEPOT_ID) return tmp.set(0xffffff);
       if (b.zone !== 1) return NEUTRAL;
-      const sh = city.transit.shareOf(b.id);
+      const sh = city.transitShareOf(b.id);
       return sh.work + sh.shop > 0 ? rgb(GOOD) : NEUTRAL;
+    }
+    case 'eras': {
+      if (b.heritage) return tmp.set(0xf2c94c);
+      const age = ((city.buildings.clock?.() ?? 0) - (b.born ?? 0)) * 0.6 / 1440;
+      return tmp.set(ERA_COLORS[eraOf(age)]);
     }
     case 'happiness': {
       const hh = city.population.households.get(b.id);

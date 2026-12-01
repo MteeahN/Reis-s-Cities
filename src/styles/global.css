@@ -477,6 +477,9 @@ kbd {
 }
 .inspector {
   width: 272px;
+  /* Long panels (building with shaping) scroll instead of running off screen. */
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
   padding: 12px 14px 14px;
   font-size: 12.5px;
 }
@@ -2827,3 +2830,198 @@ kbd {
     animation: none;
   }
 }
+
+/* Removed from office: a modal over the city. */
+.dismissed-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 8, 16, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 60;
+  pointer-events: auto;
+}
+.dismissed-card {
+  width: min(460px, calc(100vw - 32px));
+  padding: 28px;
+  text-align: center;
+}
+.dismissed-card h2 {
+  margin: 0 0 10px;
+  font-size: 24px;
+}
+.dismissed-card p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.dismissed-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 6px;
+}
+
+/* Decrees in the budget tab. */
+.decree-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.decree-text {
+  flex: 1;
+  min-width: 0;
+}
+.decree-text strong {
+  display: block;
+  font-size: 13px;
+}
+.decree-text small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.decree-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* What a resident says (building panel). */
+.resident-quote {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+/* Hand-shaping a growable (building panel). */
+.shape-section { margin: 10px 0; }
+.shape-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12.5px; }
+.shape-row > span { flex: 1; color: var(--text-dim, #9aa4b2); }
+.shape-row > b { min-width: 52px; text-align: center; }
+.shape-step { min-width: 28px; padding: 2px 8px; }
+.shape-step:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* New city: sentence-like setup and ready-made maps. */
+.new-city-form { overflow-y: auto; min-height: 0; }
+.setup-sentence { font-size: 14px; line-height: 2.1; margin: 0 0 12px; color: var(--text); }
+.setup-sentence .inline-input,
+.setup-sentence .inline-select {
+  font: inherit; font-weight: 700; color: var(--accent);
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px; padding: 1px 8px; max-width: 100%;
+}
+.setup-sentence .inline-select option { color: #111; }
+.map-picker { margin-bottom: 12px; }
+.map-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.map-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px;
+  color: var(--text); font-size: 11px; cursor: pointer;
+}
+.map-card.active { border-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+.map-card:hover { background: rgba(255, 255, 255, 0.08); }
+.map-thumb { border-radius: 6px; image-rendering: auto; display: block; }
+.map-detail { display: flex; gap: 12px; align-items: flex-start; font-size: 12px; }
+.map-detail p { margin: 4px 0 6px; line-height: 1.4; color: var(--text-dim, #9aa4b2); }
+.map-detail small { color: var(--text-dim, #9aa4b2); }
+.map-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.map-tags span { padding: 1px 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); font-size: 11px; }
+.map-stats { font-weight: 600; margin-bottom: 2px; }
+
+/* First steps: progress dots, actions, collapsed state. */
+.tutorial.collapsed { gap: 0; }
+.tutorial-toggle { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.tutorial-dots { display: flex; gap: 3px; }
+.tutorial-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+.tutorial-dots i.done { background: var(--accent); }
+.tutorial-dots i.current { background: var(--text); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2); }
+.tutorial-actions { display: flex; gap: 6px; margin-top: 2px; }
+.progress.small { height: 4px; }
+
+/* News ticker above the toolbar. */
+.news-ticker {
+  position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%);
+  width: min(560px, 46vw); height: 26px; display: flex; align-items: center; gap: 8px;
+  padding: 0 10px 0 6px; overflow: hidden; border-radius: 13px; z-index: 1; pointer-events: none;
+}
+.news-label { flex: none; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; padding: 2px 7px; border-radius: 9px; background: var(--accent); color: #0b1220; }
+.news-track { position: relative; flex: 1; overflow: hidden; height: 100%; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.news-text { position: absolute; top: 50%; left: 0; white-space: nowrap; font-size: 12px; color: var(--text); animation: news-scroll linear infinite; }
+@keyframes news-scroll { from { left: 100%; transform: translate(0, -50%); } to { left: 0; transform: translate(-100%, -50%); } }
+@media (prefers-reduced-motion: reduce) { .news-text { animation: none; transform: translateY(-50%); } }
+
+/* Loading: the map being built and a rotating tip. */
+.loading-map { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 10px; }
+.loading-map .map-thumb { border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.loading-map small { color: var(--muted); font-size: 11px; }
+.loading-tip { margin-top: 14px; max-width: 340px; font-size: 12.5px; line-height: 1.5; color: var(--muted); animation: tip-in 0.4s ease; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 1200px) {
+  .news-ticker { left: 312px; right: 12px; width: auto; transform: none; }
+}
+
+/* Challenges: menu tab, in-game goal, result. */
+.challenges-tab { overflow-y: auto; min-height: 0; }
+.challenges-tab h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 12px 0 6px; }
+.challenge-totals { font-size: 13px; font-weight: 700; color: #f2c94c; }
+.challenge-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.challenge-card { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.challenge-text { flex: 1; min-width: 0; font-size: 12px; }
+.challenge-text p { margin: 2px 0; color: var(--muted); line-height: 1.35; }
+.challenge-text small { display: block; color: var(--faint, #8a94a3); font-size: 11px; }
+.challenge-text .challenge-goal-line { color: var(--text); }
+.challenge-title { display: flex; justify-content: space-between; gap: 6px; }
+.stars span { color: rgba(255, 255, 255, 0.2); }
+.stars span.on { color: #f2c94c; }
+.custom-challenge { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 12px; }
+.custom-challenge label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.custom-challenge label.check { flex-direction: row; align-items: center; gap: 6px; }
+.custom-challenge small, .custom-challenge button { grid-column: 1 / -1; }
+.custom-challenge select { font: inherit; }
+.challenge-hud { width: 272px; padding: 10px 14px; font-size: 12.5px; display: flex; flex-direction: column; gap: 5px; }
+.challenge-head { display: flex; justify-content: space-between; align-items: center; }
+.challenge-goal { display: flex; gap: 4px; align-items: baseline; }
+.challenge-days { margin-left: auto; color: var(--muted); font-size: 11px; }
+.challenge-rules { color: var(--muted); font-size: 11px; }
+.result-stars { font-size: 34px; text-align: center; margin: 6px 0; }
+/* First steps sit in the right column (with the challenge goal and the inspector). */
+.hud-right .tutorial { position: static; transform: none; width: 272px; }
+
+/* Stories and career. */
+.story-stage { font-weight: 700; }
+.story-level { display: flex; gap: 6px; }
+.story-done { color: var(--accent); font-size: 11px; font-weight: 700; }
+.story-card { max-width: 520px; }
+.story-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.story-option {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px; border-radius: 12px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text); font: inherit; font-size: 12.5px;
+}
+.story-option:hover { border-color: var(--accent); background: rgba(255, 255, 255, 0.09); }
+.story-option small { color: var(--muted); }
+.style-btn.locked { opacity: 0.4; }
+.style-btn.locked::after { content: ' 🔒'; }
+
+/* Metro lines in the picker. */
+.metro-line-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 2px solid; border-radius: 12px; font-size: 12px; }
+
+/* Photo mode: everything hidden but the photo bar. */
+.hud.photo > *:not(.photo-bar):not(.toasts) { display: none !important; }
+.photo-bar label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.photo-bar input[type='range'] { width: 90px; }
+.speedo { font-size: 20px; font-weight: 800; min-width: 74px; font-variant-numeric: tabular-nums; }
+.speedo small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.photo-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
+
+/* Settings: key list. */
+.key-list .key-row { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: start; font-size: 12px; margin: 3px 0; }
+.key-list kbd { justify-self: start; white-space: normal; }

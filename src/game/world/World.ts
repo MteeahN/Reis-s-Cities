@@ -33,7 +33,7 @@ export class World {
 
   constructor(data: GeneratedWorld) {
     this.seed = data.seed;
-    this.shape = new TerrainShape(data.seed);
+    this.shape = new TerrainShape(data.seed, data.map, data.cover);
     this.field = new Heightfield(data.heights);
     this.outer = new OuterGrid(data.outerAxis, data.outerHeights);
     this.grid = new WorldGrid(this.field, this.unlock);

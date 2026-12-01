@@ -1,9 +1,24 @@
 import { NEED_TEXT, type PetitionNeed, type PetitionWorld } from '../systems/Petitions';
 import { WALK } from './Transit';
 import type { ParkingStats } from './Parking';
+import type { GarbageStats } from '../systems/Garbage';
+import { Approval, type ApprovalSave, type ApprovalView } from '../systems/Approval';
 import { CELL_SIZE, GRID_CELLS, START_MINUTE_OFFSET } from '../core/config';
 import { buildingCapacity, getBuilding, zonedTemplates , growablePrice } from '../data/buildings';
 import { BUS_DAILY_UPKEEP, FARE } from './Transit';
+import { METRO_FARE } from './Metro';
+
+/** Airport: passengers a day at most, and the fee each pays. */
+export const AIRPORT_ID = 'airport';
+export const AIRPORT_CAPACITY = 4000;
+export const AIRPORT_FEE = 6;
+import { isReshaped, parseShaped, shapedId } from '../data/shapes';
+
+/** A level-up template keeping the look the player chose for the building. */
+const withLookOf = (from: string, to: string): string => {
+  const v = parseShaped(from).shape.variant;
+  return v ? shapedId(to, { variant: v }) : to;
+};
 import { DEBT_HAPPINESS_PENALTY, PROFIT_PER_WORKER, TAX } from '../data/economy';
 import { LINE_TYPES } from '../data/infrastructure';
 import { getRoadType } from '../data/roads';
@@ -95,6 +110,10 @@ export interface PopulationStats {
   traffic: TrafficStats;
   /** Cars owned, families, parking spaces and illegal parking. */
   parking?: ParkingStats;
+  /** Garbage made, collected and what disposal can take (t/day); landfill fill. */
+  garbage?: GarbageStats;
+  /** The mayor's approval: value, target and what makes it. */
+  approval?: ApprovalView;
   /** Resident-weighted average contribution of each factor to happiness (sums to the target). */
   happinessFactors: { label: string; value: number }[];
 }
@@ -108,12 +127,15 @@ export interface SimulationSave {
   employment?: CitySimulation['employment'];
   /** Random stream position, so a loaded city continues exactly as it would have. */
   rngState?: number;
+  approval?: ApprovalSave;
 }
 
 export interface SimCallbacks {
   onStats(stats: PopulationStats, demand: Demand): void;
   onMilestone(m: (typeof MILESTONES)[number]): void;
   onNotice?(n: { kind: 'info' | 'warning' | 'error' | 'success'; text: string }): void;
+  /** The council removed the mayor (approval too low for too long). */
+  onDismissed?(): void;
 }
 
 /**
@@ -124,6 +146,8 @@ export interface SimCallbacks {
  */
 export class CitySimulation {
   demand: Demand = { residential: 70, commercial: 0, industrial: 0, office: 0 };
+  /** The mayor's approval (and removal from office). */
+  readonly approval = new Approval();
   /** Highest population reached — unlocks are never taken away. */
   maxPopulation = 0;
   private readonly rand: SeededRng;
@@ -144,11 +168,13 @@ export class CitySimulation {
     private readonly cb: SimCallbacks,
   ) {
     this.rand = seededRng(seed ^ 0xc17c);
+    // Buildings remember the tick they were founded (the eras layer).
+    if (city.buildings) city.buildings.clock = () => this.lastTick;
     if (city.petitions) city.petitions.seed = seed ^ 0x7e7;
   }
 
   serialize(): SimulationSave {
-    return { demand: { ...this.demand }, maxPopulation: this.maxPopulation, lastDay: this.lastDay, stats: this.stats, employment: { ...this.employment }, rngState: this.rand.state };
+    return { demand: { ...this.demand }, maxPopulation: this.maxPopulation, lastDay: this.lastDay, stats: this.stats, employment: { ...this.employment }, rngState: this.rand.state, approval: this.approval.serialize() };
   }
 
   /**
@@ -163,6 +189,7 @@ export class CitySimulation {
     this.lastDay = s.lastDay;
     this.stats = s.stats;
     if (s.employment) this.employment = { ...s.employment };
+    this.approval.restore(s.approval);
     this.rand.state = typeof s.rngState === 'number' ? s.rngState >>> 0 : (this.seed ^ 0xc17c ^ Math.imul(tick, 0x9e3779b1)) >>> 0;
     this.city.refreshUtilities(true);
     this.recomputeFields();
@@ -184,6 +211,7 @@ export class CitySimulation {
     // Clock time of day (the city is founded at 08:00).
     c.outsideEdges(); // refreshes the entry attach the traffic model uses
     c.transit.update(c.buildings.items.values(), c.population, employedShare);
+    c.metro.update(c.buildings.items.values(), c.population, employedShare, (id) => c.stationPos(id));
     c.traffic.step(c.buildings.items.values(), c.population, employedShare, (gameMinutes + START_MINUTE_OFFSET) % MINUTES_PER_DAY);
     // Parking follows the hour: cars at home at night, at work and in the shops by day.
     const hour = Math.floor(((gameMinutes + START_MINUTE_OFFSET) % MINUTES_PER_DAY) / 60);
@@ -298,6 +326,8 @@ export class CitySimulation {
     void tick;
 
     const homes = this.homes();
+    // Garbage: made today, picked up within the depots' reach, taken to landfills and incinerators.
+    city.garbage.update(city.buildings.items.values(), (b) => city.services.average('garbage', b.cells) >= 0.3, days);
     const capacity = new Map<number, number>();
     let housingCapacity = 0;
     for (const h of homes) {
@@ -399,13 +429,16 @@ export class CitySimulation {
         this.buildingTax.set(w.id, tax);
       }
     }
-    const taxR = (wf.wageBill * eco.taxRates.residential) / 100;
+    // A tax holiday decree lowers the residential rate for its day.
+    const today = gameMinutes / MINUTES_PER_DAY;
+    const rateR = Math.max(0, eco.taxRates.residential - city.decrees.taxCut(today));
+    const taxR = (wf.wageBill * rateR) / 100;
     const wagePerWorker = employed > 0 ? wf.wageBill / employed : 0;
     for (const h of homes) {
       const hh = pop.get(h.id);
       // Household share of the city's employed adults.
       const share = labor > 0 ? hh.ages[2] / labor : 0;
-      this.buildingTax.set(h.id, (share * employed * wagePerWorker * eco.taxRates.residential) / 100);
+      this.buildingTax.set(h.id, (share * employed * wagePerWorker * rateR) / 100);
     }
     let upkeepRoads = 0;
     for (const e of city.roads.edges.values()) upkeepRoads += (e.length * getRoadType(e.typeId).maintenancePerMeter) / 7;
@@ -413,7 +446,8 @@ export class CitySimulation {
     for (const b of city.buildings.items.values()) {
       if (b.zone) continue;
       const def = getBuilding(b.defId);
-      upkeep[def.group ?? 'landmark'] += def.maintenance / 7;
+      // Service budgets scale their buildings' upkeep.
+      upkeep[def.group ?? 'landmark'] += (def.maintenance * (def.service ? city.decrees.share(def.service.kind) : 1)) / 7;
     }
     upkeep.power += (city.powerLines.totalLength() * LINE_TYPES.power.maintenancePerMeter) / 7;
     upkeep.water += (city.pipes.totalLength() * LINE_TYPES.pipe.maintenancePerMeter) / 7;
@@ -427,13 +461,16 @@ export class CitySimulation {
         upkeepPower: upkeep.power,
         upkeepWater: upkeep.water,
         upkeepServices: upkeep.service,
-        transitFares: city.transit.ridersPerDay * FARE,
-        upkeepTransit: city.transit.busCount * BUS_DAILY_UPKEEP,
+        transitFares: city.transit.ridersPerDay * FARE + city.metro.ridersPerDay * METRO_FARE,
+        upkeepTransit: city.transit.busCount * BUS_DAILY_UPKEEP + city.metro.upkeepPerDay((id) => city.stationPos(id)),
+        airportFees: this.airportStep(t0.total),
         exportSales: city.exports.income(city.utilities.stats),
         parkingFines: city.parking.stats.finesPerDay,
+        farmSales: city.farms.update(days, city.farmhouses(), (k) => city.fertility(k)),
       },
       days,
     );
+    city.cleanFields();
 
     // Happiness per household: land value, pollution, jobs, shops nearby in the city.
     const shopSupply = Math.min(1, commercialJobs / Math.max(1, t0.total * 0.1));
@@ -468,7 +505,7 @@ export class CitySimulation {
       const access = city.roadAccessOf(h) ? 0 : -25;
       const noWater = !util.water.has(h.id);
       const noSewage = !util.sewage.has(h.id);
-      const noGarbage = garbageMatters && svc.average('garbage', h.cells) < 0.3;
+      const noGarbage = garbageMatters && !city.garbageCollected(h);
       // Health: hospitals help; pollution, dirty water, sewage and garbage hurt.
       const noise = city.landValue.averageOver(h.cells, city.landValue.noise);
       const healthTarget =
@@ -518,7 +555,7 @@ export class CitySimulation {
       if (hh.happiness < 35) pop.moveOut(h.id, residentsOf(hh) * ((35 - hh.happiness) / 35) * 0.25 * days * 24);
     }
 
-    // Demand.
+    // Demand (visitors flying in want shops, hotels and offices).
     const t = pop.totals();
     total = t.total;
     this.demand = smoothDemand(
@@ -535,6 +572,7 @@ export class CitySimulation {
         officeJobs,
         educatedLabor: laborByEdu[1] + laborByEdu[2],
         officeUnlocked: this.isZoneUnlocked(ZoneType.Office),
+        visitors: city.airport?.visitors ?? 0,
         taxPressure: {
           residential: eco.taxPressure('residential'),
           commercial: eco.taxPressure('commercial'),
@@ -603,8 +641,35 @@ export class CitySimulation {
       noise: factorWeight > 0 ? noiseSum / factorWeight : 0,
       traffic: { ...city.traffic.stats, worst: city.traffic.stats.worst.map((w) => ({ ...w })) },
       parking: { ...city.parking.stats },
+      garbage: { ...city.garbage.stats },
       happinessFactors,
     };
+    // Approval: what voters see today.
+    const ut = city.utilities;
+    let noUtil = 0;
+    let noGarbage = 0;
+    for (const h of homes) {
+      if (!ut.power.has(h.id) || !ut.water.has(h.id) || !ut.sewage.has(h.id)) noUtil++;
+      if (t.total > 300 && !city.garbageCollected(h)) noGarbage++;
+    }
+    const removed = this.approval.update(
+      {
+        population: t.total,
+        happiness: t.happiness,
+        unemploymentRate: this.stats.unemploymentRate,
+        homesWithoutUtilities: homes.length ? noUtil / homes.length : 0,
+        homesWithoutGarbage: homes.length ? noGarbage / homes.length : 0,
+        taxPressure: city.economy.taxPressure('residential'),
+        inDebt: city.economy.inDebt,
+        congestion: city.traffic.stats.congestion,
+        sandbox: city.sandbox,
+        decrees: city.decrees.approvalBonus(gameMinutes / MINUTES_PER_DAY),
+        funding: city.decrees.fundingApproval(),
+      },
+      days,
+    );
+    this.stats.approval = this.approval.view();
+    if (removed) this.cb.onDismissed?.();
     this.cb.onStats(this.stats, this.demand);
   }
 
@@ -632,7 +697,7 @@ export class CitySimulation {
       if (def.electricity > 0 && !def.utility?.power && !u.power.has(b.id)) problems.power++;
       if (def.water > 0 && !def.utility && !u.water.has(b.id)) problems.water++;
       if (def.water > 0 && !def.utility && !u.sewage.has(b.id)) problems.sewage++;
-      if (b.zone && total > 300 && city.services.average('garbage', b.cells) < 0.3) problems.garbage++;
+      if (b.zone && total > 300 && !city.garbageCollected(b)) problems.garbage++;
     }
     return {
       health: total > 0 ? health / total : 0,
@@ -658,10 +723,15 @@ export class CitySimulation {
   // ---------------------------------------------------------------- land value, levels, abandonment
 
   /** Service coverage, crime and land value / pollution / noise fields. */
+  /** Service budgets or similar changed: work out coverage again now. */
+  refreshFields(): void {
+    this.recomputeFields();
+  }
+
   private recomputeFields(): void {
     const city = this.city;
     const maturity = Math.min(1, (this.stats?.total ?? 0) / 400);
-    city.services.recompute(city.buildings.items.values(), city.population.households, this.employment.rate, maturity);
+    city.services.recompute(city.buildings.items.values(), city.population.households, this.employment.rate, maturity, (k) => city.decrees.share(k));
     const svc = city.services;
     // Services raise land value; crime and missing garbage collection lower it.
     const { police, fire, health, education, highEducation, garbage } = svc.fields;
@@ -756,6 +826,8 @@ export class CitySimulation {
 
   /** What still blocks this building from reaching its next level (empty when it can level up). */
   levelBlockers(b: PlacedBuilding): string[] {
+    if (b.heritage) return ['Sit alanı: bina olduğu gibi korunuyor'];
+    if (isReshaped(b.defId)) return ['Elle biçimlendirildi: kendiliğinden büyümez'];
     if (!b.zone || b.level >= 3 || b.state !== 'active') return [];
     const req = LEVEL_REQUIREMENTS[(b.level + 1) as 2 | 3];
     const city = this.city;
@@ -806,14 +878,38 @@ export class CitySimulation {
     const pick = next[Math.floor(this.rand() * next.length)];
     const from = { defId: b.defId, level: b.level };
     this.city.treasury.spend(price, 'buildings');
-    this.city.buildings.replace(b.id, { defId: pick.id, level: b.level + 1, sinceTick: this.lastTick });
-    this.city.recordUndo({ kind: 'upgrade', label: `${getBuilding(pick.id).name} yükseltme`, id: b.id, from, to: { defId: pick.id, level: from.level + 1 }, net: -price });
+    const to = withLookOf(b.defId, pick.id);
+    this.city.buildings.replace(b.id, { defId: to, level: b.level + 1, sinceTick: this.lastTick });
+    this.city.recordUndo({ kind: 'upgrade', label: `${getBuilding(pick.id).name} yükseltme`, id: b.id, from, to: { defId: to, level: from.level + 1 }, net: -price });
     return null;
   }
 
   /** Templates a building may become at its next level, under its district's rules. */
+  /**
+   * Airport traffic: passengers grow with the city (up to AIRPORT_CAPACITY a
+   * day, fewer when the airport is short of staff); half are visitors. Returns
+   * the day's fees.
+   */
+  private airportStep(population: number): number {
+    const city = this.city;
+    const a = [...city.buildings.items.values()].find((b) => b.defId === AIRPORT_ID && b.state === 'active');
+    if (!a) {
+      city.airport = null;
+      return 0;
+    }
+    const staff = Math.min(1, a.occupants / Math.max(1, getBuilding(a.defId).workers));
+    const passengers = Math.round(Math.min(AIRPORT_CAPACITY, 150 + population * 0.12) * staff);
+    city.airport = { passengers, visitors: Math.round(passengers * 0.5) };
+    return passengers * AIRPORT_FEE;
+  }
+
+  /** Templates the building may become at its next level (for the building panel). */
+  nextTemplatesOf(b: PlacedBuilding): ReturnType<typeof zonedTemplates> {
+    return this.nextTemplates(b);
+  }
+
   private nextTemplates(b: PlacedBuilding): ReturnType<typeof zonedTemplates> {
-    const def = getBuilding(b.defId);
+    const def = getBuilding(parseShaped(b.defId).base);
     return zonedTemplates(b.zone as ZoneKind, b.level + 1, def.footprint, this.city.rulesAt(b.i, b.j));
   }
 
@@ -823,6 +919,6 @@ export class CitySimulation {
     const next = this.nextTemplates(b);
     if (next.length === 0) return;
     const pick = next[Math.floor(this.rand() * next.length)];
-    this.city.buildings.replace(b.id, { defId: pick.id, level: b.level + 1, sinceTick: tick });
+    this.city.buildings.replace(b.id, { defId: withLookOf(b.defId, pick.id), level: b.level + 1, sinceTick: tick });
   }
 }

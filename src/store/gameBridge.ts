@@ -27,13 +27,19 @@ export async function startGame(container: HTMLElement): Promise<void> {
   const store = useGameStore.getState();
   // Cleared only once this engine has started (React may mount, unmount and remount the view).
   const save = store.pendingLoad;
-  const seed = save ? save.seed : seedFromText(store.seedText);
+  const ch = save ? null : (store.newChallenge ?? store.newStory?.def ?? null);
+  const seed = save ? save.seed : ch ? ch.seed : seedFromText(store.seedText);
   const g = new Game(container, {
     seed,
     cityName: store.cityName,
     settings: store.settings,
     save: save ?? undefined,
-    sandbox: store.newSandbox,
+    sandbox: ch ? false : store.newSandbox,
+    map: ch ? ch.map : store.newMap,
+    cover: ch ? ch.cover : store.newCover,
+    challenge: save ? undefined : (store.newChallenge ?? undefined),
+    story: save ? undefined : (store.newStory ?? undefined),
+    career: save ? undefined : (store.newCareer ?? undefined),
     onProgress: (fraction, label) => useGameStore.setState({ loading: { fraction, label } }),
   });
   game = g;
@@ -55,12 +61,23 @@ export async function startGame(container: HTMLElement): Promise<void> {
   ev.on('trafficTool', (trafficTool) => set({ trafficTool }));
   ev.on('terrainTool', (terrainTool) => set({ terrainTool }));
   ev.on('paintTool', (paintTool) => set({ paintTool }));
+  ev.on('fieldTool', (fieldTool) => set({ fieldTool }));
+  ev.on('metroTool', (metroTool) => set({ metroTool }));
+  ev.on('disasterTool', (disasterTool) => set({ disasterTool }));
+  ev.on('metro', (metro) => set({ metro }));
+  ev.on('farms', (farms) => set({ farms }));
   ev.on('transitTool', (transitTool) => set({ transitTool }));
   ev.on('transit', (transit) => set({ transit }));
   ev.on('advice', (advice) => set({ advice }));
   ev.on('petitions', (petitions) => set({ petitions }));
   ev.on('exports', (exports) => set({ exports }));
   ev.on('walking', (walking) => set({ walking }));
+  ev.on('street', (street) => set({ street }));
+  ev.on('photo', (photo) => set({ photo }));
+  ev.on('dismissed', (dismissed) => set({ dismissed }));
+  ev.on('challenge', (challenge) => set({ challenge }));
+  ev.on('story', (story) => set({ story }));
+  ev.on('career', (career) => set({ career }));
   ev.on('follow', (follow) => set({ follow }));
   ev.on('decorTool', (decorTool) => set({ decorTool }));
   ev.on('budget', (budget) => set({ budget }));

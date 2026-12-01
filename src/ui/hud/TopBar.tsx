@@ -50,6 +50,27 @@ const HappinessStat = memo(function HappinessStat() {
   );
 });
 
+/** The mayor's approval: value, where it heads, what makes it (in the tooltip). */
+const ApprovalStat = memo(function ApprovalStat() {
+  const a = useGameStore((s) => s.population?.approval);
+  if (!a) return null;
+  const v = Math.round(a.value);
+  const trend = a.target > a.value + 1 ? '↑' : a.target < a.value - 1 ? '↓' : '';
+  const lines = a.factors.map((f) => `${f.label}: ${f.value > 0 && f.label.indexOf('Başlangıç') < 0 ? '+' : ''}${Math.round(f.value)}`).join('\n');
+  const warn = a.daysLeft !== null ? `\n\nDİKKAT: onay %20'nin altında; ${a.daysLeft} gün içinde görevden alınabilirsiniz.` : '';
+  return (
+    <div data-testid="approval">
+      <Stat
+        icon="heart"
+        label="Onay"
+        value={`%${v}${trend}`}
+        hint={`Başkanın onay oranı, hedef %${Math.round(a.target)}:\n${lines}${warn}`}
+        tone={v >= 50 ? 'tone-green' : v >= 30 ? 'tone-yellow' : 'tone-red'}
+      />
+    </div>
+  );
+});
+
 const WeeklyStat = memo(function WeeklyStat() {
   const eco = useGameStore((s) => s.economy);
   const weekly = (eco?.projectedDaily ?? 0) * 7;
@@ -142,6 +163,13 @@ const SpeedControls = memo(function SpeedControls() {
 function Settlement() {
   const pop = useGameStore((s) => s.population?.total ?? 0);
   const t = settlementOf(pop);
+  const career = useGameStore((s) => s.career);
+  if (career)
+    return (
+      <span className="settlement" data-testid="settlement" title={career.next ? `${career.next.min.toLocaleString('tr-TR')} nüfusta ${career.next.name}` : 'En yüksek unvan'}>
+        {career.title}
+      </span>
+    );
   return (
     <span className="settlement" data-testid="settlement" title={t.next ? `${t.next.min.toLocaleString('tr-TR')} nüfusta ${t.next.name}` : 'En büyük yerleşim'}>
       {t.name}
@@ -187,6 +215,7 @@ export function TopBar() {
         <Budget />
         <WeeklyStat />
         <HappinessStat />
+        <ApprovalStat />
       </div>
 
       <div className="topbar-right">
@@ -206,6 +235,9 @@ export function TopBar() {
         </button>
         <button className={`icon-btn ${walking ? 'active' : ''}`} onClick={() => getGame()?.toggleWalk()} title="Şehirde yürü (I) — kameranın baktığı yerden birinci şahıs" data-testid="btn-walk">
           <Icon name="walk" size={18} />
+        </button>
+        <button className="icon-btn" onClick={() => getGame()?.setPhotoMode(true)} title="Fotoğraf modu — arayüzü gizle, ışık ve lens ayarla, fotoğraf çek" data-testid="btn-photo">
+          <Icon name="camera" size={18} />
         </button>
         <button className={`icon-btn ${popup === 'stats' ? 'active' : ''}`} onClick={() => togglePopup('stats')} title="İstatistikler" data-testid="btn-stats">
           <Icon name="chart" size={18} />

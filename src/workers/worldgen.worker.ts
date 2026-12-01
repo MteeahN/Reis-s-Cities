@@ -5,12 +5,12 @@ import type { WorldGenRequest, WorldGenResponse } from '../game/world/generation
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
 ctx.onmessage = (e: MessageEvent<WorldGenRequest>) => {
-  const { seed } = e.data;
+  const { seed, opts } = e.data;
   try {
     const world = generateWorld(seed, (fraction, label) => {
       const msg: WorldGenResponse = { kind: 'progress', fraction, label };
       ctx.postMessage(msg);
-    });
+    }, opts);
     const msg: WorldGenResponse = { kind: 'done', world };
     ctx.postMessage(msg, [
       world.heights.buffer,

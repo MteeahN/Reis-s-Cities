@@ -7,11 +7,16 @@ import { AdvisorsPanel } from './panels/AdvisorsPanel';
 import { PetitionCard } from './panels/PetitionCard';
 import { WalkHud } from './hud/WalkHud';
 import { FollowHud } from './hud/FollowHud';
+import { DismissedScreen } from './hud/DismissedScreen';
 import { StatsPanel } from './panels/StatsPanel';
 import { DemandMeter } from './hud/DemandMeter';
 import { LayerLegend } from './hud/LayerLegend';
 import { TopBar } from './hud/TopBar';
 import { Tutorial } from './hud/Tutorial';
+import { NewsTicker } from './hud/NewsTicker';
+import { PhotoBar } from './hud/WalkHud';
+import { ChallengeHud, ChallengeResult } from './hud/ChallengeHud';
+import { StoryDialog, StoryHud } from './hud/StoryHud';
 import { HelpOverlay } from './menus/HelpOverlay';
 import { SettingsMenu } from './menus/SettingsMenu';
 import { Toasts } from './notifications/Toasts';
@@ -24,6 +29,7 @@ import { Toolbar } from './toolbar/Toolbar';
 export function GameHud() {
   const uiScale = useGameStore((s) => s.settings.gameplay.uiScale);
   const walking = useGameStore((s) => s.walking);
+  const photo = useGameStore((s) => !!s.photo);
   // Ctrl+S saves the city (instead of the browser's "save page").
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -36,7 +42,7 @@ export function GameHud() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div className={`hud ${walking ? 'walking' : ''}`} data-testid="hud" style={uiScale === 1 ? undefined : ({ zoom: uiScale, width: `${100 / uiScale}vw`, height: `${100 / uiScale}vh`, inset: 'auto', top: 0, left: 0 } as CSSProperties)}>
+    <div className={`hud ${walking ? 'walking' : ''} ${photo ? 'photo' : ''}`} data-testid="hud" style={uiScale === 1 ? undefined : ({ zoom: uiScale, width: `${100 / uiScale}vw`, height: `${100 / uiScale}vh`, inset: 'auto', top: 0, left: 0 } as CSSProperties)}>
       <TopBar />
       <SettingsMenu />
       <StatsPanel />
@@ -45,14 +51,21 @@ export function GameHud() {
       <AdvisorsPanel />
       <PetitionCard />
       <WalkHud />
+      <PhotoBar />
       <FollowHud />
+      <DismissedScreen />
       <Toasts />
-      <Tutorial />
+      <NewsTicker />
       <LayerLegend />
       <div className="hud-left">
         <LeftPanel />
       </div>
+      <ChallengeResult />
+      <StoryDialog />
       <div className="hud-right">
+        <ChallengeHud />
+        <StoryHud />
+        <Tutorial />
         <InspectorPanel />
       </div>
       <Minimap />

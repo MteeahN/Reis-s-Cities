@@ -1,7 +1,7 @@
 import { useGameStore } from '../../store/gameStore';
 import { Icon } from '../components/Icon';
 
-const GROUPS: { title: string; rows: [string, string][] }[] = [
+export const KEY_GROUPS: { title: string; rows: [string, string][] }[] = [
   {
     title: 'Kamera',
     rows: [
@@ -12,6 +12,7 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
       ['Q / E', 'Sola / sağa döndür'],
       ['C / Home', 'Şehir merkezine dön'],
       ['F', 'Seçili alana odaklan'],
+      ['F2', 'Yavaş kamera (video çekimi için)'],
     ],
   },
   {
@@ -47,6 +48,12 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
       ['N', 'Süsler: bank, çardak, havuz, oyun alanı… (R: döndür)'],
       ['O', 'Otobüs: durak koy, hat çiz (Tab: mod, Enter: hattı aç); garaj gerekir, panelden hat düzenlenir'],
       ['I', 'Şehirde yürü: WASD yürü, Shift koş, tıklayıp fareyle bak, Esc çık'],
+      ['V (yürürken)', 'Birinci / üçüncü şahıs'],
+      ['F (yürürken)', 'Arabaya bin / in: W/S gaz-fren, A/D direksiyon, Boşluk el freni'],
+      ['Metro aracı', 'İstasyonlara sırayla tıkla, Enter: hattı kur, Backspace: son istasyonu sil, Esc: baştan'],
+      ['Çiftlik aracı', 'Ürün seç, sürükleyerek tarla çiz'],
+      ['Süsler', 'Tek / Sıra / Serpme; ayna açıkken Shift+tık: ayna çizgisini taşı'],
+      ['Fotoğraf modu', 'Üst çubuktaki kamera; Esc çıkar'],
       ['PageUp / PageDown', 'Yol aracında yolu yükselt / alçalt'],
       ['Ctrl+S', 'Şehri kaydet'],
       ['H / F1', 'Bu pencere'],
@@ -68,7 +75,7 @@ export function HelpOverlay() {
           </button>
         </div>
         <div className="help-grid">
-          {GROUPS.map((g) => (
+          {KEY_GROUPS.map((g) => (
             <div key={g.title}>
               <div className="section-title">{g.title}</div>
               {g.rows.map(([k, v]) => (

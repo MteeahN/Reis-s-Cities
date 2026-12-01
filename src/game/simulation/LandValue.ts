@@ -141,6 +141,8 @@ export class LandValueMap {
       // Untreated sewage pollutes the shore around the outlet.
       if (def.utility?.waterPollution) stamp(p, Math.round(ci), Math.round(cj), 10, def.utility.waterPollution * 1.3);
       if (def.landValueEffect) stamp(v, Math.round(ci), Math.round(cj), def.landValueEffect.radius + (b.w - 1) / 2, def.landValueEffect.amount * 1.5);
+      // A heritage site: the historic fabric draws people (land around it is worth more).
+      if (b.heritage) stamp(v, Math.round(ci), Math.round(cj), 4 + (b.w - 1) / 2, 10);
       // Higher-level neighbourhoods are worth more.
       if (b.zone && b.level > 1) stamp(v, Math.round(ci), Math.round(cj), 3, (b.level - 1) * 4);
     }

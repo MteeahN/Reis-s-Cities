@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { KEY_GROUPS } from './HelpOverlay';
 import type { AudioSettings, GraphicsSettings } from '../../game/core/settings';
 import type { DayNightMode } from '../../game/rendering/DayNight';
 import type { ShadowQuality } from '../../game/rendering/QualityManager';
-import { AUTOSAVE_MINUTES, UI_SCALES, type GameplaySettings } from '../../game/core/settings';
+import { AUTOSAVE_MINUTES, UI_SCALES, CAMERA_SPEEDS, FPS_CAPS, type GameplaySettings } from '../../game/core/settings';
 import { getGame, stopGame } from '../../store/gameBridge';
 import { exportSave, saveBeforeLeaving, saveCity } from '../../store/saveManager';
 import { useGameStore } from '../../store/gameStore';
@@ -31,7 +32,7 @@ const DAY_NIGHT: { id: DayNightMode; label: string }[] = [
   { id: 'night', label: 'Gece' },
 ];
 
-type Tab = 'graphics' | 'audio' | 'game';
+type Tab = 'graphics' | 'audio' | 'game' | 'keys';
 
 function Slider(props: { id: string; label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void }) {
   return (
@@ -146,6 +147,33 @@ function GameplayTab({ p }: { p: GameplaySettings }) {
           </button>
         ))}
       </div>
+      <div className="section-title">Kamera</div>
+      <div className="kv">
+        <span>Kamera hızı</span>
+      </div>
+      <div className="segmented">
+        {CAMERA_SPEEDS.map((v) => (
+          <button key={v} className={p.cameraSpeed === v ? 'active' : ''} onClick={() => setP({ cameraSpeed: v })} data-testid={`camera-speed-${v}`}>
+            ×{v}
+          </button>
+        ))}
+      </div>
+      <label className="toggle" style={{ marginTop: 8 }}>
+        <input type="checkbox" checked={p.slowCamera} onChange={() => setP({ slowCamera: !p.slowCamera })} data-testid="slow-camera" />
+        <span>Yavaş kamera (F2): video çekimi için yavaş ve yumuşak</span>
+      </label>
+      <div className="section-title">Performans</div>
+      <div className="kv">
+        <span>Kare hızı sınırı</span>
+      </div>
+      <div className="segmented">
+        {FPS_CAPS.map((v) => (
+          <button key={v} className={p.fpsCap === v ? 'active' : ''} onClick={() => setP({ fpsCap: v })} title={v === 0 ? 'Ekran ne kadar gösterirse' : `En çok ${v} kare/sn: pil ve ısı tasarrufu`} data-testid={`fps-cap-${v}`}>
+            {v === 0 ? 'Sınırsız' : `${v} FPS`}
+          </button>
+        ))}
+      </div>
+      <p className="hint">Yavaş bilgisayarda: Grafik sekmesinde Düşük kalite ve 30 FPS sınırı en çok rahatlatır.</p>
       <label className="toggle" style={{ marginTop: 8 }}>
         <input type="checkbox" checked={p.tutorial} onChange={() => setP({ tutorial: !p.tutorial })} data-testid="tutorial-toggle" />
         <span>Öğreticiyi göster</span>
@@ -217,10 +245,28 @@ export function SettingsMenu() {
         <button className={tab === 'game' ? 'active' : ''} onClick={() => setTab('game')} data-testid="settings-tab-game">
           Oyun
         </button>
+        <button className={tab === 'keys' ? 'active' : ''} onClick={() => setTab('keys')} data-testid="settings-tab-keys">
+          Tuşlar
+        </button>
       </div>
       <div className="settings-body">
         {tab === 'graphics' && <GraphicsTab g={settings.graphics} />}
         {tab === 'audio' && <AudioTab a={settings.audio} />}
+        {tab === 'keys' && (
+          <div className="key-list" data-testid="key-list">
+            {KEY_GROUPS.map((g) => (
+              <div key={g.title}>
+                <div className="section-title">{g.title}</div>
+                {g.rows.map(([k, v]) => (
+                  <div className="kv key-row" key={k + v}>
+                    <kbd>{k}</kbd>
+                    <span>{v}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
         {tab === 'game' && (
           <>
             <label className="toggle">

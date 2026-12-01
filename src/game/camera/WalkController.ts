@@ -47,6 +47,12 @@ export class WalkController {
   y = 0;
   yaw = 0;
   pitch = 0;
+  /** Seen from behind (the walker drawn) instead of through the eyes. */
+  thirdPerson = false;
+  /** Moving this frame (for the walker's stride). */
+  moving = false;
+  /** Distance walked (m), for the stride. */
+  walked = 0;
 
   constructor(private readonly world: WalkWorld) {}
 
@@ -88,6 +94,7 @@ export class WalkController {
   update(dt: number, input: WalkInput): void {
     this.yaw -= input.lookDX * LOOK_PER_PX + input.turn * TURN_SPEED * dt;
     this.pitch = clamp(this.pitch - input.lookDY * LOOK_PER_PX, -MAX_PITCH, MAX_PITCH);
+    this.moving = false;
     let f = input.forward;
     let s = input.strafe;
     const len = Math.hypot(f, s);
@@ -101,12 +108,17 @@ export class WalkController {
       const rz = -Math.sin(this.yaw);
       const dx = (fx * f + rx * s) * speed;
       const dz = (fz * f + rz * s) * speed;
+      const bx = this.x;
+      const bz = this.z;
       // Move, or slide along whichever axis is free.
       if (this.free(this.x + dx, this.z + dz)) {
         this.x += dx;
         this.z += dz;
       } else if (this.free(this.x + dx, this.z)) this.x += dx;
       else if (this.free(this.x, this.z + dz)) this.z += dz;
+      const step = Math.hypot(this.x - bx, this.z - bz);
+      this.walked += step;
+      this.moving = step > 0;
     }
     const eye = this.world.ground(this.x, this.z) + EYE_HEIGHT;
     // Up kerbs and slopes smoothly, but never below the ground.
@@ -115,9 +127,20 @@ export class WalkController {
 
   /** Points the camera from the eye along yaw / pitch. */
   apply(camera: PerspectiveCamera): void {
-    camera.position.set(this.x, this.y, this.z);
     const cp = Math.cos(this.pitch);
-    camera.lookAt(this.x - Math.sin(this.yaw) * cp, this.y + Math.sin(this.pitch), this.z - Math.cos(this.yaw) * cp);
+    if (this.thirdPerson) {
+      // Over the shoulder: behind and a little above, pulled in where a wall is in the way.
+      let d = 0.6;
+      while (d < 5.6 && !this.world.blocked(this.x + Math.sin(this.yaw) * (d + 0.3), this.z + Math.cos(this.yaw) * (d + 0.3))) d += 0.3;
+      const cx = this.x + Math.sin(this.yaw) * d * cp;
+      const cz = this.z + Math.cos(this.yaw) * d * cp;
+      const cy = Math.max(this.world.ground(cx, cz) + 0.5, this.y + 1 - Math.sin(this.pitch) * d);
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(this.x - Math.sin(this.yaw) * 4, this.y - 0.1 + Math.sin(this.pitch) * 4, this.z - Math.cos(this.yaw) * 4);
+    } else {
+      camera.position.set(this.x, this.y, this.z);
+      camera.lookAt(this.x - Math.sin(this.yaw) * cp, this.y + Math.sin(this.pitch), this.z - Math.cos(this.yaw) * cp);
+    }
     if (camera.near !== 0.1) {
       camera.near = 0.1;
       camera.updateProjectionMatrix();

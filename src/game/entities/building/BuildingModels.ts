@@ -179,7 +179,7 @@ const cache = new Map<string, BuildingGeometry>();
 
 /** Number of looks a catalogue entry has (growables rotate colours and roofs). */
 export function variantCount(def: BuildingDef): number {
-  return def.spec ? PROCEDURAL_VARIANTS : 1;
+  return def.spec && !def.fixedLook ? PROCEDURAL_VARIANTS : 1;
 }
 
 /** Parts of a variant: growables re-generate theirs from the spec; authored models have one look. */

@@ -6,7 +6,7 @@ import { RoadPreview } from './placement/RoadPreview';
 import type { Tool, ToolContext } from './Tool';
 
 /** Brush radius (m) per size. */
-export const TERRAIN_BRUSH: Record<TerrainToolState['size'], number> = { S: 12, M: 24, L: 40 };
+export const TERRAIN_BRUSH: Record<TerrainToolState['size'], number> = { XS: 6, S: 12, M: 24, L: 40, XL: 64 };
 /** Metres per second the brush raises / lowers at full strength. */
 const RATE = 3;
 /** Applications per second while the button is held. */
@@ -18,6 +18,11 @@ const LABEL: Record<TerrainOp, string> = {
   flatten: 'Araziyi düzleme',
   smooth: 'Araziyi yumuşatma',
   pond: 'Gölet kazma',
+  canal: 'Kanal kazma',
+  beach: 'Plaj yapma',
+  hill: 'Tepe yapma',
+  mountain: 'Dağ yapma',
+  erode: 'Erozyon',
 };
 
 /**
@@ -104,10 +109,10 @@ export class TerrainTool implements Tool {
   }
 
   onKey(code: string): boolean {
-    const sizes: TerrainToolState['size'][] = ['S', 'M', 'L'];
+    const sizes: TerrainToolState['size'][] = ['XS', 'S', 'M', 'L', 'XL'];
     const i = sizes.indexOf(this.state.size);
     if (code === 'BracketRight' || code === 'Equal') {
-      this.setState({ size: sizes[Math.min(2, i + 1)] });
+      this.setState({ size: sizes[Math.min(sizes.length - 1, i + 1)] });
       return true;
     }
     if (code === 'BracketLeft' || code === 'Minus') {

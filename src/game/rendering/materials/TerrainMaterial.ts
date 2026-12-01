@@ -78,7 +78,7 @@ export class TerrainMaterial extends MeshStandardMaterial {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.38, rcWet);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAGMENT_EMISSIVE}`);
     };
-    this.customProgramCacheKey = () => 'reis-terrain-v6';
+    this.customProgramCacheKey = () => 'reis-terrain-v7';
   }
 
   private syncUnlockMask(): void {
@@ -148,6 +148,54 @@ float rcUnlocked(vec2 p) {
 /** Ground paint patterns in world space (ids as in data/decor PAINTS). */
 vec3 rcPaint(float id, vec2 p) {
   float g = rcNoise(p * 3.1) * 0.5 + rcNoise(p * 0.6) * 0.5;
+  if (id > 8.5) {
+    if (id < 9.5) {
+      // Marble: big light slabs with faint veins.
+      vec2 f = fract(p / 1.2);
+      float edge = smoothstep(0.0, 0.02 + fwidth(p.x), min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 1.2);
+      float vein = smoothstep(0.47, 0.5, abs(rcNoise(p * 1.7 + rcHash(floor(p / 1.2)) * 9.0) - 0.5) + 0.46);
+      return mix(vec3(0.35, 0.34, 0.32), vec3(0.62, 0.6, 0.56) * (0.94 + 0.08 * g) - vein * 0.06, edge);
+    }
+    if (id < 10.5) {
+      // Terracotta tiles.
+      vec2 q = p / 0.4;
+      vec2 f = fract(q);
+      float edge = smoothstep(0.0, 0.05 + fwidth(q.x), min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+      return mix(vec3(0.2, 0.12, 0.08), vec3(0.45, 0.17, 0.07) * (0.8 + 0.35 * rcHash(floor(q))), edge);
+    }
+    if (id < 11.5) {
+      // Grass pavers: a concrete grid with grass in the holes.
+      vec2 f = fract(p / 0.6);
+      float hole = step(0.18, f.x) * step(f.x, 0.82) * step(0.18, f.y) * step(f.y, 0.82);
+      return mix(vec3(0.3, 0.29, 0.27) * (0.9 + 0.15 * g), vec3(0.11, 0.24, 0.06) * (0.85 + 0.3 * rcNoise(p * 7.0)), hole);
+    }
+    if (id < 12.5) return vec3(0.12, 0.075, 0.045) * (0.75 + 0.45 * rcNoise(p * 6.0) + 0.1 * g);
+    if (id < 13.5) {
+      // Mosaic: small tiles in blues, white and ochre.
+      vec2 q = p / 0.16;
+      vec2 f = fract(q);
+      float edge = smoothstep(0.0, 0.08 + fwidth(q.x), min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+      float h = rcHash(floor(q));
+      vec3 face = h < 0.4 ? vec3(0.07, 0.2, 0.38) : h < 0.7 ? vec3(0.12, 0.32, 0.45) : h < 0.88 ? vec3(0.6, 0.58, 0.52) : vec3(0.5, 0.33, 0.08);
+      return mix(vec3(0.4, 0.39, 0.36), face, edge);
+    }
+    if (id < 14.5) {
+      // Meadow with many flowers.
+      vec3 grass = vec3(0.13, 0.27, 0.07) * (0.8 + 0.35 * rcNoise(p * 4.0) + 0.15 * g);
+      vec2 fc = floor(p * 2.2);
+      vec2 fo = fract(p * 2.2) - 0.5;
+      float h = rcHash(fc);
+      float flower = step(0.82, h) * (1.0 - smoothstep(0.12, 0.22, length(fo)));
+      vec3 petal = h > 0.95 ? vec3(0.75, 0.1, 0.1) : h > 0.9 ? vec3(0.85, 0.7, 0.1) : h > 0.86 ? vec3(0.45, 0.25, 0.65) : vec3(0.85, 0.85, 0.88);
+      return mix(grass, petal, flower);
+    }
+    // Cobbles: rounded stones in staggered rows.
+    vec2 q = p / vec2(0.32, 0.28);
+    q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
+    vec2 f = fract(q) - 0.5;
+    float stone = 1.0 - smoothstep(0.34, 0.46 + fwidth(q.x), length(f * vec2(1.0, 1.1)));
+    return mix(vec3(0.06, 0.055, 0.05), vec3(0.2, 0.19, 0.17) * (0.7 + 0.55 * rcHash(floor(q))), stone);
+  }
   if (id > 3.5 && id < 5.5) {
     // Gravel (4) and sand (5): speckled.
     vec3 base = id < 4.5 ? vec3(0.36, 0.31, 0.23) : vec3(0.55, 0.47, 0.30);
@@ -234,15 +282,8 @@ const FRAGMENT_COLOR = /* glsl */ `
 
   if (p.x >= 0.0 && p.y >= 0.0 && p.x <= WORLD && p.y <= WORLD) {
     vec4 zt = texture2D(uZoneTex, p / WORLD);
-    float zid = floor(zt.r * 255.0 / 60.0 + 0.5);
-    float cellEdge = rcGridLine(p / CELL);
-    // Zone colours show only while the zoning tool is open.
-    if (uInfoMode < 0.5 && uZoneMode > 0.5 && zid > 0.5 && zt.b < 0.5) {
-      vec3 zcol = zid < 1.5 ? vec3(0.10, 0.62, 0.22) : zid < 2.5 ? vec3(0.12, 0.36, 0.85) : zid < 3.5 ? vec3(0.85, 0.62, 0.02) : vec3(0.55, 0.36, 0.92);
-      diffuseColor.rgb = mix(diffuseColor.rgb, zcol, 0.32 + uZoneMode * 0.18 + cellEdge * 0.3);
-    } else if (uInfoMode < 0.5 && uZoneMode > 0.5 && zt.g > 0.5 && zt.b < 0.5) {
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95), 0.1 + cellEdge * 0.22);
-    }
+    // Zones are drawn as lots along the roads while zoning (ZoneOverlay); here only a faint dimming under them.
+    if (uInfoMode < 0.5 && uZoneMode > 0.5 && zt.g > 0.5 && zt.b < 0.5) diffuseColor.rgb *= 0.92;
   }
   if (uInfoMode > 0.5) {
     float l2 = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -276,16 +317,6 @@ const FRAGMENT_EMISSIVE = /* glsl */ `
     float edgeW = fwidth(p.x) * 1.6 + 0.3;
     float edge = ins * (1.0 - smoothstep(0.0, edgeW, edgeD));
     totalEmissiveRadiance += uHoverColor * (ins * 0.18 + edge * 0.85);
-  }
-  if (p.x >= 0.0 && p.y >= 0.0 && p.x <= WORLD && p.y <= WORLD) {
-    vec4 zt = texture2D(uZoneTex, p / WORLD);
-    if (zt.a > 0.5) totalEmissiveRadiance += uPreviewColor * 0.35;
-    float zid = floor(zt.r * 255.0 / 60.0 + 0.5);
-    if (uInfoMode < 0.5 && uZoneMode > 0.5 && zid > 0.5 && zt.b < 0.5) {
-      vec3 zglow = zid < 1.5 ? vec3(0.05, 0.55, 0.12) : zid < 2.5 ? vec3(0.06, 0.25, 0.75) : zid < 3.5 ? vec3(0.7, 0.5, 0.0) : vec3(0.42, 0.22, 0.8);
-      // Zones glow softly while the zoning tool is open.
-      totalEmissiveRadiance += zglow * (0.05 + uZoneMode * 0.12 + rcGridLine(p / CELL) * 0.1) * mix(1.0, 0.12 + uZoneMode * 0.5, uNight);
-    }
   }
   float e = max(2.0, fwidth(p.x) * 1.5);
   float c = rcUnlocked(p);

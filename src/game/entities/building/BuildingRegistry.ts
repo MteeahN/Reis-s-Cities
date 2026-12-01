@@ -54,6 +54,10 @@ export interface PlacedBuilding {
    * covers. Its drawn offset (ox, oz, oyaw) is fixed, not snapped.
    */
   free?: number[];
+  /** Declared a heritage site: kept as it is (no levelling up, not cleared by rezoning). */
+  heritage?: boolean;
+  /** Simulation tick it was founded (absent: before the city kept count, the oldest). */
+  born?: number;
 }
 
 /** Visual seating on the terrain: drawn base height, and the ground slope (dh/dx, dh/dz) to tilt with, if any. */
@@ -101,6 +105,8 @@ export class BuildingRegistry {
   private listeners = new Set<(c: BuildingChange) => void>();
   /** Where a new building is drawn relative to its cells (set by the city: towards the road). */
   snapper: ((i: number, j: number, w: number, d: number, rot: Rotation) => { x: number; z: number; yaw?: number } | null) | null = null;
+  /** The simulation tick now (set by the simulation; buildings remember when they were founded). */
+  clock: (() => number) | null = null;
   /** How a new building sits on the ground (set by the city from the terrain). */
   seater: ((defId: string, i: number, j: number, w: number, d: number) => GroundSeat | null) | null = null;
 
@@ -165,6 +171,7 @@ export class BuildingRegistry {
     const b: PlacedBuilding = {
       ...this.snap(n),
       id: this.nextId++,
+      born: this.clock?.() ?? 0,
       cells: n.free ? [...n.free] : footprintCells(n.i, n.j, n.w, n.d),
       progress: n.state === 'construction' ? 0 : 1,
       occupants: 0,
@@ -179,7 +186,7 @@ export class BuildingRegistry {
   }
 
   /** Applies a change that alters how the building looks (state, level, model). */
-  replace(id: number, patch: Partial<Pick<PlacedBuilding, 'defId' | 'level' | 'state' | 'progress' | 'sinceTick' | 'style'>>): void {
+  replace(id: number, patch: Partial<Pick<PlacedBuilding, 'defId' | 'level' | 'state' | 'progress' | 'sinceTick' | 'style' | 'heritage'>>): void {
     const b = this.items.get(id);
     if (!b) return;
     const before = { ...b };

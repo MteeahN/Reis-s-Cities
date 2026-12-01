@@ -1,4 +1,15 @@
+import type { ArchStyle } from '../game/data/styles';
+import type { DisasterToolState } from '../game/core/events';
+import type { PhotoSettings, StreetView } from '../game/core/events';
+import type { MetroToolState, MetroView } from '../game/core/events';
+import type { FarmStats } from '../game/systems/Farms';
 import { create } from 'zustand';
+import type { StoryView } from '../game/systems/Story';
+import type { StoryDef } from '../game/data/stories';
+import type { CareerView } from '../game/core/events';
+import type { ChallengeView } from '../game/systems/Challenge';
+import type { ChallengeDef } from '../game/data/challenges';
+import type { CoverKind, MapKind } from '../game/data/maps';
 import { STARTING_BUDGET, type GameSpeed } from '../game/core/config';
 import type {
   BuildingPlanView,
@@ -18,7 +29,7 @@ import type {
   DemolishFilter,
   TrafficToolState,
   TerrainToolState,
-  PaintToolState,
+  PaintToolState, FieldToolState,
   TransitToolState,
   TransitView,
   DecorToolState,
@@ -80,6 +91,11 @@ export interface GameUIState {
   trafficTool: TrafficToolState;
   terrainTool: TerrainToolState;
   paintTool: PaintToolState;
+  fieldTool: FieldToolState;
+  metroTool: MetroToolState;
+  disasterTool: DisasterToolState;
+  metro: MetroView | null;
+  farms: FarmStats | null;
   transitTool: TransitToolState;
   transit: TransitView;
   decorTool: DecorToolState;
@@ -92,6 +108,9 @@ export interface GameUIState {
   sandbox: boolean;
   /** Main-menu choice for the next new city. */
   newSandbox: boolean;
+  /** Ready-made map and starting ground cover for a new city. */
+  newMap: MapKind;
+  newCover: CoverKind;
   economy: EconomyStats | null;
   linePlan: LinePlanView | null;
   infoLayer: InfoLayerId | null;
@@ -126,6 +145,17 @@ export interface GameUIState {
   petitions: PetitionsView;
   exports: ExportRow[];
   walking: boolean;
+  street: StreetView | null;
+  photo: PhotoSettings | null;
+  dismissed: boolean;
+  challenge: ChallengeView | null;
+  story: StoryView | null;
+  career: CareerView | null;
+  /** A story or a career a new city is started as (from the menu). */
+  newStory: { def: StoryDef; hard: boolean } | null;
+  newCareer: { mainStyle: ArchStyle } | null;
+  /** The challenge a new city is started as (from the menu). */
+  newChallenge: ChallengeDef | null;
   follow: GameEvents['follow'];
   feed: FeedPost[];
   /** Feed posts that arrived since the feed was last opened. */
@@ -158,11 +188,16 @@ export const INITIAL_GAME_STATE = {
   trafficTool: { mode: 'oneway', target: null } as TrafficToolState,
   terrainTool: { op: 'raise', size: 'M', strength: 0.5 } as TerrainToolState,
   paintTool: { paint: 1, radius: 4 } as PaintToolState,
+  fieldTool: { crop: 1 } as FieldToolState,
+  metroTool: { picked: [], length: 0, cost: 0, error: null } as MetroToolState,
+  disasterTool: { kind: 'fire' } as DisasterToolState,
+  metro: null as MetroView | null,
+  farms: null as FarmStats | null,
   transitTool: { mode: 'stop', draft: [], editLine: null, hint: null } as TransitToolState,
   transit: { stops: 0, ridersPerDay: 0, faresPerDay: 0, upkeepPerDay: 0, buses: 0, depotCapacity: 0, lines: [] } as TransitView,
-  decorTool: { defId: 'bench', rot: 0, error: null } as DecorToolState,
+  decorTool: { defId: 'bench', rot: 0, error: null, mode: 'single', spacing: 0, density: 4, mirror: 'none', mirrorAt: null } as DecorToolState,
   cityStats: null,
-  zoneTool: { zone: 1, mode: 'fill', brush: 1, depth: 4, style: 'modern', wealth: 0, height: 0 } as ZoneToolState,
+  zoneTool: { zone: 1, mode: 'fill', brush: 1, depth: 4, style: 'modern', wealth: 0, height: 0, kind: 0 } as ZoneToolState,
   demand: { residential: 70, commercial: 0, industrial: 0, office: 0 } as Demand,
   population: null as PopulationStats | null,
   maxPopulation: 0,
@@ -184,6 +219,12 @@ export const INITIAL_GAME_STATE = {
   advice: [] as Advice[],
   exports: [] as ExportRow[],
   walking: false,
+  street: null,
+  photo: null,
+  dismissed: false,
+  challenge: null,
+  story: null,
+  career: null,
   follow: null,
   petitions: { open: null, promised: [], recent: [], trust: 0, happiness: 0 } as PetitionsView,
 };
@@ -193,6 +234,11 @@ export const useGameStore = create<GameUIState>((set) => ({
   cityName: 'Yeni Şehir',
   seedText: '',
   newSandbox: false,
+  newMap: 'river',
+  newCover: 'natural',
+  newChallenge: null,
+  newStory: null,
+  newCareer: null,
   loading: { fraction: 0, label: '' },
   error: null,
   ...INITIAL_GAME_STATE,

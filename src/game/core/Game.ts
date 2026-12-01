@@ -1,4 +1,16 @@
 import { bezierTangent } from '../entities/road/curve';
+import { DISASTERS, type DisasterKind, type DisasterReport } from '../systems/Disasters';
+import { DisasterRenderer } from '../rendering/DisasterRenderer';
+import type { DisasterToolState } from './events';
+import { DriveController } from '../camera/DriveController';
+import { carModels, vehicleMaterial } from '../rendering/VehicleModels';
+import { BoxGeometry, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import type { PhotoSettings } from './events';
+import { StoryRun } from '../systems/Story';
+import { careerStyles, careerTitle, styleOpensAt, type StoryDef } from '../data/stories';
+import type { GoalMetric } from '../data/challenges';
+import { ChallengeRun } from '../systems/Challenge';
+import type { ChallengeDef } from '../data/challenges';
 import { EYE_HEIGHT, WalkController } from '../camera/WalkController';
 import { sampleProfile, type SurfacePoint } from '../rendering/roads/RoadRenderer';
 import { getLook } from '../rendering/Looks';
@@ -29,7 +41,16 @@ import { BuildingRenderer } from '../rendering/BuildingRenderer';
 import { RoadRenderer } from '../rendering/roads/RoadRenderer';
 import { City } from '../systems/City';
 import { ZoneOverlay } from '../rendering/ZoneOverlay';
+import { DECREES, FUNDED } from '../systems/Decrees';
+import { carShare, homeCars } from '../simulation/Parking';
+import { residentQuote } from '../systems/ResidentVoice';
+import { parseShaped, type BuildingShape } from '../data/shapes';
+import { PROCEDURAL_VARIANTS } from '../entities/building/ProceduralBuildings';
 import { DecorRenderer } from '../rendering/DecorRenderer';
+import { FieldRenderer } from '../rendering/FieldRenderer';
+import { MetroRenderer } from '../rendering/MetroRenderer';
+import { AirportRenderer } from '../rendering/AirportRenderer';
+import { Metro, METRO_FARE, METRO_STATION_ID } from '../simulation/Metro';
 import { TransitRenderer } from '../rendering/TransitRenderer';
 import { NEED_TEXT, type Petition } from '../systems/Petitions';
 import { EXPORTS, surplus, type ExportKind } from '../systems/Exports';
@@ -73,8 +94,9 @@ import { pickGround } from '../world/TerrainPicker';
 import { World } from '../world/World';
 import { APP_VERSION, CAMERA, CELL_SIZE, GRID_CELLS, START_MINUTE_OFFSET, WATER_LEVEL, WORLD_SIZE, type GameSpeed } from './config';
 import { EventBus } from './EventBus';
-import type { BuildingInfo, DecorToolState, GameEvents, PaintToolState, RoadInfo, RoadMode, TerrainToolState, ToolId } from './events';
+import type { BuildingInfo, DecorToolState, FieldToolState, GameEvents, PaintToolState, RoadInfo, RoadMode, TerrainToolState, ToolId } from './events';
 import { Input, type PointerInfo } from './Input';
+import type { CoverKind, MapKind } from '../data/maps';
 
 export interface GameOptions {
   seed: number;
@@ -86,6 +108,15 @@ export interface GameOptions {
   save?: CitySaveData;
   /** New city in sandbox mode (ignored when loading a save: the save decides). */
   sandbox?: boolean;
+  /** Ready-made map and starting ground cover of a new city (a save keeps its own). */
+  map?: MapKind;
+  cover?: CoverKind;
+  /** Play the new city as this challenge (its map, seed and rules). */
+  challenge?: ChallengeDef;
+  /** Play the new city as this story. */
+  story?: { def: StoryDef; hard: boolean };
+  /** Career mode with this main style. */
+  career?: { mainStyle: ArchStyle };
 }
 
 /**
@@ -129,11 +160,25 @@ export class Game {
   private zoneOverlay!: ZoneOverlay;
   /** Ground paint and decorations. */
   decor!: DecorRenderer;
+  fields!: FieldRenderer;
+  metroRenderer!: MetroRenderer;
+  planes!: AirportRenderer;
+  disasterView!: DisasterRenderer;
+  private disasterTally: DisasterReport = { destroyed: 0, damaged: 0, burning: 0, evicted: 0 };
+  private disasterFlush = 0;
   private transitRenderer!: TransitRenderer;
   private transitSeen = -1;
   /** First-person walking (null: the city camera). */
   private walk: WalkController | null = null;
   private walkReturn: { x: number; z: number; yaw: number; pitch: number; distance: number } | null = null;
+  /** Driving a car on the streets (from walking). */
+  private drive: DriveController | null = null;
+  private avatar: Group | null = null;
+  private car: Mesh | null = null;
+  private streetEmit = 0;
+  /** Photo mode settings (null: off). */
+  private photo: PhotoSettings | null = null;
+  private photoShot = false;
   private readonly walkPt: SurfacePoint = { x: 0, y: 0, z: 0, tx: 1, tz: 0 };
   private petitionsSeen = -1;
   private selectionRefresh = 1;
@@ -214,7 +259,8 @@ export class Game {
     this.dayNight = new DayNightCycle(this.sky, this.lighting, renderer, this.scene);
     this.dayNight.mode = this.settings.graphics.dayNight;
 
-    const data = await requestWorld(this.seed, (f, label) => progress(0.05 + f * 0.8, label));
+    const opts = this.options.save ? { map: this.options.save.map, cover: this.options.save.cover } : { map: this.options.map, cover: this.options.cover };
+    const data = await requestWorld(this.seed, (f, label) => progress(0.05 + f * 0.8, label), opts);
     if (this.disposed) return;
     progress(0.88, 'Sahne kuruluyor');
     this.world = new World(data);
@@ -227,8 +273,17 @@ export class Game {
     this.furniture = new StreetFurniture(this.city.roads, this.roadRenderer, this.world.heightAt);
     this.scene.add(this.roadRenderer.group, this.buildingRenderer.group, this.furniture.group);
     this.zoneOverlay = new ZoneOverlay(this.city, this.world.terrainMaterial);
+    this.scene.add(this.zoneOverlay.mesh);
     this.decor = new DecorRenderer(this.city, this.world.terrainMaterial, this.world.heightAt);
     this.scene.add(this.decor.group);
+    this.fields = new FieldRenderer(this.city.farms, this.world.heightAt);
+    this.scene.add(this.fields.group);
+    this.metroRenderer = new MetroRenderer(this.city);
+    this.scene.add(this.metroRenderer.group);
+    this.planes = new AirportRenderer(this.city);
+    this.scene.add(this.planes.group);
+    this.disasterView = new DisasterRenderer(this.city.disasters, this.world.heightAt);
+    this.scene.add(this.disasterView.group);
     this.powerLineRenderer = new PowerLineRenderer(this.city.powerLines, this.world.heightAt);
     this.pipeRenderer = new PipeRenderer(this.city.pipes, this.world.heightAt);
     this.scene.add(this.pipeRenderer.group);
@@ -257,9 +312,11 @@ export class Game {
         this.events.emit('demand', demand);
         this.updateFeed(stats, demand);
         this.emitTransit();
+        this.emitMetro();
         this.emitPetitions();
         this.events.emit('advice', cityAdvice({ stats, demand, taxRates: { ...this.city.economy.taxRates }, inDebt: this.city.economy.inDebt, dailyNet: this.city.economy.projectedDailyNet(), buses: { bought: this.city.transit.busCount, depotCapacity: this.city.busDepotCapacity() } }));
         this.events.emit('maxPopulation', this.citySim.maxPopulation);
+        this.events.emit('farms', { ...this.city.farms.stats });
         this.trackProgress();
       },
       onMilestone: (m) => {
@@ -267,11 +324,28 @@ export class Game {
         this.events.emit('toast', { kind: 'success', text: `${m.population.toLocaleString('tr-TR')} nüfus — ${m.title}! ${m.unlocks}` });
       },
       onNotice: (n) => this.events.emit('toast', n),
+      onDismissed: () => {
+        this.togglePause(true);
+        this.events.emit('sfx', 'error');
+        this.events.emit('dismissed', true);
+      },
     });
     this.citySim.register(this.sim);
+    const ch = this.options.save ? null : this.options.challenge;
+    if (ch) {
+      this.city.startChallenge(new ChallengeRun(ch, this.sim.gameMinutes), true);
+      if (ch.rules.approval !== undefined) this.citySim.approval.value = this.citySim.approval.target = ch.rules.approval;
+    }
+    const story = this.options.save ? null : this.options.story;
+    if (story) {
+      this.city.startStory(new StoryRun(story.def, story.hard, this.sim.gameMinutes), true);
+      if (story.def.rules.approval !== undefined) this.citySim.approval.value = this.citySim.approval.target = story.def.rules.approval;
+    }
+    if (!this.options.save && this.options.career) this.city.career = { mainStyle: this.options.career.mainStyle, title: 0 };
     this.city.economy.onNotice((n) => this.events.emit('toast', n));
 
     this.cameraCtl = new CameraController(1, (x, z) => this.world.heightAt(x, z));
+    this.applyCameraSettings();
     this.post = new PostProcessing(renderer, this.scene, this.cameraCtl.camera);
     renderer.info.autoReset = false;
     // Sound: effects for player actions, an error tone for refused ones; audio starts on the first gesture.
@@ -297,6 +371,9 @@ export class Game {
       },
       pipesVisible: () => this.pipeRenderer.visible,
       setTransitRoutes: (on) => this.transitRenderer.setRoutesVisible(on),
+      setMetroVisible: (on) => this.metroRenderer.setVisible(on),
+      onMetroChange: () => this.emitMetro(),
+      triggerDisaster: (kind, x, z) => this.triggerDisaster(kind, x, z),
       tick: () => this.sim.tick,
       roadInfo: (id) => this.roadInfo(id),
       buildingInfo: (id) => this.buildingInfo(id),
@@ -309,6 +386,9 @@ export class Game {
     };
     this.city.roads.onChange(onCityChange);
     this.city.buildings.onChange(onCityChange);
+    // A road or building laid over a field takes its cells.
+    this.city.roads.onChange(() => this.city.cleanFields());
+    this.city.buildings.onChange(() => this.city.cleanFields());
     this.city.undo.onChange(() => this.emitUndoState());
     // Tools get the pointer, except while walking (then a click locks the mouse for looking around).
     this.input.addListener({
@@ -363,6 +443,11 @@ export class Game {
       vegetationCount: this.world.vegetation.objectCount,
       minimap: this.world.minimapImage(),
     });
+    this.events.emit('challenge', this.city.challenge?.view(this.sim.gameMinutes) ?? null);
+    this.events.emit('story', this.city.story?.view(this.sim.gameMinutes) ?? null);
+    this.emitCareer();
+    if (this.city.career) this.setZoneTool({ style: this.city.career.mainStyle });
+    if (this.city.story && !this.options.save) this.togglePause(true);
     this.events.emit('speed', { speed: this.sim.speed === 0 ? this.speedBeforePause : this.sim.speed, paused: this.sim.speed === 0 });
     this.events.emit('tool', 'select');
     this.events.emit('roadType', this.tools.road.roadType.id);
@@ -435,6 +520,8 @@ export class Game {
       cityId: this.cityId,
       name: this.cityName,
       seed: this.seed,
+      map: this.world.shape.map.id,
+      cover: this.world.shape.cover,
       savedAt: Date.now(),
       clock: { tick: this.sim.tick, gameMinutes: this.sim.gameMinutes, speed: paused ? this.speedBeforePause : this.sim.speed, paused },
       camera: { x: c.target.x, z: c.target.z, yaw: c.yaw, pitch: c.pitch, distance: c.distance },
@@ -481,7 +568,13 @@ export class Game {
   private trackProgress(): void {
     const st = this.citySim.stats;
     const m = this.sim.gameMinutes;
-    if (st && this.history.record(this.sample(st, m))) this.events.emit('history', this.history.samples.slice());
+    if (st && this.history.record(this.sample(st, m))) {
+      this.events.emit('history', this.history.samples.slice());
+      this.measureChallenge(st, m);
+      this.measureStory(st, m);
+      this.maybeRandomDisaster(st.total);
+      this.measureCareer(st);
+    }
     const ctx = this.achievementContext();
     // Achievements are not earned in sandbox mode (money and unlocks are free there).
     if (!this.city.sandbox) for (const a of this.achievements.evaluate(ctx, m)) {
@@ -501,7 +594,7 @@ export class Game {
       population: st.total,
       happiness: st.happiness,
       balance: this.city.treasury.balance,
-      income: r.taxResidential + r.taxCommercial + r.taxIndustrial + (r.transitFares ?? 0) + (r.exportSales ?? 0) + (r.parkingFines ?? 0),
+      income: r.taxResidential + r.taxCommercial + r.taxIndustrial + (r.transitFares ?? 0) + (r.exportSales ?? 0) + (r.parkingFines ?? 0) + (r.farmSales ?? 0) + (r.airportFees ?? 0),
       expenses: r.upkeepRoads + r.upkeepBuildings + r.upkeepPower + r.upkeepWater + r.upkeepServices + (r.upkeepTransit ?? 0) + r.loanPayments,
       unemployment: st.unemploymentRate,
       jobs: st.jobs,
@@ -513,6 +606,120 @@ export class Game {
       commercial: st.buildingsByZone.commercial,
       industrial: st.buildingsByZone.industrial,
     };
+  }
+
+  /** The disaster tool: start one where the player clicked. */
+  triggerDisaster(kind: DisasterKind, x: number, z: number): void {
+    const res = this.city.disasters.start(kind, x, z);
+    if (res.error) {
+      this.events.emit('toast', { kind: 'warning', text: res.error });
+      return;
+    }
+    this.events.emit('sfx', 'error');
+    const name = DISASTERS.find((d) => d.id === kind)!.name;
+    this.events.emit('toast', { kind: 'error', text: `${name}!` });
+    this.reportDisaster(res.report, true);
+  }
+
+  setDisasterTool(patch: Partial<DisasterToolState>): void {
+    this.tools.disaster.setState(patch);
+  }
+
+  private reportDisaster(r: DisasterReport, start: boolean): void {
+    const parts = [r.destroyed ? `${r.destroyed} bina yıkıldı` : '', r.damaged ? `${r.damaged} bina hasar gördü, boşaldı` : '', r.burning ? `${r.burning} bina yanıyor` : '', r.evicted >= 1 ? `${Math.round(r.evicted)} kişi evsiz kaldı` : ''].filter(Boolean);
+    if (parts.length) this.events.emit('toast', { kind: 'error', text: parts.join(', ') });
+    else if (start) this.events.emit('toast', { kind: 'info', text: 'Şimdilik hasar yok' });
+  }
+
+  /** Random disasters (when allowed): rare, and only once the town is a real place. */
+  private maybeRandomDisaster(population: number): void {
+    if (!this.settings.gameplay.randomDisasters || population < 300 || this.city.sandbox) return;
+    // About once in 45 game days (checked every game hour).
+    if (Math.random() >= 1 / (45 * 24)) return;
+    const r = this.city.disasters.startRandom();
+    if (!r) return;
+    const name = DISASTERS.find((d) => d.id === r.kind)!.name;
+    this.events.emit('sfx', 'error');
+    this.events.emit('toast', { kind: 'error', text: `Afet: ${name}!` });
+    this.reportDisaster(r.report, true);
+  }
+
+  /** A goal metric's current value. */
+  private metricNow(metric: GoalMetric, st: PopulationStats): number {
+    return metric === 'population' ? st.total : metric === 'jobs' ? st.jobs : metric === 'approval' ? this.citySim.approval.value : metric === 'balance' ? this.city.treasury.storedBalance : st.happiness;
+  }
+
+  /** Measures the story's stage (hourly): grants, the next stage, a crossroads, the end. */
+  private measureStory(st: PopulationStats, minute: number): void {
+    const run = this.city.story;
+    if (!run) return;
+    if (run.state !== 'playing') return;
+    const done = run.stage();
+    const stepBefore = run.step;
+    const grant = run.update((m) => this.metricNow(m, st), minute);
+    if (done && run.step > stepBefore) {
+      if (grant > 0) this.city.treasury.credit(grant, 'grant');
+      this.events.emit('toast', { kind: 'success', text: `Aşama tamam: ${done.title}${grant > 0 ? ` · +₺${grant.toLocaleString('tr-TR')} ödenek` : ''}` });
+    }
+    if (run.state !== 'playing') {
+      this.togglePause(true);
+      this.events.emit('sfx', run.state === 'lost' ? 'error' : 'milestone');
+    }
+    this.events.emit('story', run.view(minute));
+  }
+
+  /** Takes a path at the story's crossroads and plays on. */
+  chooseStoryPath(option: number): void {
+    const run = this.city.story;
+    if (!run || !run.choose(option, this.sim.gameMinutes)) return;
+    this.events.emit('story', run.view(this.sim.gameMinutes));
+    this.resume();
+  }
+
+  /** Starts the story's first stage (after its introduction). */
+  beginStory(): void {
+    this.resume();
+  }
+
+  /** Lets time run again if it is paused (a no-op otherwise). */
+  resume(): void {
+    if (this.sim.speed === 0) this.togglePause();
+  }
+
+  /** Career: a new title opens more styles. */
+  private measureCareer(st: PopulationStats): void {
+    const c = this.city.career;
+    if (!c) return;
+    const t = careerTitle(st.total);
+    if (t.index > c.title) {
+      const before = careerStyles(c.mainStyle, c.title);
+      c.title = t.index;
+      const opened = careerStyles(c.mainStyle, t.index).filter((s) => !before.includes(s)).map((s) => ARCH_STYLE_DEFS[s].name);
+      this.events.emit('sfx', 'milestone');
+      this.events.emit('toast', { kind: 'success', text: `Terfi: ${t.name}!${opened.length ? ` Yeni stiller: ${opened.join(', ')}` : ''}` });
+    }
+    this.emitCareer();
+  }
+
+  private emitCareer(): void {
+    const c = this.city.career;
+    if (!c) return this.events.emit('career', null);
+    const t = careerTitle(this.citySim.stats?.total ?? 0);
+    this.events.emit('career', { mainStyle: c.mainStyle, title: t.name, next: t.next, styles: careerStyles(c.mainStyle, t.index) });
+  }
+
+  /** Measures the challenge's goal (hourly); when it ends, the result is shown and the game pauses. */
+  private measureChallenge(st: PopulationStats, minute: number): void {
+    const run = this.city.challenge;
+    if (!run) return;
+    const metric = run.def.goal.metric;
+    const value = this.metricNow(metric, st);
+    const ended = run.update(Math.round(value), minute);
+    this.events.emit('challenge', run.view(minute));
+    if (ended) {
+      this.togglePause(true);
+      this.events.emit('sfx', 'milestone');
+    }
   }
 
   /** Measures everything achievements are judged on, from the live city. */
@@ -567,6 +774,9 @@ export class Game {
   private frame = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
+    // A frame cap skips screen refreshes that come too soon (saves power; the game runs on real time).
+    const cap = this.settings.gameplay.fpsCap;
+    if (cap > 0 && now - this.lastFrame < 1000 / cap - 2) return;
     const rawDt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     // Clamped both ways: long stalls (hidden tab) and out-of-order timestamps must not explode the smoothing.
@@ -578,7 +788,9 @@ export class Game {
 
     // Camera
     const cam = this.cameraCtl.camera;
-    if (this.walk) {
+    if (this.drive) {
+      this.updateDrive(dt);
+    } else if (this.walk) {
       this.updateWalk(dt);
     } else {
       if (this.following) this.updateFollow(dt);
@@ -618,6 +830,29 @@ export class Game {
     this.pedestrians.update(dt, this.sim.speed, this.minuteOfDay() / 60, this.cameraCtl.target.x, this.cameraCtl.target.z, this.cameraCtl.distance);
     this.zoneOverlay.update();
     this.decor.update();
+    this.fields.update();
+    this.metroRenderer.update();
+    this.planes.update(dt * Math.min(1, this.sim.speed));
+    // Disasters play out in game time (paused: frozen).
+    const hit = this.city.disasters.update(dt * Math.min(2, this.sim.speed));
+    // Damage as it happens is gathered and reported every few seconds, not per frame.
+    if (hit) for (const k of ['destroyed', 'damaged', 'burning', 'evicted'] as const) this.disasterTally[k] += hit[k];
+    this.disasterFlush -= dt;
+    if (this.disasterFlush <= 0) {
+      this.disasterFlush = 2.5;
+      const d = this.disasterTally;
+      if (d.destroyed + d.burning + d.damaged > 0) this.reportDisaster(d, false);
+      this.disasterTally = { destroyed: 0, damaged: 0, burning: 0, evicted: 0 };
+    }
+    this.disasterView.update();
+    const shake = this.disasterView.shake();
+    if (shake > 0) {
+      const cam = this.cameraCtl.camera;
+      cam.position.x += (Math.random() - 0.5) * shake;
+      cam.position.y += (Math.random() - 0.5) * shake * 0.6;
+      cam.position.z += (Math.random() - 0.5) * shake;
+      cam.updateMatrixWorld();
+    }
     this.city.refreshUtilities();
     // Keep the inspector's live numbers (residents, construction…) fresh.
     this.selectionRefresh -= dt;
@@ -641,6 +876,10 @@ export class Game {
     this.world.terrainMaterial.uniforms.uGridOpacity.value = this.gridOpacity < 0.01 ? 0 : this.gridOpacity;
 
     this.post.render(this.dayNight.night);
+    if (this.photoShot) {
+      this.photoShot = false;
+      this.savePhoto();
+    }
 
     this.trackPerf(rawDt);
     this.cameraEmitTime -= dt;
@@ -657,6 +896,7 @@ export class Game {
 
   /** Clock time of day in minutes (0–1440); the city is founded at 08:00. */
   private minuteOfDay(): number {
+    if (this.photo && this.photo.hour !== null) return this.photo.hour * 60;
     return (this.sim.gameMinutes + START_MINUTE_OFFSET) % 1440;
   }
 
@@ -751,10 +991,16 @@ export class Game {
   // ---------------------------------------------------------------- input
 
   private handleKey(code: string, e: KeyboardEvent): void {
+    if (this.photo && code === 'Escape') {
+      this.setPhotoMode(false);
+      return;
+    }
     if (this.walk) {
       // While walking only a few keys do something else than move.
       if (code === 'Escape' || code === 'KeyI') this.stopWalk();
-      else if (code === 'Space') this.togglePause();
+      else if (code === 'KeyV' && !this.drive) this.setThirdPerson(!this.walk.thirdPerson);
+      else if (code === 'KeyF') this.toggleDrive();
+      else if (code === 'Space' && !this.drive) this.togglePause();
       else if (code === 'KeyH' || code === 'F1') {
         e.preventDefault();
         this.events.emit('toggleHelp', undefined);
@@ -869,6 +1115,10 @@ export class Game {
       case 'F1':
         e.preventDefault();
         this.events.emit('toggleHelp', undefined);
+        break;
+      case 'F2':
+        e.preventDefault();
+        this.toggleSlowCamera();
         break;
       case 'KeyI':
         this.startWalk();
@@ -988,6 +1238,9 @@ export class Game {
 
   stopWalk(): void {
     if (!this.walk) return;
+    if (this.drive) this.leaveCar();
+    if (this.avatar) this.avatar.visible = false;
+    this.events.emit('street', null);
     const r = this.walkReturn;
     const w = this.walk;
     this.walk = null;
@@ -1006,6 +1259,218 @@ export class Game {
   private lockPointer(): void {
     const el = this.renderer.domElement;
     if (document.pointerLockElement !== el) void el.requestPointerLock?.()?.catch?.(() => {});
+  }
+
+  /** Walking: seen through the eyes or from behind (the walker drawn). */
+  setThirdPerson(on: boolean): void {
+    if (!this.walk) return;
+    this.walk.thirdPerson = on;
+    this.streetEmit = 0;
+  }
+
+  /** Gets into a car on the nearest street (or out of it, back on foot). */
+  toggleDrive(): void {
+    if (this.drive) this.leaveCar();
+    else this.enterCar();
+  }
+
+  private enterCar(): void {
+    const w = this.walk;
+    if (!w) return;
+    const d = new DriveController({
+      ground: (x, z) => this.walkGround(x, z),
+      blocked: (x, z) => this.walkBlocked(x, z),
+      onRoad: (x, z) => !!this.city.roads.nearestEdge(x, z, 0, true),
+    });
+    // On the nearest street's right-hand lane, facing the way the walker looks along it.
+    let x = w.x;
+    let z = w.z;
+    let yaw = w.yaw;
+    const road = this.city.roads.nearestEdge(w.x, w.z, 60, true);
+    if (road) {
+      const t = bezierTangent(this.city.roads.curveOf(road.edge), road.t);
+      const along = Math.atan2(-t.x, -t.z);
+      yaw = Math.cos(along - w.yaw) >= 0 ? along : along + Math.PI;
+      const fx = -Math.sin(yaw);
+      const fz = -Math.cos(yaw);
+      const lane = getRoadType(road.edge.typeId).width / 4;
+      x = road.point.x - fz * lane;
+      z = road.point.z + fx * lane;
+    }
+    d.start(x, z, yaw);
+    this.drive = d;
+    if (!this.car) {
+      const mat = vehicleMaterial();
+      mat.color.setHex(0xc0392b);
+      this.car = new Mesh(carModels()[0], mat);
+      this.car.castShadow = true;
+      this.scene.add(this.car);
+    }
+    this.car.visible = true;
+    if (this.avatar) this.avatar.visible = false;
+    this.streetEmit = 0;
+    this.events.emit('toast', { kind: 'info', text: 'Arabadasınız: W/S gaz-fren, A/D direksiyon, Boşluk el freni, F in' });
+  }
+
+  private leaveCar(): void {
+    const d = this.drive;
+    const w = this.walk;
+    if (!d) return;
+    this.drive = null;
+    if (this.car) this.car.visible = false;
+    // Out on the kerb beside the car.
+    if (w) {
+      const spot = w.freeSpotNear(d.x + Math.cos(d.yaw) * 2.2, d.z - Math.sin(d.yaw) * 2.2);
+      if (spot) {
+        w.x = spot.x;
+        w.z = spot.z;
+        w.y = this.walkGround(spot.x, spot.z) + EYE_HEIGHT;
+      }
+      w.yaw = d.yaw;
+    }
+    this.streetEmit = 0;
+  }
+
+  private updateDrive(dt: number): void {
+    const d = this.drive!;
+    const inp = this.input;
+    inp.consume();
+    const key = (...codes: string[]) => codes.some((k) => inp.isDown(k));
+    d.update(dt, {
+      throttle: (key('KeyW', 'ArrowUp') ? 1 : 0) - (key('KeyS', 'ArrowDown') ? 1 : 0),
+      steer: (key('KeyD', 'ArrowRight') ? 1 : 0) - (key('KeyA', 'ArrowLeft') ? 1 : 0),
+      brake: key('Space'),
+    });
+    const car = this.car!;
+    car.position.set(d.x, d.y, d.z);
+    // The car model faces +z.
+    car.rotation.set(-d.pitch, d.yaw + Math.PI, 0, 'YXZ');
+    d.apply(this.cameraCtl.camera, dt);
+    const c = this.cameraCtl;
+    c.target.set(d.x, d.y, d.z);
+    c.yaw = d.yaw;
+    c.distance = CAMERA.minDistance;
+    if (this.walk) {
+      this.walk.x = d.x;
+      this.walk.z = d.z;
+    }
+    this.emitStreet(dt);
+  }
+
+  private emitStreet(dt: number): void {
+    this.streetEmit -= dt;
+    if (this.streetEmit > 0) return;
+    this.streetEmit = 0.2;
+    this.events.emit('street', { mode: this.drive ? 'drive' : 'walk', thirdPerson: !!this.walk?.thirdPerson, kmh: this.drive ? Math.round(this.drive.kmh) : 0 });
+  }
+
+  /** The walker as drawn in third person: a simple figure whose legs and arms swing as it walks. */
+  private drawAvatar(): void {
+    const w = this.walk!;
+    if (!this.avatar) {
+      const g = new Group();
+      const cloth = new MeshStandardMaterial({ color: 0x2f5d9b, roughness: 0.8 });
+      const trousers = new MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.8 });
+      const skin = new MeshStandardMaterial({ color: 0xe0b48f, roughness: 0.7 });
+      const hair = new MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.9 });
+      const limb = (w: number, h: number, mat: MeshStandardMaterial, x: number, y: number, name: string) => {
+        const pivot = new Group();
+        pivot.position.set(x, y, 0);
+        const m = new Mesh(new BoxGeometry(w, h, w), mat);
+        m.position.y = -h / 2;
+        m.castShadow = true;
+        pivot.add(m);
+        pivot.name = name;
+        g.add(pivot);
+      };
+      limb(0.2, 0.85, trousers, -0.12, 0.88, 'legL');
+      limb(0.2, 0.85, trousers, 0.12, 0.88, 'legR');
+      limb(0.14, 0.65, cloth, -0.33, 1.45, 'armL');
+      limb(0.14, 0.65, cloth, 0.33, 1.45, 'armR');
+      const torso = new Mesh(new BoxGeometry(0.5, 0.62, 0.28), cloth);
+      torso.position.y = 1.18;
+      torso.castShadow = true;
+      const head = new Mesh(new SphereGeometry(0.15, 10, 8), skin);
+      head.position.y = 1.62;
+      const cap = new Mesh(new SphereGeometry(0.155, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hair);
+      cap.position.y = 1.64;
+      g.add(torso, head, cap);
+      this.scene.add(g);
+      this.avatar = g;
+    }
+    const g = this.avatar;
+    g.visible = w.thirdPerson && !this.drive;
+    if (!g.visible) return;
+    g.position.set(w.x, w.y - EYE_HEIGHT, w.z);
+    g.rotation.y = w.yaw;
+    const swing = w.moving ? Math.sin(w.walked * 2.2) * 0.6 : 0;
+    g.getObjectByName('legL')!.rotation.x = swing;
+    g.getObjectByName('legR')!.rotation.x = -swing;
+    g.getObjectByName('armL')!.rotation.x = -swing * 0.8;
+    g.getObjectByName('armR')!.rotation.x = swing * 0.8;
+  }
+
+  // ---------------------------------------------------------------- photo mode
+
+  get photoMode(): boolean {
+    return this.photo !== null;
+  }
+
+  /** Photo mode: the interface hides; light, lens and exposure can be set; P / the button saves a picture. */
+  setPhotoMode(on: boolean): void {
+    if (on === !!this.photo) return;
+    const cam = this.cameraCtl.camera;
+    if (on) {
+      this.setTool('select');
+      this.tools.select.clearSelection();
+      this.photo = { hour: null, fov: cam.fov, exposure: this.renderer.toneMappingExposure };
+      this.photoRestore = { fov: cam.fov, exposure: this.renderer.toneMappingExposure };
+      this.problemIcons.group.visible = false;
+    } else {
+      const r = this.photoRestore;
+      this.photo = null;
+      if (r) {
+        cam.fov = r.fov;
+        cam.updateProjectionMatrix();
+        this.renderer.toneMappingExposure = r.exposure;
+      }
+      this.problemIcons.group.visible = !this.walk;
+    }
+    this.events.emit('photo', this.photo ? { ...this.photo } : null);
+  }
+
+  private photoRestore: { fov: number; exposure: number } | null = null;
+
+  setPhoto(patch: Partial<PhotoSettings>): void {
+    if (!this.photo) return;
+    this.photo = { ...this.photo, ...patch };
+    const cam = this.cameraCtl.camera;
+    if (patch.fov !== undefined) {
+      cam.fov = Math.max(15, Math.min(90, patch.fov));
+      cam.updateProjectionMatrix();
+    }
+    if (patch.exposure !== undefined) this.renderer.toneMappingExposure = Math.max(0.4, Math.min(1.8, patch.exposure));
+    this.events.emit('photo', { ...this.photo });
+  }
+
+  /** Saves the next frame as a PNG (read right after it is drawn). */
+  takePhoto(): void {
+    this.photoShot = true;
+  }
+
+  private savePhoto(): void {
+    const canvas = this.renderer.domElement;
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      const d = new Date();
+      const p = (n: number) => String(n).padStart(2, '0');
+      a.download = `${this.cityName.replace(/[^\p{L}\p{N}]+/gu, '-')}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      this.events.emit('toast', { kind: 'success', text: 'Fotoğraf kaydedildi' });
+    }, 'image/png');
   }
 
   private updateWalk(dt: number): void {
@@ -1028,6 +1493,8 @@ export class Game {
     c.target.set(w.x, w.y - EYE_HEIGHT, w.z);
     c.yaw = w.yaw;
     c.distance = CAMERA.minDistance;
+    this.drawAvatar();
+    this.emitStreet(dt);
   }
 
   private pick(x: number, y: number): Vector3 | null {
@@ -1104,7 +1571,21 @@ export class Game {
 
   setGameplay(patch: Partial<GameplaySettings>): void {
     this.settings.gameplay = { ...this.settings.gameplay, ...patch };
+    this.applyCameraSettings();
     this.events.emit('settings', this.getSettings());
+  }
+
+  private applyCameraSettings(): void {
+    if (!this.cameraCtl) return;
+    this.cameraCtl.speedScale = this.settings.gameplay.cameraSpeed;
+    this.cameraCtl.slow = this.settings.gameplay.slowCamera;
+  }
+
+  /** F2: the slow, smooth filming camera on / off. */
+  toggleSlowCamera(): void {
+    const on = !this.settings.gameplay.slowCamera;
+    this.setGameplay({ slowCamera: on });
+    this.events.emit('toast', { kind: 'info', text: on ? 'Yavaş kamera açık (video çekimi için; F2 kapatır)' : 'Yavaş kamera kapalı' });
   }
 
   getSettings(): Settings {
@@ -1168,7 +1649,7 @@ export class Game {
           ((topic === 'power' && def.electricity > 0 && !def.utility?.power && !u.power.has(b.id)) ||
             (topic === 'water' && def.water > 0 && !def.utility && !u.water.has(b.id)) ||
             (topic === 'sewage' && def.water > 0 && !def.utility && !u.sewage.has(b.id)) ||
-            (topic === 'garbage' && !!b.zone && city.services.average('garbage', b.cells) < 0.3)));
+            (topic === 'garbage' && !!b.zone && !city.garbageCollected(b))));
       if (hit) return centre(b.cells);
     }
     return null;
@@ -1227,6 +1708,14 @@ export class Game {
     this.events.emit('speed', { speed, paused: false });
   }
 
+  /** After being removed from office: play on in creative mode (no budget, no removal). */
+  continueAsCreative(): void {
+    this.city.enableSandbox();
+    this.events.emit('dismissed', false);
+    this.events.emit('toast', { kind: 'info', text: 'Yaratıcı modda devam ediyorsunuz' });
+    this.togglePause();
+  }
+
   togglePause(forcePause?: boolean): void {
     const paused = this.sim.speed === 0;
     if (paused && !forcePause) {
@@ -1270,6 +1759,40 @@ export class Game {
   }
 
 /** Bus network summary for the panel. */
+  /** Metro lines, riders and money; the airport's passengers. */
+  private emitMetro(): void {
+    const m = this.city.metro;
+    const pos = (id: number) => this.city.stationPos(id);
+    let stations = 0;
+    for (const b of this.city.buildings.items.values()) if (b.defId === METRO_STATION_ID) stations++;
+    this.events.emit('metro', {
+      ridersPerDay: m.ridersPerDay,
+      faresPerDay: m.ridersPerDay * METRO_FARE,
+      upkeepPerDay: m.upkeepPerDay(pos),
+      stations,
+      lines: [...m.lines.values()].map((l) => {
+        const st = m.lineStats.get(l.id);
+        return { id: l.id, name: l.name, color: l.color, stations: l.stations.length, active: l.stations.filter((s) => pos(s)).length, km: Metro.length(l.stations.map(pos)) / 1000, riders: st?.riders ?? 0, capacity: st?.capacity ?? 0 };
+      }),
+      airport: this.city.airport ? { ...this.city.airport } : null,
+    });
+  }
+
+  /** Metro tool: dig the line through the picked stations / start over / close a line. */
+  buildMetroLine(): void {
+    this.tools.metro.build();
+  }
+
+  clearMetroPick(): void {
+    this.tools.metro.clear();
+  }
+
+  removeMetroLine(id: number): void {
+    const refund = this.city.removeMetroLine(id);
+    this.events.emit('toast', { kind: 'info', text: `Metro hattı kapatıldı (+₺${refund.toLocaleString('tr-TR')} geri)` });
+    this.emitMetro();
+  }
+
   private emitTransit(): void {
     const t = this.city.transit;
     this.events.emit('transit', {
@@ -1359,6 +1882,10 @@ export class Game {
 
   setPaintTool(patch: Partial<PaintToolState>): void {
     this.tools.paint.setState(patch);
+  }
+
+  setFieldTool(patch: Partial<FieldToolState>): void {
+    this.tools.field.setState(patch);
   }
 
   setDecorTool(patch: Partial<DecorToolState>): void {
@@ -1508,7 +2035,15 @@ export class Game {
     if (def.utility?.sewage) infra.push({ label: 'Arıtma kapasitesi', value: `${def.utility.sewage} m³/gün` }, { label: 'Toplanan atık su', value: `${Math.round(s.sewageServed)} m³` });
     if ((def.utility?.water || def.utility?.sewage) && u.pipeNetwork[b.cells[0]] < 0) {
       const near = b.cells.some((k) => u.pipeNetwork[k] >= 0);
-      if (!near) infra.push({ label: 'Boru bağlantısı', value: 'Yok — yakına boru döşeyin' });
+      if (!near) infra.push({ label: 'Boru bağlantısı', value: 'Yok — sokağa bağlayın ya da boru döşeyin' });
+    }
+    if (def.garbage) {
+      const g = this.city.garbage.stats;
+      infra.push({ label: 'Bertaraf', value: `günde ${def.garbage.rate} t` }, { label: 'Şehrin çöpü', value: `${g.collected.toFixed(1)} t toplanıyor / ${g.capacity} t kapasite` });
+      if (def.garbage.storage) {
+        const used = this.city.garbage.fill.get(id) ?? 0;
+        infra.push({ label: 'Doluluk', value: `${Math.round(used).toLocaleString('tr-TR')} / ${def.garbage.storage.toLocaleString('tr-TR')} t (%${Math.round((used / def.garbage.storage) * 100)})${used >= def.garbage.storage ? ' — doldu' : ''}` });
+      }
     }
     const load = this.city.services.loads.get(id);
     if (def.service) {
@@ -1531,7 +2066,91 @@ export class Game {
         const c = this.city.traffic.commute.get(id);
         return c === undefined ? null : Number.isFinite(c) ? c / 60 : Infinity;
       })(),
+      ...this.buildingExtras(b),
+      shape: this.shapeInfo(b),
     };
+  }
+
+  /** Travel mode, home parking, what an upgrade brings, heritage, a resident's words (building panel). */
+  private buildingExtras(b: PlacedBuilding): Pick<BuildingInfo, 'travel' | 'parking' | 'upgradeGain' | 'heritage' | 'quote'> {
+    const def = getBuilding(b.defId);
+    const home = def.residents > 0 && !!b.zone;
+    const hh = home ? this.city.population.households.get(b.id) : undefined;
+    let travel: BuildingInfo['travel'] = null;
+    let parking: BuildingInfo['parking'] = null;
+    if (home && hh && b.occupants > 0) {
+      const { families, cars } = homeCars(def, b, hh);
+      const ts = this.city.transitShareOf(b.id);
+      const transit = Math.min(1, ts.work);
+      const metro = ts.bus + ts.metro > 0 ? (transit * ts.metro) / (ts.bus + ts.metro) : 0;
+      const bus = transit - metro;
+      const car = carShare(cars, Math.max(1, hh.ages[2]), families).work * (1 - transit);
+      travel = { car, bus, metro, walk: Math.max(0, 1 - car - transit) };
+      const at = this.city.traffic.attach(b);
+      const street = at ? this.city.parking.edges.get(at.edge) : undefined;
+      parking = { cars: Math.round(cars), streetSpaces: Math.round(street?.publicSpaces ?? 0), streetParked: Math.round(street?.parked ?? 0), illegal: Math.round(street?.illegal ?? 0), unmet: Math.round(street?.unmet ?? 0) };
+    }
+    let upgradeGain: BuildingInfo['upgradeGain'] = null;
+    const price = this.citySim.canUpgrade(b) ? this.citySim.upgradePrice(b) : null;
+    if (price !== null) {
+      const next = this.citySim.nextTemplatesOf(b);
+      const per = (d: typeof def) => d.residents + d.workers;
+      const more = next.length ? next.reduce((s, d) => s + per(d), 0) / next.length - per(def) : 0;
+      const taxNow = this.citySim.buildingTax.get(b.id) ?? 0;
+      const taxNext = b.occupants > 0 ? taxNow * (1 + Math.max(0, more) / Math.max(1, b.occupants)) : taxNow;
+      upgradeGain = { occupants: Math.round(more), taxNow, taxNext, paybackDays: taxNext > taxNow ? Math.ceil(price / (taxNext - taxNow)) : null };
+    }
+    return { travel, parking, upgradeGain, heritage: !!b.heritage, quote: residentQuote(b, home, this.city, parking) };
+  }
+
+  /** What hand-shaping a growable offers (building panel). */
+  private shapeInfo(b: PlacedBuilding): BuildingInfo['shape'] {
+    const def = getBuilding(b.defId);
+    if (!b.zone || !def.spec || b.state !== 'active' || b.heritage) return null;
+    const { shape } = parseShaped(b.defId);
+    const [w, d] = def.footprint;
+    const opt = (c: BuildingShape) => {
+      const p = this.city.planReshape(b.id, c);
+      return { price: p?.price ?? 0, capacity: p?.capacity ?? 0, error: p ? p.error : 'Bina yok' };
+    };
+    return {
+      floors: def.spec.floors,
+      variant: shape.variant ?? 0,
+      variants: PROCEDURAL_VARIANTS,
+      size: [w, d],
+      wings: shape.wings ?? null,
+      options: {
+        floorsUp: opt({ floors: def.spec.floors + 1 }),
+        floorsDown: opt({ floors: def.spec.floors - 1 }),
+        wider: opt({ size: [w + 1, d] }),
+        narrower: opt({ size: [w - 1, d] }),
+        deeper: opt({ size: [w, d + 1] }),
+        shallower: opt({ size: [w, d - 1] }),
+        wingsL: opt({ wings: 'L' }),
+        wingsT: opt({ wings: 'T' }),
+        wingsU: opt({ wings: 'U' }),
+        noWings: opt({ wings: undefined }),
+      },
+    };
+  }
+
+  /** Reshapes a growable by hand: storeys, look, lot size, wings. */
+  reshapeBuilding(id: number, change: BuildingShape): void {
+    const err = this.city.reshapeBuilding(id, change);
+    this.events.emit('toast', err ? { kind: 'error', text: err } : { kind: 'success', text: 'Bina yeniden biçimlendirildi' });
+    if (!err) {
+      this.refreshOverlays();
+      this.tools.select.revalidate();
+    }
+  }
+
+  /** Declares a growable a heritage site, or lifts it. */
+  toggleHeritage(id: number): void {
+    const b = this.city.buildings.items.get(id);
+    if (!b || !b.zone) return;
+    this.city.buildings.replace(id, { heritage: !b.heritage });
+    this.events.emit('toast', { kind: 'info', text: b.heritage ? 'Sit alanı ilan edildi: bina korunuyor' : 'Sit alanı kaldırıldı' });
+    this.tools.select.revalidate();
   }
 
 
@@ -1554,7 +2173,27 @@ export class Game {
       loans: e.loans.map((l) => ({ ...l })),
       inDebt: e.inDebt,
       daysInDebt: e.daysInDebt,
+      decrees: this.city.decrees.view(this.sim.gameMinutes / 1440, this.city.population.totals().total),
+      funding: FUNDED.map((f) => ({ ...f, percent: this.city.decrees.funding.get(f.kind) ?? 100 })),
     });
+  }
+
+  /** Issues one of the mayor's decrees (see Decrees). */
+  issueDecree(id: string): void {
+    const err = this.city.decrees.issue(id, this.sim.gameMinutes / 1440, this.city.population.totals().total, (amount) => this.city.treasury.spend(amount, 'buildings'));
+    if (err) this.events.emit('toast', { kind: 'error', text: err });
+    else {
+      this.events.emit('sfx', 'milestone');
+      this.events.emit('toast', { kind: 'success', text: 'Ferman ilan edildi: ' + (DECREES.find((d) => d.id === id)?.name ?? id) });
+    }
+    this.emitEconomy();
+  }
+
+  /** Sets a service's budget (50–150 %): its capacity and upkeep follow. */
+  setFunding(kind: ServiceKind, percent: number): void {
+    this.city.decrees.setFunding(kind, percent);
+    this.citySim.refreshFields();
+    this.emitEconomy();
   }
 
   /** How much of a utility to offer the neighbouring towns a day. */
@@ -1580,6 +2219,10 @@ export class Game {
   }
 
   setZoneTool(patch: Partial<ZoneToolState>): void {
+    if (patch.style && !this.city.styleAllowed(patch.style)) {
+      this.events.emit('toast', { kind: 'warning', text: `${ARCH_STYLE_DEFS[patch.style].name} stili ${styleOpensAt(this.city.career!.mainStyle, patch.style).toLocaleString('tr-TR')} nüfusta açılır` });
+      return;
+    }
     this.tools.zone.setState(patch);
     if (patch.style) this.tools.building.setStyle(patch.style);
   }

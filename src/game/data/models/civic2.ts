@@ -362,3 +362,69 @@ export function parkingUndergroundModel(): Parts {
   lamp(p, -0.8, 6.6, 4);
   return p;
 }
+
+/** Farmhouse (2×2): a house, a red barn, a grain silo, a tractor and a fenced yard. */
+export function farmhouseModel(): Parts {
+  const p: Parts = [];
+  box(p, [15.6, 0.2, 15.6], [0, 0, 0], '#8a7a5a');
+  box(p, [6, 4.5, 5], [-3.6, 0.2, 3.4], '#efe3cf', { facade: true });
+  gable(p, 6.6, 2, 5.6, [-3.6, 4.7, 3.4], '#9c4a3a');
+  box(p, [0.7, 1.4, 0.7], [-2, 5.4, 3.4], '#7d3f2b');
+  box(p, [7, 5, 6.5], [2.8, 0.2, -3.2], '#a5323a');
+  gable(p, 7.6, 2.6, 7, [2.8, 5.2, -3.2], '#4b4b4b');
+  box(p, [2.6, 3.4, 0.15], [2.8, 0.2, 0.05], '#efe9dc');
+  cyl(p, 3, 8, [-4.6, 0.2, -4.4], '#c9cdd1', 14);
+  dome(p, 3, 1.2, [-4.6, 8.2, -4.4], '#9aa0a6');
+  box(p, [2.6, 1.3, 1.6], [4, 0.2, 4.6], '#3d8a4d');
+  cyl(p, 1.4, 0.6, [3.1, 0.2, 5.5], '#2b2e31', 10, { rot: [90, 0, 0] });
+  cyl(p, 1.4, 0.6, [3.1, 0.2, 3.7], '#2b2e31', 10, { rot: [90, 0, 0] });
+  box(p, [1.2, 1.4, 1.2], [4.6, 1.5, 4.6], '#3d8a4d');
+  fenceRect(p, 15.4, 15.4, 1, C.wood, 3);
+  return p;
+}
+
+/** Metro station entrance (1×1): a glass canopy over the stairs, a red "M" sign on a pole, a small plaza. */
+export function metroStationModel(): Parts {
+  const p: Parts = [];
+  box(p, [7.6, 0.2, 7.6], [0, 0, 0], C.paving);
+  box(p, [4.4, 0.3, 3.2], [0, 0.2, -0.6], '#55585c');
+  for (let k = 0; k < 5; k++) box(p, [3.6, 0.12, 0.5], [0, 0.35 - k * 0.06, -1.6 + k * 0.5], '#8a8d92');
+  box(p, [4.6, 0.12, 3.6], [0, 2.6, -0.6], '#9fc4d8');
+  for (const x of [-2.2, 2.2]) for (const z of [-2.3, 1.1]) box(p, [0.14, 2.4, 0.14], [x, 0.2, z], '#3a3f45');
+  for (const x of [-2.2, 2.2]) box(p, [0.08, 1, 3.4], [x, 0.2, -0.6], '#3a3f45');
+  cyl(p, 0.16, 3.6, [2.9, 0.2, 2.6], '#3a3f45', 8);
+  box(p, [1.1, 1.1, 0.25], [2.9, 3.6, 2.6], '#d93636');
+  box(p, [0.7, 0.12, 0.27], [2.9, 4.0, 2.6], '#ffffff');
+  box(p, [0.12, 0.6, 0.27], [2.65, 3.75, 2.6], '#ffffff');
+  box(p, [0.12, 0.6, 0.27], [3.15, 3.75, 2.6], '#ffffff');
+  bench(p, -2.4, 2.8);
+  return p;
+}
+
+/** Airport (8×4): a glass terminal with a curved roof, a control tower, aprons and a runway with markings. */
+export function airportModel(): Parts {
+  const p: Parts = [];
+  box(p, [63.6, 0.2, 31.6], [0, 0, 0], '#9aa0a6');
+  // Runway along x at the back, with centre-line dashes and threshold stripes.
+  box(p, [62, 0.1, 9], [0, 0.2, -10.5], '#3a3d42');
+  for (let x = -26; x <= 26; x += 6) box(p, [3, 0.04, 0.4], [x, 0.3, -10.5], '#f2f0ea');
+  for (const s of [-1, 1]) for (let z = -13.5; z <= -7.5; z += 1.5) box(p, [2.4, 0.04, 0.6], [s * 29, 0.3, z], '#f2f0ea');
+  // Taxiway and apron.
+  box(p, [4, 0.08, 6], [-18, 0.2, -3.5], '#4a4d52');
+  box(p, [30, 0.08, 7], [-10, 0.2, 2.5], '#5a5d62');
+  // Terminal.
+  box(p, [24, 7, 9], [12, 0.2, 9.5], '#cfdbe4', { facade: 'office' });
+  box(p, [25, 0.6, 10], [12, 7.2, 9.5], '#e8ecef');
+  cyl(p, 9.4, 24, [12, 7.6, 9.5], '#b8c6d0', 18, { rot: [0, 0, 90] });
+  box(p, [4, 4, 3], [-1.5, 0.2, 5], '#cfdbe4');
+  // Control tower.
+  cyl(p, 2.4, 16, [26, 0.2, 2], '#e8e6e0', 12);
+  cyl(p, 4.6, 3, [26, 16.2, 2], '#4e6a80', 12);
+  cyl(p, 5, 0.5, [26, 19.2, 2], '#3a3f45', 12);
+  cyl(p, 0.15, 3, [26, 19.7, 2], '#c9c9c9', 6);
+  // A parked plane on the apron.
+  cyl(p, 2.2, 14, [-12, 1.2, 2.5], '#f2f2f2', 10, { rot: [0, 0, 90] });
+  box(p, [3, 0.25, 15], [-11, 1.8, 2.5], '#e2e2e2');
+  box(p, [1.6, 3, 0.3], [-18.2, 1.8, 2.5], '#d93636');
+  return p;
+}

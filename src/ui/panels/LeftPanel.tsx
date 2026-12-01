@@ -71,6 +71,7 @@ function InfraStats() {
       <Supply label={`Elektrik (kW) ${demandShort(u.powerDemand, u.powerServed)}`} used={u.powerServed} total={u.powerProduced} unit="" testId="stat-power" />
       <Supply label={`Su (m³/gün) ${demandShort(u.waterDemand, u.waterServed)}`} used={u.waterServed} total={u.waterProduced} unit="" testId="stat-water" />
       <Supply label={`Atık su (m³/gün) ${demandShort(u.sewageDemand, u.sewageServed)}`} used={u.sewageServed} total={u.sewageCapacity} unit="" />
+      {p.garbage && <Supply label={`Çöp (t/gün) ${p.garbage.collected > p.garbage.capacity ? '(birikiyor)' : ''}`} used={Math.round(p.garbage.collected * 10) / 10} total={p.garbage.capacity} unit="" testId="stat-garbage" />}
       {(p.problems.power > 0 || p.problems.water > 0 || p.problems.sewage > 0) && (
         <p className="hint warn-text" data-testid="infra-problems">
           Elektriksiz {p.problems.power} · susuz {p.problems.water} · kanalizasyonsuz {p.problems.sewage} bina

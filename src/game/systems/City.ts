@@ -1,5 +1,14 @@
 import { archStyleAt, archStyleIndex, type ArchStyle } from '../data/styles';
-import { growablePrice, type DistrictRules } from '../data/buildings';
+import { Disasters } from './Disasters';
+import { Metro, METRO_STATION_ID, TUNNEL_COST } from '../simulation/Metro';
+import { Farms, type Farmhouse } from './Farms';
+import { FARMHOUSE_ID, MAX_FIELD_SLOPE, PLOW_COST } from '../data/farm';
+import type { StoryRun } from './Story';
+import type { ChallengeRules } from '../data/challenges';
+import { careerStyles, careerTitle } from '../data/stories';
+import type { ChallengeRun } from './Challenge';
+import { buildingCapacity, FLOOR_RANGE, growablePrice, HEIGHT_LIMITS, storeysOfSpec, type DistrictRules } from '../data/buildings';
+import { MAX_LOT, parseShaped, shapedId, type BuildingShape } from '../data/shapes';
 import { CELL_SIZE, GRID_CELLS, WATER_LEVEL, START_TILES, TILE_CELLS, WORLD_SIZE, TILES_PER_SIDE } from '../core/config';
 import { LINE_TYPES, type LineKind } from '../data/infrastructure';
 import { UtilityLines } from '../entities/infra/UtilityLines';
@@ -29,6 +38,8 @@ import { Petitions } from './Petitions';
 import { Exports } from './Exports';
 import { ParkingModel } from '../simulation/Parking';
 import { BUS_PRICE, DEPOT_BUSES, DEPOT_ID, MAX_BUSES, STOP_COST, Transit } from '../simulation/Transit';
+import { GarbageModel } from './Garbage';
+import { Decrees } from './Decrees';
 import { UndoHistory, type CellZoning, type PlacedProp, type Spot, type UndoEntry } from './UndoHistory';
 import { getPaint, getProp, isPropId, PAINT_RES, PAINT_STEP } from '../data/decor';
 
@@ -52,7 +63,7 @@ export interface LinePlan {
  * money, occupancy, zones and vegetation always stay consistent.
  */
 /** What one application of the terrain brush does. */
-export type TerrainOp = 'raise' | 'lower' | 'flatten' | 'smooth' | 'pond';
+export type TerrainOp = 'raise' | 'lower' | 'flatten' | 'smooth' | 'pond' | 'canal' | 'beach' | 'hill' | 'mountain' | 'erode';
 /** Earth moving price (₺ per m³). */
 export const TERRAIN_PRICE = 0.5;
 const TERRAIN_MIN = -8;
@@ -66,6 +77,191 @@ export class City {
   readonly treasury = new Treasury();
   readonly economy = new Economy(this.treasury);
   readonly population = new Population();
+  /** Fields and their crops. */
+  readonly farms = new Farms();
+  /** Metro lines (stations are buildings). */
+  readonly metro = new Metro();
+  /** Disasters playing out (fire, earthquake, tornado, meteor, flood). */
+  readonly disasters: Disasters = new Disasters(this);
+
+  /** A disaster wipes a building away (no refund); grown ones leave their lot to regrow. */
+  wreckBuilding(id: number): void {
+    const b = this.buildings.items.get(id);
+    if (!b) return;
+    if (b.zone) return this.removeGrowable(id);
+    this.occupancy.clearBuilding(id, b.cells);
+    this.buildings.remove(id);
+  }
+
+  /** Trees and decorations in a circle are swept away. */
+  clearDisasterArea(x: number, z: number, r: number): void {
+    this.world.vegetation.clearWhere(x - r, z - r, x + r, z + r, (px, pz) => Math.hypot(px - x, pz - z) <= r);
+    this.clearPropsWhere((p) => Math.hypot(p.x - x, p.z - z) <= r);
+  }
+
+  /** A meteor's crater: a bowl dug into the ground (roads and buildings left to the impact itself). */
+  craterAt(x: number, z: number, r: number): void {
+    for (let n = 0; n < 6; n++) this.editTerrain('lower', x, z, r, 1.4, 0, true);
+  }
+  /** Airport traffic today (null: no working airport). */
+  airport: { passengers: number; visitors: number } | null = null;
+
+  /** Where a working metro station stands (null: gone, being built or abandoned). */
+  stationPos(id: number): { x: number; z: number } | null {
+    const b = this.buildings.items.get(id);
+    if (!b || b.defId !== METRO_STATION_ID || b.state !== 'active') return null;
+    return { x: (b.i + b.w / 2) * CELL_SIZE + (b.ox ?? 0), z: (b.j + b.d / 2) * CELL_SIZE + (b.oz ?? 0) };
+  }
+
+  /** What a metro line through these stations would cost, or why it can't be built. */
+  planMetroLine(stations: number[]): { length: number; cost: number; error: string | null } {
+    const pos = stations.map((id) => this.stationPos(id));
+    const length = Metro.length(pos);
+    const cost = Math.round(length * TUNNEL_COST);
+    if (stations.length < 2 || new Set(stations).size < 2) return { length, cost, error: 'En az iki istasyon seçin' };
+    if (pos.some((p) => !p)) return { length, cost, error: 'Seçilen istasyonlardan biri çalışmıyor' };
+    if (!this.treasury.canAfford(cost)) return { length, cost, error: 'Yetersiz bütçe' };
+    return { length, cost, error: null };
+  }
+
+  /** Digs a metro line through the stations in order (tunnel paid by the metre). */
+  buildMetroLine(stations: number[]): { line: number | null; error: string | null } {
+    const plan = this.planMetroLine(stations);
+    if (plan.error) return { line: null, error: plan.error };
+    this.treasury.spend(plan.cost, 'infra');
+    return { line: this.metro.addLine(stations).id, error: null };
+  }
+
+  /** Closes a metro line; half the tunnel price comes back. */
+  removeMetroLine(id: number): number {
+    const l = this.metro.lines.get(id);
+    if (!l) return 0;
+    const refund = Math.round(Metro.length(l.stations.map((s) => this.stationPos(s))) * TUNNEL_COST * 0.5);
+    this.metro.removeLine(id);
+    this.treasury.refund(refund, 'infra');
+    return refund;
+  }
+
+  /** Share of a home's work and shop trips by bus or metro (either may take a trip). */
+  transitShareOf(id: number): { work: number; shop: number; bus: number; metro: number } {
+    const bus = this.transit.shareOf(id);
+    const m = this.metro.shareOf(id);
+    return { work: Math.min(0.8, 1 - (1 - bus.work) * (1 - m)), shop: Math.min(0.8, 1 - (1 - bus.shop) * (1 - m)), bus: bus.work, metro: m };
+  }
+  private fertilityCache: Float32Array | null = null;
+
+  /**
+   * Sows fields (crop 0: clears them). A field needs free, flat, unlocked
+   * land: no road, building, zoning or water. Each new field cell costs
+   * PLOW_COST. Returns how many cells changed and why some could not be sown.
+   */
+  plowFields(cells: Iterable<number>, crop: number): { changed: number; cost: number; error: string | null } {
+    const ok: number[] = [];
+    let blocked = 0;
+    let fresh = 0;
+    for (const k of cells) {
+      if (k < 0 || k >= GRID_CELLS * GRID_CELLS) continue;
+      if (crop === 0) {
+        if (this.farms.crop[k]) ok.push(k);
+        continue;
+      }
+      const i = k % GRID_CELLS;
+      const j = Math.floor(k / GRID_CELLS);
+      if (!this.fieldAllowed(i, j)) {
+        blocked++;
+        continue;
+      }
+      if (!this.farms.crop[k]) fresh++;
+      ok.push(k);
+    }
+    const cost = fresh * PLOW_COST;
+    if (cost > 0 && !this.treasury.canAfford(cost)) return { changed: 0, cost, error: 'Yetersiz bütçe' };
+    if (cost > 0) this.treasury.spend(cost, 'infra');
+    const changed = this.farms.set(ok, crop);
+    return { changed, cost, error: blocked && !changed ? 'Tarla için düz, boş ve bölgesiz arazi gerekir' : null };
+  }
+
+  /** Can this cell be a field: unlocked, dry, flat, and free of roads, buildings and zoning? */
+  fieldAllowed(i: number, j: number): boolean {
+    const k = j * GRID_CELLS + i;
+    const g = this.world.grid;
+    return this.world.isCellUnlocked(i, j) && g.isBuildable(i, j) && !g.isWater(i, j) && g.slope[k] <= MAX_FIELD_SLOPE && !this.occupancy.road[k] && !this.occupancy.building[k] && !this.zones.zone[k];
+  }
+
+  /** Removes fields from cells a road, building or zoning has taken. */
+  cleanFields(): void {
+    this.farms.clearWhere((k) => !!this.occupancy.road[k] || !!this.occupancy.building[k] || !!this.zones.zone[k]);
+  }
+
+  /**
+   * Soil fertility of a cell (0.3–1.3): moister ground and river plains are
+   * richer, slopes poorer, and pollution spoils the crop.
+   */
+  fertility(k: number): number {
+    if (!this.fertilityCache) {
+      const f = new Float32Array(GRID_CELLS * GRID_CELLS);
+      const shape = this.world.shape;
+      for (let c = 0; c < f.length; c++) {
+        const x = ((c % GRID_CELLS) + 0.5) * CELL_SIZE;
+        const z = (Math.floor(c / GRID_CELLS) + 0.5) * CELL_SIZE;
+        const river = shape.riverDistance(x, z) < 220 ? 0.15 : 0;
+        f[c] = 0.9 + shape.moisture(x, z) * 0.6 + river - this.world.grid.slope[c] * 1.5;
+      }
+      this.fertilityCache = f;
+    }
+    const i = k % GRID_CELLS;
+    const j = Math.floor(k / GRID_CELLS);
+    const pollution = this.landValue.pollutionAt(i, j);
+    return Math.max(0.3, Math.min(1.3, this.fertilityCache[k] * (1 - Math.min(0.6, pollution / 150))));
+  }
+
+  /** Farmhouses that work the fields: where they stand and how staffed they are. */
+  farmhouses(): Farmhouse[] {
+    const out: Farmhouse[] = [];
+    for (const b of this.buildings.items.values()) {
+      if (b.defId !== FARMHOUSE_ID || b.state !== 'active') continue;
+      const workers = getBuilding(b.defId).workers;
+      out.push({ ci: b.i + Math.floor(b.w / 2), cj: b.j + Math.floor(b.d / 2), staff: workers > 0 ? Math.min(1, b.occupants / workers) : 1 });
+    }
+    return out;
+  }
+  /** The challenge this city is played as (null: a free game). */
+  challenge: ChallengeRun | null = null;
+  /** Zones a challenge forbids drawing. */
+  readonly bannedZones = new Set<number>();
+
+  /**
+   * Plays the city as a challenge: its rules take effect (zone bans, no
+   * loans); a new city also starts with the challenge's money.
+   */
+  startChallenge(run: ChallengeRun, fresh: boolean): void {
+    this.challenge = run;
+    this.applyRules(run.def.rules, fresh);
+  }
+
+  /** Plays the city as a story (its rules as for a challenge). */
+  startStory(run: StoryRun, fresh: boolean): void {
+    this.story = run;
+    this.applyRules(run.def.rules, fresh);
+  }
+
+  /** Career mode: the mayor's main style; other styles open as the city grows. */
+  career: { mainStyle: ArchStyle; title: number } | null = null;
+  /** The story this city is played as (null: none). */
+  story: StoryRun | null = null;
+
+  /** Styles that may be used now (career: the ones the mayor's title has opened; else all). */
+  styleAllowed(style: ArchStyle): boolean {
+    if (!this.career) return true;
+    return careerStyles(this.career.mainStyle, careerTitle(this.population.totals().total).index).includes(style);
+  }
+
+  private applyRules(r: ChallengeRules, fresh: boolean): void {
+    this.bannedZones.clear();
+    for (const z of r.banZones ?? []) this.bannedZones.add(z);
+    this.economy.loansBlocked = !!r.noLoans;
+    if (fresh && r.budget !== undefined) this.treasury.restore(r.budget, { ...this.treasury.spent }, { ...this.treasury.refunded });
+  }
   readonly landValue: LandValueMap;
   readonly powerLines = new UtilityLines('power');
   readonly pipes = new UtilityLines('pipe');
@@ -79,9 +275,15 @@ export class City {
   readonly exports = new Exports();
   /** Cars and parking spaces per road (who parks where, fines). */
   readonly parking = new ParkingModel(this.roads);
+  /** Garbage made, collected and disposed of (landfills fill up). */
+  readonly garbage = new GarbageModel();
+  /** The mayor's decrees and the service budgets. */
+  readonly decrees = new Decrees();
   /** Latest utility network solution (recomputed when infrastructure changes). */
   utilities: UtilityResult;
   private utilitiesDirty = true;
+  /** Cells under streets (not motorways or raised roads): cables and pipes run along them. */
+  private streetCells: Uint8Array | null = null;
   /** Highest population reached (kept in sync by the simulation; drives unlocks). */
   maxPopulation = 0;
   /** Sandbox (creative) mode: unlimited money, every tool and all land unlocked. */
@@ -124,6 +326,8 @@ export class City {
   readonly districtWealth = new Uint8Array(GRID_CELLS * GRID_CELLS);
   /** Height limit per cell (index into HEIGHT_LIMITS: 0 none, 1 low, 2 mid-rise). */
   readonly districtHeight = new Uint8Array(GRID_CELLS * GRID_CELLS);
+  /** Finer zone type per cell (index into ZONE_KINDS; 0 any). */
+  readonly districtKind = new Uint8Array(GRID_CELLS * GRID_CELLS);
   private utilityListeners = new Set<(u: UtilityResult) => void>();
   readonly plannerWorld: PlannerWorld;
   readonly placementWorld: PlacementWorld;
@@ -132,7 +336,10 @@ export class City {
   constructor(readonly world: World) {
     this.landValue = new LandValueMap(waterProximity((i, j) => world.grid.isWater(i, j)));
     this.buildings.onChange((c) => {
-      for (const b of c.removed) this.traffic.invalidateBuilding(b.id);
+      for (const b of c.removed) {
+        this.traffic.invalidateBuilding(b.id);
+        if (!this.buildings.items.has(b.id)) this.garbage.forget(b.id);
+      }
       // A new building clears the decorations on its lot.
       if (c.added.length) this.clearPropsWhere((p) => c.added.some((b) => p.x >= b.i * CELL_SIZE && p.x < (b.i + b.w) * CELL_SIZE && p.z >= b.j * CELL_SIZE && p.z < (b.j + b.d) * CELL_SIZE));
     });
@@ -157,7 +364,7 @@ export class City {
       rulesAt: (i, j) => this.rulesAt(i, j),
     };
 
-    this.traffic.transitShare = (id) => this.transit.shareOf(id);
+    this.traffic.transitShare = (id) => this.transitShareOf(id);
     // Buildings are drawn up to the kerb of the road in front of them.
     this.buildings.snapper = (i, j, w, d, rot) => this.roadSnap(i, j, w, d, rot);
     this.buildings.seater = (defId, i, j, w, d) => this.groundSeat(defId, i, j, w, d);
@@ -198,6 +405,10 @@ export class City {
 
     this.utilities = computeUtilities([], this.powerLines.cells, this.pipes.cells);
     const dirty = () => (this.utilitiesDirty = true);
+    this.roads.onChange(() => {
+      this.streetCells = null;
+      this.utilitiesDirty = true;
+    });
     this.powerLines.onChange(dirty);
     this.pipes.onChange(dirty);
     this.buildings.onChange(dirty);
@@ -258,11 +469,33 @@ export class City {
 
   // ---------------------------------------------------------------- utilities
 
+  /**
+   * Streets carry electricity and water: cables and pipes run under every
+   * street and road (not motorways or raised roads), so a building at a street
+   * that reaches a power plant or water source is served. Lines and pipes are
+   * for where no street goes.
+   */
+  private utilityStreets(): Uint8Array {
+    if (this.streetCells) return this.streetCells;
+    const cells = new Uint8Array(GRID_CELLS * GRID_CELLS);
+    for (const e of this.roads.edges.values()) {
+      const t = getRoadType(e.typeId);
+      if (t.category === 'highway' || this.roads.isElevated(e)) continue;
+      for (const k of this.occupancy.cellsOfRoad(e.id)) cells[k] = 1;
+    }
+    return (this.streetCells = cells);
+  }
+
+  /** Is a building's garbage picked up (a depot reaches it) and taken away (disposal has room)? */
+  garbageCollected(b: PlacedBuilding): boolean {
+    return this.garbage.isCollected(b, this.services.average('garbage', b.cells) >= 0.3);
+  }
+
   /** Re-solves power/water/sewage networks if anything changed (or when forced). */
   refreshUtilities(force = false): UtilityResult {
     if (this.utilitiesDirty || force) {
       this.utilitiesDirty = false;
-      this.utilities = computeUtilities(this.buildings.items.values(), this.powerLines.cells, this.pipes.cells);
+      this.utilities = computeUtilities(this.buildings.items.values(), this.powerLines.cells, this.pipes.cells, this.utilityStreets());
       this.utilityListeners.forEach((l) => l(this.utilities));
     }
     return this.utilities;
@@ -365,7 +598,7 @@ export class City {
    * cells that end up under water lose their zoning. Returns the vertices
    * changed, or an error.
    */
-  editTerrain(op: TerrainOp, x: number, z: number, radius: number, amount: number, target = 0): { changed: number; error: string | null } {
+  editTerrain(op: TerrainOp, x: number, z: number, radius: number, amount: number, target = 0, free = false): { changed: number; error: string | null } {
     const field = this.world.field;
     const h = field.heights;
     const V = field.verts;
@@ -395,7 +628,34 @@ export class City {
         else if (op === 'lower') nh = cur - amount * f;
         else if (op === 'flatten') nh = cur + (target - cur) * Math.min(1, f * 0.8);
         else if (op === 'pond') nh = cur + (WATER_LEVEL - 2.5 - cur) * Math.min(1, f * 0.9);
-        else {
+        else if (op === 'canal') {
+          // A channel with a flat bed and steep banks (drag it along to dig a waterway).
+          const wall = d < 0.55 ? 1 : Math.max(0, 1 - (d - 0.55) / 0.45);
+          nh = cur + (WATER_LEVEL - 2.2 - cur) * Math.min(1, wall);
+        } else if (op === 'beach') {
+          // A gentle ramp down to just above the water: shallow at the centre, rising to the rim.
+          const ramp = WATER_LEVEL + 0.25 + Math.max(0, d - 0.15) * 3.2;
+          nh = cur + (ramp - cur) * Math.min(1, f * 0.5);
+        } else if (op === 'hill') {
+          // A rounded hill: grows from the centre with a soft, wide profile.
+          const prof = Math.cos((d * Math.PI) / 2) ** 2;
+          nh = cur + amount * 1.2 * prof;
+        } else if (op === 'mountain') {
+          // A rugged peak: grows fastest at the centre, with ridges and gullies.
+          const ridge = 0.45 + 0.55 * Math.abs(Math.sin(vi * 1.37 + vj * 0.61) * Math.cos(vi * 0.53 - vj * 1.21));
+          nh = cur + amount * 3 * (1 - d) ** 1.6 * ridge;
+        } else if (op === 'erode') {
+          // Weathering: slopes steeper than the rest angle shed earth downhill.
+          const nbs = [field.vertex(vi - 1, vj), field.vertex(vi + 1, vj), field.vertex(vi, vj - 1), field.vertex(vi, vj + 1)];
+          const talus = CELL_SIZE * 0.45;
+          let out = 0;
+          let gain = 0;
+          for (const n of nbs) {
+            if (cur - n > talus) out += (cur - n - talus) * 0.25;
+            else if (n - cur > talus) gain += (n - cur - talus) * 0.25;
+          }
+          nh = cur + (gain - out) * Math.min(1, f) * Math.min(1, amount * 2);
+        } else {
           const avg = (field.vertex(vi - 1, vj) + field.vertex(vi + 1, vj) + field.vertex(vi, vj - 1) + field.vertex(vi, vj + 1)) / 4;
           nh = cur + (avg - cur) * Math.min(1, f * 0.7);
         }
@@ -406,7 +666,7 @@ export class City {
       }
     }
     if (next.size === 0) return { changed: 0, error: locked ? 'Yol, bina ya da satın alınmamış arazi değiştirilemez' : null };
-    const cost = Math.round(volume * TERRAIN_PRICE);
+    const cost = free ? 0 : Math.round(volume * TERRAIN_PRICE);
     if (!this.treasury.canAfford(cost)) return { changed: 0, error: 'Yetersiz bütçe' };
     if (cost > 0) this.treasury.spend(cost, 'infra');
     const stroke = this.terrainStroke;
@@ -686,6 +946,35 @@ export class City {
     if (this.recording) this.undo.push({ kind: 'prop', label: `${def.name} yerleştirme`, op: 'place', prop: { ...p }, net: -def.cost });
     this.propsChanged();
     return p;
+  }
+
+  /**
+   * Lays a decoration at several spots in one go (a row, a scatter, mirror
+   * images): each where it fits, while the money lasts; one undoable action.
+   */
+  placeProps(defId: string, spots: { x: number; z: number; rot: number }[]): { placed: number; skipped: number; error: string | null } {
+    const def = getProp(defId);
+    const laid: PlacedProp[] = [];
+    let error: string | null = null;
+    for (const s of spots) {
+      const e = this.propError(defId, s.x, s.z);
+      if (e) {
+        error ??= e;
+        continue;
+      }
+      this.treasury.spend(def.cost, 'buildings');
+      const p: PlacedProp = { id: this.nextPropId++, defId, x: s.x, z: s.z, rot: s.rot };
+      this.props.set(p.id, p);
+      laid.push({ ...p });
+    }
+    if (laid.length) {
+      if (this.recording) {
+        if (laid.length === 1) this.undo.push({ kind: 'prop', label: `${def.name} yerleştirme`, op: 'place', prop: laid[0], net: -def.cost });
+        else this.undo.push({ kind: 'props', label: `${laid.length} ${def.name.toLocaleLowerCase('tr-TR')}`, props: laid, net: -def.cost * laid.length });
+      }
+      this.propsChanged();
+    }
+    return { placed: laid.length, skipped: spots.length - laid.length, error };
   }
 
   propRefund(id: number): number {
@@ -1063,11 +1352,18 @@ export class City {
    * buildings already standing there take the new style).
    */
   setZone(cells: Iterable<number>, type: ZoneType, style?: ArchStyle, rules?: DistrictRules): number {
-    if (!this.recording) return this.applyZone(cells, type, style, rules);
+    if (this.bannedZones.has(type)) return 0;
+    if (style && !this.styleAllowed(style)) return 0;
+    if (!this.recording) {
+      const done = this.applyZone(cells, type, style, rules);
+      this.cleanFields();
+      return done;
+    }
     const list = [...cells];
-    const snap = (k: number): CellZoning => ({ k, zone: this.zones.zone[k], style: this.districtStyle[k], wealth: this.districtWealth[k], height: this.districtHeight[k] });
+    const snap = (k: number): CellZoning => ({ k, zone: this.zones.zone[k], style: this.districtStyle[k], wealth: this.districtWealth[k], height: this.districtHeight[k], kind: this.districtKind[k] });
     const before = list.map(snap);
     const n = this.applyZone(list, type, style, rules);
+    this.cleanFields();
     const changed = before.filter((b) => {
       const a = snap(b.k);
       return a.zone !== b.zone || a.style !== b.style || a.wealth !== b.wealth || a.height !== b.height;
@@ -1088,6 +1384,7 @@ export class City {
       byZone.set(c.zone, list);
       this.districtWealth[c.k] = c.wealth;
       this.districtHeight[c.k] = c.height;
+      this.districtKind[c.k] = c.kind ?? 0;
     }
     for (const [zone, list] of byZone) this.applyZone(list, zone as ZoneType);
     const byStyle = new Map<number, number[]>();
@@ -1112,7 +1409,8 @@ export class City {
       }
       const on = this.occupancy.ownersAt(k).map((id) => this.buildings.items.get(id)).filter((b) => !!b);
       if (on.some((b) => !b.zone)) continue; // never touch player buildings
-      for (const b of on) if (b.zone !== type) bulldoze.add(b.id);
+      // A heritage site is kept whatever the zoning around it.
+      for (const b of on) if (b.zone !== type && !b.heritage) bulldoze.add(b.id);
       valid.push(k);
     }
     for (const id of bulldoze) this.removeGrowable(id);
@@ -1122,6 +1420,7 @@ export class City {
       for (const k of [...valid, ...restyle]) {
         if (rules.wealth !== undefined) this.districtWealth[k] = rules.wealth;
         if (rules.height !== undefined) this.districtHeight[k] = rules.height;
+        if (rules.kind !== undefined) this.districtKind[k] = rules.kind;
       }
       if (sIdx < 0) this.zones.touch(restyle);
     }
@@ -1130,7 +1429,11 @@ export class City {
 
   private rulesDiffer(k: number, rules?: DistrictRules): boolean {
     if (!rules) return false;
-    return (rules.wealth !== undefined && this.districtWealth[k] !== rules.wealth) || (rules.height !== undefined && this.districtHeight[k] !== rules.height);
+    return (
+      (rules.wealth !== undefined && this.districtWealth[k] !== rules.wealth) ||
+      (rules.height !== undefined && this.districtHeight[k] !== rules.height) ||
+      (rules.kind !== undefined && this.districtKind[k] !== rules.kind)
+    );
   }
 
   /**
@@ -1152,7 +1455,7 @@ export class City {
   /** District rules (wealth, height limit) of the cell at (i, j). */
   rulesAt(i: number, j: number): DistrictRules {
     const k = j * GRID_CELLS + i;
-    return { wealth: this.districtWealth[k], height: this.districtHeight[k] };
+    return { wealth: this.districtWealth[k], height: this.districtHeight[k], kind: this.districtKind[k] };
   }
 
   /** Sets the district style of cells and restyles the growables standing on them. */
@@ -2156,6 +2459,9 @@ export class City {
     const def = getBuilding(defId);
     const lowRise = !!def.spec && storeysOf(def) <= 4;
     if (lowRise && Math.hypot(gx, gz) <= 0.12) return { y: (h00 + h10 + h01 + h11) / 4, gx, gz };
+    // Large flat lots (an airport's runway, a landfill) sit level on their highest corner, on a plinth:
+    // set into the slope their ground would be buried on the uphill side.
+    if (w * d >= 16) return { y: hi, gx: 0, gz: 0 };
     return { y: Math.max(lo, hi - 2.5), gx: 0, gz: 0 };
   }
 
@@ -2417,6 +2723,118 @@ export class City {
     return moved;
   }
 
+  // ---------------------------------------------------------------- shaping growables
+
+  /**
+   * What reshaping a growable would make of it: the new model id, where it
+   * would stand (a lot made wider or deeper), the price and why it can't be
+   * done. Storeys keep to the style's range and the district's height limit;
+   * a wider or deeper lot needs free, buildable ground beside or behind it
+   * (on the grid only); wings need room behind the main block.
+   */
+  planReshape(id: number, change: BuildingShape): { defId: string; at: BuildingPlan | null; price: number; capacity: number; error: string | null } | null {
+    const b = this.buildings.items.get(id);
+    if (!b) return null;
+    const def = getBuilding(b.defId);
+    const { base, shape } = parseShaped(b.defId);
+    const t = getBuilding(base);
+    const out = (error: string | null, defId = b.defId, at: BuildingPlan | null = null, price = 0, capacity = buildingCapacity(def)) => ({ defId, at, price, capacity, error });
+    if (!b.zone || !t.spec) return out('Yalnızca bölge binaları biçimlendirilebilir');
+    if (b.state !== 'active') return out('Bina şu an kullanımda değil');
+    if (b.heritage) return out('Sit alanı: bina olduğu gibi korunuyor');
+    const next: BuildingShape = { ...shape, ...change };
+    const floors = next.floors ?? t.spec.floors;
+    const [lo, hi] = FLOOR_RANGE[t.spec.style];
+    if (floors < lo || floors > hi) return out(floors < lo ? 'Daha alçak olamaz' : 'Bu tür bina daha yükseğe çıkamaz');
+    if (next.floors === t.spec.floors) delete next.floors;
+    if (next.variant === 0) delete next.variant;
+    if (next.size && next.size[0] === t.footprint[0] && next.size[1] === t.footprint[1]) delete next.size;
+    if (!next.wings) delete next.wings;
+    const size = next.size ?? t.footprint;
+    if (size[0] < 1 || size[1] < 1) return out('Daha küçük olamaz');
+    if (size[0] > MAX_LOT || size[1] > MAX_LOT) return out(`Parsel en çok ${MAX_LOT}×${MAX_LOT} kare olabilir`);
+    let defId = shapedId(base, next);
+    // New wings with no room behind the block: the lot gets one cell deeper for them.
+    if (change.wings && !shape.wings) {
+      const plainCap = buildingCapacity(getBuilding(shapedId(base, { ...next, wings: undefined })));
+      if (buildingCapacity(getBuilding(defId)) <= plainCap) {
+        if (size[1] + 1 > MAX_LOT) return out('Arkada kanat için yer yok');
+        next.size = [size[0], size[1] + 1];
+        defId = shapedId(base, next);
+        if (buildingCapacity(getBuilding(defId)) <= plainCap) return out('Arkada kanat için yer yok');
+      }
+    }
+    if (defId === b.defId) return out('Değişiklik yok');
+    const nd = getBuilding(defId);
+    const cap = HEIGHT_LIMITS[this.rulesAt(b.i, b.j).height ?? 0] ?? Infinity;
+    if (storeysOfSpec(nd.spec!) > cap && storeysOfSpec(nd.spec!) > storeysOfSpec(def.spec!)) return out('Semtin kat sınırı aşılıyor');
+    // A bigger or smaller lot: the new lot must hold (or lie in) the old one and face the road.
+    let at: BuildingPlan | null = null;
+    if (nd.footprint[0] !== def.footprint[0] || nd.footprint[1] !== def.footprint[1]) {
+      if (b.free) return out('Yola dönük (eğik) binanın parseli değiştirilemez');
+      const [w, d] = b.rot % 2 === 0 ? nd.footprint : [nd.footprint[1], nd.footprint[0]];
+      const grow = w * d > b.w * b.d;
+      const candidates: [number, number][] = [];
+      for (let i = b.i - (w - 1); i <= b.i + b.w; i++)
+        for (let j = b.j - (d - 1); j <= b.j + b.d; j++) {
+          const holds = grow ? i <= b.i && j <= b.j && i + w >= b.i + b.w && j + d >= b.j + b.d : i >= b.i && j >= b.j && i + w <= b.i + b.w && j + d <= b.j + b.d;
+          if (holds) candidates.push([i, j]);
+        }
+      const found = this.withoutOwnCells(b, () => {
+        for (const [i, j] of candidates) {
+          const p = planBuilding(nd, i, j, b.rot, this.placementWorld, Infinity, 0);
+          if (p.valid) return p;
+        }
+        return null;
+      });
+      if (!found) return out(grow ? 'Yanında ya da arkasında boş, yapılabilir arsa yok' : 'Küçülen bina yola bakamıyor');
+      at = found;
+    }
+    const before = buildingCapacity(def);
+    const after = buildingCapacity(nd);
+    const perPlace = growablePrice(t) / Math.max(1, buildingCapacity(t));
+    const price = Math.round((Math.max(0, after - before) * perPlace * 0.8) / 10) * 10;
+    if (!this.treasury.canAfford(price)) return out('Yetersiz bütçe', defId, at, price, after);
+    return out(null, defId, at, price, after);
+  }
+
+  /**
+   * Reshapes a growable (storeys, look, lot, wings): paid by the extra room it
+   * gets; people who no longer fit move out. Changes that keep the lot can be
+   * undone. Returns an error or null.
+   */
+  reshapeBuilding(id: number, change: BuildingShape): string | null {
+    const plan = this.planReshape(id, change);
+    if (!plan) return 'Bina yok';
+    if (plan.error) return plan.error;
+    const b = this.buildings.items.get(id)!;
+    const from = { defId: b.defId, level: b.level };
+    this.treasury.spend(plan.price, 'buildings');
+    const at = plan.at;
+    if (at) {
+      const cells = footprintCells(at.i, at.j, at.w, at.d);
+      this.occupancy.clearBuilding(id, b.cells);
+      this.occupancy.setBuilding(id, cells);
+      this.buildings.move(id, { i: at.i, j: at.j, rot: at.rot, w: at.w, d: at.d, baseY: at.baseY, minY: at.minY });
+    }
+    this.buildings.replace(id, { defId: plan.defId });
+    if (at) {
+      this.zones.set(b.cells, b.zone, () => false);
+      for (const k of b.cells) this.zones.refresh(k, false);
+      this.resnapAround(b);
+      this.clearVegetationOf(b);
+    }
+    // Homes that got smaller: those who no longer fit move out.
+    const def = getBuilding(b.defId);
+    const hh = this.population.households.get(id);
+    if (hh && def.residents > 0) {
+      const n = hh.ages[0] + hh.ages[1] + hh.ages[2] + hh.ages[3];
+      if (n > def.residents) this.population.moveOut(id, n - def.residents);
+    }
+    if (this.recording && !at) this.undo.push({ kind: 'upgrade', label: `${def.name} biçimi`, id, from, to: { defId: plan.defId, level: b.level }, net: -plan.price });
+    return null;
+  }
+
   // ---------------------------------------------------------------- undo / redo
 
   /** Undoes the last building action. Returns a player-facing error, or null on success. */
@@ -2509,6 +2927,19 @@ export class City {
         e.texels.forEach((k, n) => (this.paint[k] = values[n]));
         this.paintVersion++;
         this.settle(e.net, dir, 'buildings');
+        return null;
+      }
+      if (e.kind === 'props') {
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (dir === 'redo') {
+          for (const p of e.props) if (this.props.has(p.id)) return 'Süs zaten var';
+          for (const p of e.props) this.props.set(p.id, { ...p });
+        } else {
+          if (e.props.some((p) => !this.props.has(p.id))) return 'Süslerin bir kısmı artık yok';
+          for (const p of e.props) this.props.delete(p.id);
+        }
+        this.settle(e.net, dir, 'buildings');
+        this.propsChanged();
         return null;
       }
       if (e.kind === 'prop') {

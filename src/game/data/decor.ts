@@ -32,6 +32,13 @@ export const PAINTS: readonly PaintDef[] = [
   { id: 6, key: 'lawn', name: 'Biçilmiş çim', price: 1, swatch: '#6fae4a' },
   { id: 7, key: 'wood', name: 'Ahşap döşeme', price: 5, swatch: '#9c6b43' },
   { id: 8, key: 'asphalt', name: 'Asfalt', price: 2, swatch: '#4a4d52' },
+  { id: 9, key: 'marble', name: 'Mermer', price: 8, swatch: '#e9e5dc' },
+  { id: 10, key: 'terracotta', name: 'Kiremit karo', price: 4, swatch: '#c06a3e' },
+  { id: 11, key: 'grass_pavers', name: 'Çim taşı', price: 3, swatch: '#8fa77a' },
+  { id: 12, key: 'mulch', name: 'Bahçe toprağı', price: 1, swatch: '#4a3324' },
+  { id: 13, key: 'mosaic', name: 'Mozaik', price: 9, swatch: '#3f7fb0' },
+  { id: 14, key: 'meadow', name: 'Çiçekli çayır', price: 2, swatch: '#7aa84e' },
+  { id: 15, key: 'cobbles', name: 'Arnavut kaldırımı', price: 4, swatch: '#7d776d' },
 ];
 
 export const getPaint = (id: number): PaintDef | undefined => PAINTS.find((p) => p.id === id);
@@ -153,6 +160,16 @@ export const PROPS: readonly PropDef[] = [
   { id: 'kiosk', name: 'Gazete köşkü', group: 'street', cost: 1100, radius: 1.8, parts: [cyl(2.2, 2.4, [0, 0, 0], '#2f5d4a', 8), { shape: 'cone', size: [2.8, 1, 2.8], pos: [0, 2.4, 0], color: '#2f5d4a', segments: 8 }, box([1.2, 0.8, 0.1], [0, 1.2, 1.1], '#efe3c4')] },
   { id: 'flower_stall', name: 'Çiçekçi tezgâhı', group: 'street', cost: 900, radius: 1.8, parts: [box([2.4, 0.9, 1], [0, 0, 0], WOOD), ...[-0.8, 0, 0.8].map((x, k) => ({ shape: 'dome', size: [0.6, 0.5, 0.6], pos: [x, 0.9, 0], color: ['#d9483b', '#e0a321', '#c2549b'][k], segments: 6 }) as BuildingPart), box([2.6, 0.08, 1.4], [0, 2.1, 0], '#c0392b', [8, 0, 0]), ...[-1.1, 1.1].map((x) => box([0.06, 2.1, 0.06], [x, 0, 0.5], IRON))] },
   { id: 'bike_rack', name: 'Bisiklet parkı', group: 'street', cost: 150, radius: 1.4, parts: [box([2.4, 0.08, 0.6], [0, 0, 0], '#9aa1a8'), ...[-0.9, -0.3, 0.3, 0.9].map((x) => box([0.06, 0.8, 0.5], [x, 0.08, 0], IRON))] },
+  { id: 'topiary', name: 'Budanmış top ağaç', group: 'garden', cost: 140, radius: 0.8, parts: [box([0.8, 0.5, 0.8], [0, 0, 0], STONE), cyl(0.15, 0.6, [0, 0.5, 0], '#5a4330', 6), { shape: 'dome', size: [1.2, 1.4, 1.2], pos: [0, 0.8, 0], color: GREEN, segments: 8 }] },
+  { id: 'cypress', name: 'Selvi', group: 'garden', cost: 160, radius: 0.9, parts: [cyl(0.25, 0.8, [0, 0, 0], '#5a4330', 6), { shape: 'cone', size: [1.3, 6, 1.3], pos: [0, 0.6, 0], color: '#2f5a2a', segments: 8 }] },
+  { id: 'rose_arch', name: 'Gül kemeri', group: 'garden', cost: 350, radius: 1.3, parts: [...[-0.9, 0.9].map((x) => box([0.1, 2.3, 0.1], [x, 0, 0], WHITE)), box([1.9, 0.1, 0.4], [0, 2.3, 0], WHITE), ...[-0.9, -0.3, 0.3, 0.9].map((x, k) => ({ shape: 'dome', size: [0.55, 0.5, 0.5], pos: [x, 1.4 + (k % 2) * 0.8, 0], color: k % 2 ? '#c2549b' : '#d9483b', segments: 6 }) as BuildingPart)] },
+  { id: 'big_pot', name: 'Büyük saksı', group: 'garden', cost: 90, radius: 0.7, parts: [cyl(0.9, 0.7, [0, 0, 0], '#c06a3e', 10), { shape: 'dome', size: [0.95, 0.6, 0.95], pos: [0, 0.7, 0], color: '#6faa48', segments: 8 }, ...[-0.2, 0.2].map((x) => ({ shape: 'dome', size: [0.25, 0.2, 0.25], pos: [x, 1.15, 0.1], color: '#e0a321', segments: 6 }) as BuildingPart)] },
+  { id: 'picket_fence', name: 'Bahçe çiti', group: 'garden', cost: 60, radius: 1.3, parts: [box([2.6, 0.08, 0.06], [0, 0.35, 0], WHITE), box([2.6, 0.08, 0.06], [0, 0.75, 0], WHITE), ...[-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2].map((x) => box([0.12, 1, 0.05], [x, 0, 0], WHITE))] },
+  { id: 'stone_wall', name: 'Alçak taş duvar', group: 'garden', cost: 120, radius: 1.5, parts: [box([3, 0.7, 0.5], [0, 0, 0], '#a89f8c'), box([3.1, 0.1, 0.6], [0, 0.7, 0], STONE)] },
+  { id: 'garden_lamp', name: 'Bahçe feneri', group: 'street', cost: 180, radius: 0.5, parts: [cyl(0.12, 2.6, [0, 0, 0], IRON, 6), box([0.35, 0.45, 0.35], [0, 2.6, 0], '#f2e6b8'), { shape: 'pyramid', size: [0.5, 0.25, 0.5], pos: [0, 3.05, 0], color: IRON }] },
+  { id: 'birdbath', name: 'Kuş havuzu', group: 'water', cost: 220, radius: 0.8, parts: [cyl(0.35, 0.8, [0, 0, 0], STONE, 8), cyl(1.1, 0.15, [0, 0.8, 0], STONE, 12), cyl(0.9, 0.05, [0, 0.93, 0], WATER, 12)] },
+  { id: 'pond', name: 'Süs havuzu', group: 'water', cost: 1400, radius: 2.8, parts: [cyl(5.4, 0.35, [0, 0, 0], STONE, 18), cyl(4.8, 0.1, [0, 0.28, 0], WATER, 18), ...[[-1.2, 0.6], [1, -0.9], [0.3, 1.4]].map(([x, z]) => cyl(0.6, 0.05, [x, 0.35, z], '#4f7f33', 8))] },
+  { id: 'stepping_stones', name: 'Basamak taşları', group: 'garden', cost: 40, radius: 0.7, parts: [cyl(0.8, 0.08, [-0.3, 0, 0], STONE, 9), cyl(0.6, 0.08, [0.45, 0, 0.3], '#b9b4aa', 9)] },
   { id: 'trash_bin', name: 'Çöp kutusu', group: 'street', cost: 60, radius: 0.6, parts: [cyl(0.55, 0.9, [0, 0, 0], '#3c6b45', 10), cyl(0.6, 0.06, [0, 0.9, 0], IRON, 10)] },
 ];
 

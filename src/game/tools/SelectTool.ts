@@ -1,4 +1,6 @@
 import { BufferAttribute, BufferGeometry, LineBasicMaterial, LineLoop, type Vector3 } from 'three';
+import { GRID_CELLS } from '../core/config';
+import { getCrop } from '../data/farm';
 import { CELL_SIZE } from '../core/config';
 import type { Selection } from '../core/events';
 import { MouseButton, type PointerInfo } from '../core/Input';
@@ -131,6 +133,16 @@ export class SelectTool implements Tool {
       zone: city.zones.get(cell.i, cell.j),
       landValue: city.landValue.valueAt(cell.i, cell.j),
       pollution: city.landValue.pollutionAt(cell.i, cell.j),
+      field: (() => {
+        const k = cell.j * GRID_CELLS + cell.i;
+        const id = city.farms.crop[k];
+        if (!id) return undefined;
+        const c = getCrop(id);
+        const fertility = city.fertility(k);
+        const care = city.farms.care[k];
+        const pace = (care * fertility) / c.days;
+        return { crop: c.name, growth: Math.min(1, city.farms.growth[k]), fertility, care, daysLeft: pace > 0 ? (1 - city.farms.growth[k]) / pace : null };
+      })(),
     };
   }
 

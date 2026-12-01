@@ -1,4 +1,8 @@
 import type { ArchStyle } from '../data/styles';
+import type { DisasterKind } from '../systems/Disasters';
+import type { FarmStats } from '../systems/Farms';
+import type { StoryView } from '../systems/Story';
+import type { ChallengeView } from '../systems/Challenge';
 import type { Advice } from '../systems/Advisors';
 import type { RoadSurface } from '../data/roads';
 import type { FeedPost } from '../systems/CitizenFeed';
@@ -16,8 +20,9 @@ import type { GameSpeed } from './config';
 import type { AchievementView } from '../systems/Achievements';
 import type { StatsSample } from '../systems/StatsHistory';
 import type { FollowState } from '../rendering/VehicleRenderer';
+import type { DecreeView } from '../systems/Decrees';
 
-export type ToolId = 'select' | 'road' | 'building' | 'demolish' | 'zone' | 'power' | 'water' | 'services' | 'powerline' | 'pipe' | 'traffic' | 'move' | 'terrain' | 'paint' | 'decor' | 'transit';
+export type ToolId = 'select' | 'road' | 'building' | 'demolish' | 'zone' | 'power' | 'water' | 'services' | 'powerline' | 'pipe' | 'traffic' | 'move' | 'terrain' | 'paint' | 'decor' | 'transit' | 'field' | 'metro' | 'disaster';
 
 /** Transit tool: placing stops or drawing a line (stops picked so far). */
 export interface TransitToolState {
@@ -79,6 +84,35 @@ export interface TransitView {
 }
 
 /** Ground paint brush: paint id (0 erases) and radius (m). */
+export interface DisasterToolState {
+  kind: DisasterKind;
+}
+
+export interface MetroToolState {
+  /** Stations picked so far, in order. */
+  picked: number[];
+  /** Tunnel length (m) and price of the line so far. */
+  length: number;
+  cost: number;
+  error: string | null;
+}
+
+/** Metro lines and their riders. */
+export interface MetroView {
+  ridersPerDay: number;
+  faresPerDay: number;
+  upkeepPerDay: number;
+  stations: number;
+  lines: { id: number; name: string; color: string; stations: number; active: number; km: number; riders: number; capacity: number }[];
+  /** Airport passengers today (null: no airport). */
+  airport: { passengers: number; visitors: number } | null;
+}
+
+export interface FieldToolState {
+  /** Crop sown (0: clear fields). */
+  crop: number;
+}
+
 export interface PaintToolState {
   paint: number;
   radius: 2 | 4 | 8;
@@ -90,12 +124,22 @@ export interface DecorToolState {
   rot: number;
   /** Why it can't stand under the cursor (null: it can). */
   error: string | null;
+  /** One at a time, in a row (drag a line), or scattered (drag a circle). */
+  mode: 'single' | 'row' | 'scatter';
+  /** Gap between pieces in a row (m; 0: their own width). */
+  spacing: number;
+  /** Pieces per 100 m² when scattering. */
+  density: number;
+  /** Mirror line: along x (pieces mirrored north–south) or along z (east–west). */
+  mirror: 'none' | 'x' | 'z';
+  /** Where the mirror line is (z for 'x', x for 'z'); null: the next click sets it. */
+  mirrorAt: number | null;
 }
 
 /** Terrain brush: what it does, its size and strength (0–1). */
 export interface TerrainToolState {
-  op: 'raise' | 'lower' | 'flatten' | 'smooth' | 'pond';
-  size: 'S' | 'M' | 'L';
+  op: 'raise' | 'lower' | 'flatten' | 'smooth' | 'pond' | 'canal' | 'beach' | 'hill' | 'mountain' | 'erode';
+  size: 'XS' | 'S' | 'M' | 'L' | 'XL';
   strength: number;
 }
 
@@ -135,6 +179,8 @@ export interface ZoneToolState {
   wealth: number;
   /** Height limit: 0 none, 1 low (≤ 3 storeys), 2 mid-rise (≤ 7). */
   height: number;
+  /** Finer zone type (index into ZONE_KINDS; 0: any kind of the zone). */
+  kind: number;
 }
 export type RoadMode = 'straight' | 'curve' | 'free' | 'arc' | 'upgrade';
 
@@ -236,6 +282,18 @@ export interface BuildingInfo {
   noise: number;
   /** Residents' average trip to work in minutes (null: not a home / no data; Infinity: no route). */
   commuteMinutes: number | null;
+  /** How residents get to work: shares by car, bus, on foot or by bike (homes). */
+  travel: { car: number; bus: number; metro: number; walk: number } | null;
+  /** Cars at this home and parking on its street (homes). */
+  parking: { cars: number; streetSpaces: number; streetParked: number; illegal: number; unmet: number } | null;
+  /** What the paid upgrade brings: more people / jobs, tax now and after, days to pay for itself. */
+  upgradeGain: { occupants: number; taxNow: number; taxNext: number; paybackDays: number | null } | null;
+  /** Declared a heritage site. */
+  heritage: boolean;
+  /** Something a resident or worker says about the place, from how it is doing. */
+  quote: string | null;
+  /** Hand-shaping a growable: what it is now and what each change would cost (null: not shapeable). */
+  shape: ShapeInfo | null;
 }
 
 export interface EconomyStats {
@@ -249,10 +307,14 @@ export interface EconomyStats {
   loans: Loan[];
   inDebt: boolean;
   daysInDebt: number;
+  /** The mayor's decrees: cost, days in force, days until they can be issued again. */
+  decrees: DecreeView[];
+  /** Service budgets (%). */
+  funding: { kind: ServiceKind; name: string; percent: number }[];
 }
 
 export type Selection =
-  | { kind: 'cell'; cell: CellInfo; zone: number; landValue: number; pollution: number }
+  | { kind: 'cell'; cell: CellInfo; zone: number; landValue: number; pollution: number; field?: FieldInfo }
   | { kind: 'road'; road: RoadInfo }
   | { kind: 'building'; building: BuildingInfo };
 
@@ -330,6 +392,12 @@ export type GameEvents = {
   trafficTool: TrafficToolState;
   terrainTool: TerrainToolState;
   paintTool: PaintToolState;
+  fieldTool: FieldToolState;
+  metroTool: MetroToolState;
+  disasterTool: DisasterToolState;
+  metro: MetroView;
+  /** Fields, how many are worked, and their sales. */
+  farms: FarmStats;
   transitTool: TransitToolState;
   transit: TransitView;
   /** What the advisors say now (most urgent first). */
@@ -338,6 +406,18 @@ export type GameEvents = {
   exports: ExportRow[];
   /** First-person walking mode is on. */
   walking: boolean;
+  /** On the street: walking (first or third person) or driving, and the speed. */
+  street: StreetView | null;
+  /** Photo mode: no interface, adjustable light and lens. */
+  photo: PhotoSettings | null;
+  /** The council removed the mayor (true), or play went on (false). */
+  dismissed: boolean;
+  /** The challenge being played: goal, value, stars, days left (null: a free game). */
+  challenge: ChallengeView | null;
+  /** The story being played (null: none). */
+  story: StoryView | null;
+  /** Career mode: title, next title, styles open (null: not a career). */
+  career: CareerView | null;
   /** The vehicle the camera follows (null: none); `behind`: the view turns with it. */
   follow: (FollowState & { behind: boolean }) | null;
   decorTool: DecorToolState;
@@ -378,3 +458,56 @@ export type GameEvents = {
   /** Statistics time series (when a new sample is recorded). */
   history: StatsSample[];
 };
+
+/** One reshaping step offered in the building panel. */
+export interface ShapeOption {
+  /** Price (0: free); people or jobs after it; why it can't be done. */
+  price: number;
+  capacity: number;
+  error: string | null;
+}
+
+export interface ShapeInfo {
+  floors: number;
+  variant: number;
+  variants: number;
+  /** Lot in cells: along the road, away from it. */
+  size: [number, number];
+  wings: 'L' | 'T' | 'U' | null;
+  options: Record<'floorsUp' | 'floorsDown' | 'wider' | 'narrower' | 'deeper' | 'shallower' | 'wingsL' | 'wingsT' | 'wingsU' | 'noWings', ShapeOption>;
+}
+
+export interface CareerView {
+  mainStyle: ArchStyle;
+  title: string;
+  next: { min: number; name: string } | null;
+  styles: ArchStyle[];
+}
+
+/** A field cell in the cell panel. */
+export interface FieldInfo {
+  crop: string;
+  /** 0–1 toward harvest. */
+  growth: number;
+  /** Soil factor 0.3–1.3. */
+  fertility: number;
+  /** Share of full care from a farmhouse (0: none near). */
+  care: number;
+  /** Days to harvest at the current pace (null: not growing). */
+  daysLeft: number | null;
+}
+
+export interface StreetView {
+  mode: 'walk' | 'drive';
+  thirdPerson: boolean;
+  kmh: number;
+}
+
+export interface PhotoSettings {
+  /** Hour of day to light the scene with (null: the real clock). */
+  hour: number | null;
+  /** Lens field of view (degrees). */
+  fov: number;
+  /** Exposure (1: normal). */
+  exposure: number;
+}
