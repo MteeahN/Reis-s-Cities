@@ -68,8 +68,12 @@ export class Population {
   }
 
   /** Adds `count` immigrants to a building. */
+  /** Called when people move into a building (the renderer sends their car in from the entry road). */
+  onMoveIn: ((buildingId: number, count: number) => void) | null = null;
+
   moveIn(buildingId: number, count: number): void {
     if (count <= 0) return;
+    this.onMoveIn?.(buildingId, count);
     const h = this.get(buildingId);
     for (let k = 0; k < 4; k++) h.ages[k] += count * IMMIGRANT_AGES[k];
     const grown = count * (IMMIGRANT_AGES[2] + IMMIGRANT_AGES[3]);

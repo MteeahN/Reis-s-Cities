@@ -1,5 +1,5 @@
-import { type BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, type MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import { CAR_COLORS, CAR_MIX, TRUCK_COLORS, carModels, pickWeighted, truckModels, vehicleMaterial } from './VehicleModels';
+import { type BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, type MeshStandardMaterial, Quaternion, Vector3, InstancedBufferAttribute } from 'three';
+import { CAR_COLORS, CAR_MIX, CAR_WHEELS, TRUCK_COLORS, TRUCK_WHEELS, carModels, pickWeighted, truckModels, vehicleMaterial, wheelGeometry, type Wheel } from './VehicleModels';
 import { getRoadType } from '../data/roads';
 import type { RoadGraph } from '../entities/road/RoadGraph';
 import type { TrafficModel, VehiclePath } from '../simulation/traffic/TrafficModel';
@@ -45,6 +45,13 @@ interface Vehicle {
   manoeuvre: Manoeuvre | null;
   /** Where it was last drawn (to pick and follow it). */
   drawn?: { x: number; y: number; z: number; heading: number };
+  /** A newcomer's car on its way in from the highway: drawn and driven all the way, wherever the camera is. */
+  arriving?: boolean;
+  /** Wheel turn (radians, rolling) and steering angle of the front wheels. */
+  spin?: number;
+  steer?: number;
+  /** Indicators: 0 off, 1 left, −1 right (by the side of the car the lamps are on), 2 hazards. */
+  blink?: number;
 }
 
 /** The vehicle the camera follows: where it is, which way it heads and how far it still has to go. */
@@ -67,7 +74,8 @@ export interface FollowState {
 
 /** A car steering from one pose to another along a smooth S (cubic Bézier), over `dur` game seconds. */
 interface Manoeuvre {
-  kind: 'in' | 'out';
+  /** in / out: a kerb space; lot / exit: a drive, garage or car park on a building's lot. */
+  kind: 'in' | 'out' | 'lot' | 'exit';
   t: number;
   dur: number;
   a: LanePoint;
@@ -79,6 +87,8 @@ interface Manoeuvre {
 }
 
 /** A car standing in a space at the kerb (parking lane, or illegally). */
+const WHITE_COLOR = new Color(1, 1, 1);
+
 /** A car (or van) that turned into a lot or drive and stays parked there. */
 interface LotCar {
   x: number;
@@ -160,6 +170,16 @@ export class VehicleRenderer {
   private readonly scale = new Vector3(1, 1, 1);
   private readonly up = new Vector3(0, 1, 0);
   private readonly color = new Color();
+  /** Every wheel of every drawn vehicle (they roll and the front ones steer). */
+  private readonly wheels: InstancedMesh;
+  private nWheel = 0;
+  private drawDt = 1 / 60;
+  private readonly wm = new Matrix4();
+  private readonly wq = new Quaternion();
+  private readonly wq2 = new Quaternion();
+  private readonly wp = new Vector3();
+  private readonly ws = new Vector3();
+  private readonly xAxis = new Vector3(1, 0, 0);
   private readonly visibleEdges = new Set<number>();
   private readonly parked: Parked[] = [];
   /** Occupied kerb spaces per edge ("slot:side"). */
@@ -193,8 +213,17 @@ export class VehicleRenderer {
       this.group.add(im);
       return im;
     };
-    this.cars = carModels().map((g) => make(g, capacity + MAX_PARKED + MAX_LOT_CARS));
-    this.trucks = truckModels().map((g) => make(g, Math.ceil(capacity / 2) + MAX_LOT_CARS));
+    this.cars = carModels(false).map((g) => make(g, capacity + MAX_PARKED + MAX_LOT_CARS));
+    this.trucks = truckModels(false).map((g) => make(g, Math.ceil(capacity / 2) + MAX_LOT_CARS));
+    for (const im of [...this.cars, ...this.trucks]) {
+      const a = new InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count), 1);
+      a.setUsage(DynamicDrawUsage);
+      im.geometry.setAttribute('iBlink', a);
+    }
+    const nWheels = (capacity + MAX_PARKED + MAX_LOT_CARS) * 4 + (Math.ceil(capacity / 2) + MAX_LOT_CARS) * 6;
+    this.wheels = make(wheelGeometry(), nWheels);
+    this.wheels.geometry.setAttribute('iBlink', new InstancedBufferAttribute(new Float32Array(nWheels), 1));
+    this.wheels.castShadow = false;
     this.max = capacity;
   }
 
@@ -344,6 +373,40 @@ export class VehicleRenderer {
 
   /** Where a manoeuvring car is at u (0–1), without its heading. */
   private manoeuvreAt(m: Manoeuvre, u: number): { x: number; z: number } {
+    if (m.kind === 'exit') {
+      // Backing out of the drive onto the road (rear first), then driving off along the lane.
+      const mx = m.b.x - m.b.dx * 6;
+      const mz = m.b.z - m.b.dz * 6;
+      if (u < 0.6) {
+        const w = u / 0.6;
+        const L = Math.max(2, Math.hypot(mx - m.a.x, mz - m.a.z) * 0.5);
+        const p1x = m.a.x - m.a.dx * L;
+        const p1z = m.a.z - m.a.dz * L;
+        const p2x = mx + m.b.dx * L;
+        const p2z = mz + m.b.dz * L;
+        const c = w * w * (3 - 2 * w);
+        const v = 1 - c;
+        return { x: v * v * v * m.a.x + 3 * v * v * c * p1x + 3 * v * c * c * p2x + c * c * c * mx, z: v * v * v * m.a.z + 3 * v * v * c * p1z + 3 * v * c * c * p2z + c * c * c * mz };
+      }
+      const w = (u - 0.6) / 0.4;
+      const c = w * w;
+      return { x: mx + (m.b.x - mx) * c, z: mz + (m.b.z - mz) * c };
+    }
+    if (m.kind === 'lot') {
+      // A smooth turn off the road into the lot (or out of it): a curve leaving along the start
+      // heading and arriving along the end heading, at an even pace.
+      const L = Math.max(2, Math.hypot(m.b.x - m.a.x, m.b.z - m.a.z) * 0.45);
+      const p1x = m.a.x + m.a.dx * L;
+      const p1z = m.a.z + m.a.dz * L;
+      const p2x = m.b.x - m.b.dx * L;
+      const p2z = m.b.z - m.b.dz * L;
+      const c = u * u * (3 - 2 * u);
+      const v = 1 - c;
+      return {
+        x: v * v * v * m.a.x + 3 * v * v * c * p1x + 3 * v * c * c * p2x + c * c * c * m.b.x,
+        z: v * v * v * m.a.z + 3 * v * v * c * p1z + 3 * v * c * c * p2z + c * c * c * m.b.z,
+      };
+    }
     // In the frame of the start pose: forward f, right r = (−dz, dx).
     const fx = m.a.dx;
     const fz = m.a.dz;
@@ -378,7 +441,9 @@ export class VehicleRenderer {
     if (tl < 1e-4) (tx = u < 0.5 ? m.a.dx : m.b.dx), (tz = u < 0.5 ? m.a.dz : m.b.dz);
     else (tx /= tl), (tz /= tl);
     // Settle into the space's own heading at the very end (and out of it at the start).
-    const settle = m.kind === 'in' ? Math.max(0, (u - 0.85) / 0.15) : Math.max(0, 1 - u / 0.15);
+    const settle = m.kind === 'lot' || m.kind === 'exit' ? 0 : m.kind === 'in' ? Math.max(0, (u - 0.85) / 0.15) : Math.max(0, 1 - u / 0.15);
+    // Backing out: the car faces against the way it moves.
+    if (m.kind === 'exit' && u < 0.6) (tx = -tx), (tz = -tz);
     const hx = m.kind === 'in' ? m.b.dx : m.a.dx;
     const hz = m.kind === 'in' ? m.b.dz : m.a.dz;
     tx += (hx - tx) * settle;
@@ -388,6 +453,9 @@ export class VehicleRenderer {
     out.dz = tz / hl;
     return out;
   }
+
+  /** Edges that existed at the last network rebuild (a street built since starts with no parked cars). */
+  private readonly knownEdges = new Set<number>();
 
   /** Streets coming into view get the parked cars the parking model has on them; streets leaving it drop theirs. */
   private syncParked(): void {
@@ -454,6 +522,12 @@ export class VehicleRenderer {
     const t = this.traffic;
     if (t.version !== this.version) {
       this.version = t.version;
+      // New streets: no cars parked on them yet (they fill as cars arrive and park).
+      const first = this.knownEdges.size === 0;
+      for (const id of this.roads.edges.keys()) {
+        if (!first && !this.knownEdges.has(id)) this.seeded.add(id);
+        this.knownEdges.add(id);
+      }
       // Junctions may have changed: kerb spaces are laid out again.
       this.runs.clear();
       // The road network was rebuilt: cars driving now pull over where they are.
@@ -498,8 +572,12 @@ export class VehicleRenderer {
       this.computeTarget();
       this.syncParked();
     }
-    if (simSpeed > 0) this.spawn();
+    if (simSpeed > 0) {
+      this.spawn();
+      this.sendIncoming();
+    }
     this.move(dt * simSpeed);
+    this.drawDt = Math.max(1e-3, dt);
     this.draw();
   }
 
@@ -560,7 +638,9 @@ export class VehicleRenderer {
 
   private spawn(): void {
     const t = this.traffic;
-    const initialFill = this.vehicles.length < this.target * 0.5;
+    // Cars never appear out of nowhere: a trip starting here pulls out of a parking space or a
+    // lot / drive; one coming from elsewhere drives in from the edge of the area around the camera.
+    const initialFill = false;
     for (let attempt = 0; attempt < 24 && this.vehicles.length < this.target; attempt++) {
       const path = t.samplePath(this.rand);
       if (!path) return;
@@ -572,6 +652,11 @@ export class VehicleRenderer {
       const from = idx === 0 ? path.startFrac * len : 0;
       const to = last ? path.endFrac * len : len;
       if (to - from < 1) continue;
+      if (idx > 0) {
+        // Comes in from beyond the edge of the drawn area only (never pops up at a junction in view).
+        const start = this.roads.nodes.get(t.linkFromNode(path.links[idx]));
+        if (!start || Math.hypot(start.x - this.cx, start.z - this.cz) < this.radius * 0.8) continue;
+      }
       let s = initialFill ? from + this.rand() * (to - from) : from;
       const lanesPerDir = this.lanesPerDir(t.linkEdge[path.links[idx]]);
       const truck = path.freight;
@@ -595,6 +680,34 @@ export class VehicleRenderer {
           const at = this.spaceAt(edgeId, p.slot);
           s = Math.max(from, Math.min(to - 1, reverse && e ? e.length - at : at));
           pullOut = pose;
+        }
+      }
+      if (!truck && idx === 0 && !pullOut) {
+        const e = this.roads.edges.get(edgeId);
+        const lp = this.lanePoint(link, s, lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+        if (!lp || !e) continue;
+        // Right of the direction of travel: the lots on this side.
+        const rx = -lp.dz;
+        const rz = lp.dx;
+        const off = getRoadType(e.typeId).width / 2 + 3.5;
+        const dx = lp.x + rx * off;
+        const dz = lp.z + rz * off;
+        // A car already parked there takes the trip; otherwise one comes out of the drive.
+        let k = -1;
+        let kd = 22;
+        this.lotCars.forEach((c, i) => {
+          if (c.truck) return;
+          const d = Math.hypot(c.x - dx, c.z - dz);
+          if (d < kd) (kd = d), (k = i);
+        });
+        if (k >= 0) {
+          const c = this.lotCars.splice(k, 1)[0];
+          color = c.color;
+          model = c.model;
+          pullOut = { x: c.x, y: c.y, z: c.z, dx: Math.sin(c.heading), dz: Math.cos(c.heading) };
+        } else {
+          // Out of the drive: facing the road.
+          pullOut = { x: dx, y: lp.y, z: dz, dx: -rx, dz: -rz };
         }
       }
       if (this.blocked(link, lane, s, truck ? TRUCK_GAP : CAR_GAP)) continue;
@@ -623,9 +736,126 @@ export class VehicleRenderer {
         const v = this.vehicles[this.vehicles.length - 1];
         const outS = Math.min(to - 0.5, s + 7);
         const b = this.lanePoint(link, outS, lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
-        if (b) v.manoeuvre = { kind: 'out', t: 0, dur: 2.6, a: { ...pullOut }, b: { ...b }, outS };
+        if (b) {
+          const fromLot = Math.hypot(pullOut.x - b.x, pullOut.z - b.z) > 6;
+          v.manoeuvre = fromLot
+            ? { kind: 'exit', t: 0, dur: Math.max(3, Math.min(7, Math.hypot(pullOut.x - b.x, pullOut.z - b.z) / 2.2)), a: { ...pullOut }, b: { ...b }, outS }
+            : { kind: 'out', t: 0, dur: 2.6, a: { ...pullOut }, b: { ...b }, outS };
+        }
       }
     }
+  }
+
+  /**
+   * The parking place of the building at a point beside the road (set by the
+   * game): a drive, garage or car park bay with the heading a car stands in
+   * it, or null. `taken` tells whether a car already stands at a place.
+   */
+  lotSpot: ((x: number, z: number, rx: number, rz: number, taken: (x: number, z: number) => boolean) => { x: number; y: number; z: number; dx: number; dz: number } | null) | null = null;
+
+  /** Turns into the destination building's drive / garage / car park (false: it has none free). */
+  private intoLot(v: Vehicle): boolean {
+    if (!this.lotSpot || v.truck) return false;
+    const a = this.placement(v, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+    if (!a) return false;
+    const taken = (x: number, z: number) => this.lotCars.some((c) => Math.hypot(c.x - x, c.z - z) < 3);
+    const b = this.lotSpot(a.x, a.z, -a.dz, a.dx, taken);
+    if (!b) return false;
+    const dist = Math.hypot(b.x - a.x, b.z - a.z);
+    v.manoeuvre = { kind: 'lot', t: 0, dur: Math.max(3, Math.min(8, dist / 2.2)), a: { ...a }, b };
+    return true;
+  }
+
+  /** Where the highway comes in from beyond the map (set by the game: the entry road's two ends). */
+  entries: { x: number; z: number }[] = [];
+  /** Newcomers' cars waiting for room at the map edge. */
+  private readonly incoming: { edge: number; s: number }[] = [];
+
+  /**
+   * People moved into a building: their car comes in along the highway from
+   * the map edge, takes the link road into town and drives to the new home
+   * (where it parks at the kerb or turns into the drive).
+   */
+  arrive(target: { edge: number; s: number }): void {
+    if (this.incoming.length < 24) this.incoming.push(target);
+  }
+
+  private sendIncoming(): void {
+    const t = this.traffic;
+    if (this.incoming.length === 0 || this.entries.length === 0) return;
+    const target = this.incoming[0];
+    const e = this.roads.edges.get(target.edge);
+    if (!e) {
+      this.incoming.shift();
+      return;
+    }
+    // Either map edge, whichever is quicker; the highway link leaving the node there.
+    let best: number[] | null = null;
+    for (const p of this.entries) {
+      let node = -1;
+      let nd = 60;
+      for (const n of this.roads.nodes.values()) {
+        const d = Math.hypot(n.x - p.x, n.z - p.z);
+        if (d < nd) (nd = d), (node = n.id);
+      }
+      if (node < 0) continue;
+      for (let l = 0; l < t.linkEdge.length; l++) {
+        if (t.linkFromNode(l) !== node) continue;
+        const r = t.route(l, target.edge);
+        if (r && (!best || r.length < best.length)) best = r;
+      }
+    }
+    if (!best) {
+      this.incoming.shift();
+      return;
+    }
+    const first = best[0];
+    if (this.blocked(first, 0, 0, CAR_GAP * 2)) return;
+    this.incoming.shift();
+    const lastLink = best[best.length - 1];
+    const len = t.linkLen[lastLink];
+    const sAlong = t.linkReverse[lastLink] === 1 ? e.length - target.s : target.s;
+    const endFrac = len > 0 ? Math.max(0.05, Math.min(0.95, sAlong / len)) : 0.5;
+    const edgeId = t.linkEdge[first];
+    this.vehicles.push({
+      path: { links: best, startFrac: 0, endFrac, freight: false },
+      idx: 0,
+      s: 0,
+      lane: 0,
+      speed: t.linkSpeed(first),
+      truck: false,
+      color: CAR_COLORS[Math.floor(this.rand() * CAR_COLORS.length)],
+      model: pickWeighted(CAR_MIX, this.rand()),
+      prevLane: 0,
+      stopWait: 0,
+      cleared: -1,
+      junctionWait: 0,
+      stall: 0,
+      edge: edgeId,
+      frac: 0,
+      reverse: t.linkReverse[first] === 1,
+      enter: 0,
+      manoeuvre: null,
+      arriving: true,
+    });
+  }
+
+  /** Which indicator a turn from link a into link b takes: 1 left, −1 right, 0 straight on. */
+  private turnSide(a: number, b: number): number {
+    const t = this.traffic;
+    const p0 = this.roads.nodes.get(t.linkFromNode(a));
+    const p1 = this.roads.nodes.get(t.linkToNode(a));
+    const p2 = this.roads.nodes.get(t.linkToNode(b));
+    if (!p0 || !p1 || !p2) return 0;
+    const ax = p1.x - p0.x;
+    const az = p1.z - p0.z;
+    const bx = p2.x - p1.x;
+    const bz = p2.z - p1.z;
+    const cross = (ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
+    // Right of travel is (−dz, dx): a positive cross turns right (lamps on the car's −x side).
+    if (cross > 0.3) return -1;
+    if (cross < -0.3) return 1;
+    return 0;
   }
 
   private blocked(link: number, lane: number, s: number, gap: number): boolean {
@@ -738,6 +968,10 @@ export class VehicleRenderer {
               // In the space: it stands there now.
               this.parked.push(m.space);
               remove.add(v);
+            } else if (m.kind === 'lot') {
+              // In the drive / garage / car park: it stays there.
+              this.lotPark(m.b.x, m.b.y, m.b.z, Math.atan2(m.b.dx, m.b.dz), v.color, v.model, v.truck);
+              remove.add(v);
             } else {
               v.s = m.outS ?? v.s;
               v.manoeuvre = null;
@@ -782,6 +1016,14 @@ export class VehicleRenderer {
           continue;
         }
         v.s = Math.max(v.s, Math.min(v.s + v.speed * dt, limit));
+        // Indicate a turn from 35 m before the junction until a little way into the new road.
+        {
+          const lnk = v.path.links[v.idx];
+          const remain = t.linkLen[lnk] - v.s;
+          if (v.idx < v.path.links.length - 1 && remain < 35) v.blink = this.turnSide(lnk, v.path.links[v.idx + 1]);
+          else if (v.idx === v.path.links.length - 1 && remain < 25 && v.path.endFrac < 0.999) v.blink = -1; // pulling in to the right
+          else if (v.s > 8) v.blink = 0;
+        }
         // Advance through links (the route chooses the turn at each junction).
         for (;;) {
           const l = v.path.links[v.idx];
@@ -794,7 +1036,8 @@ export class VehicleRenderer {
             const e = this.roads.edges.get(t.linkEdge[l]);
             const fromA = e ? (t.linkReverse[l] === 1 ? e.length - end : end) : 0;
             v.s = end;
-            if (!this.parkAt(v, t.linkEdge[l], fromA, false)) v.enter = 1e-6;
+            // Home: into its garage; else a kerb space; else it pulls over at the kerb; only then into the lot front.
+            if (!this.intoLot(v) && !this.parkAt(v, t.linkEdge[l], fromA, false) && !this.parkAt(v, t.linkEdge[l], fromA, true)) v.enter = 1e-6;
             break;
           }
           v.s -= len;
@@ -809,7 +1052,7 @@ export class VehicleRenderer {
         v.reverse = t.linkReverse[cur] === 1;
         v.frac = t.linkLen[cur] > 0 ? Math.min(1, v.s / t.linkLen[cur]) : 0;
         // Left the area around the camera.
-        if (!remove.has(v) && v.enter === 0 && !v.manoeuvre && !this.visibleEdges.has(t.linkEdge[v.path.links[v.idx]])) remove.add(v);
+        if (!v.arriving && !remove.has(v) && v.enter === 0 && !v.manoeuvre && !this.visibleEdges.has(t.linkEdge[v.path.links[v.idx]])) remove.add(v);
       }
     }
     if (remove.size > 0) {
@@ -944,9 +1187,41 @@ export class VehicleRenderer {
     return false;
   }
 
+  /** Puts one vehicle body (and its wheels) in the instance buffers. */
+  private put(truck: boolean, model: number, counts: number[], color: number, blink: number, spin: number, steer: number): void {
+    const list = truck ? this.trucks : this.cars;
+    const im = list[model];
+    const i = counts[model];
+    if (!im || i >= im.instanceMatrix.count) return;
+    im.setMatrixAt(i, this.m);
+    this.color.setHex(color);
+    im.setColorAt(i, this.color);
+    (im.geometry.getAttribute('iBlink') as InstancedBufferAttribute).setX(i, blink);
+    counts[model] = i + 1;
+    const set: Wheel[] = (truck ? TRUCK_WHEELS : CAR_WHEELS)[model] ?? [];
+    const wcap = this.wheels.instanceMatrix.count;
+    for (const wh of set) {
+      for (const side of [-1, 1]) {
+        if (this.nWheel >= wcap) return;
+        this.wp.set(side * wh.x, wh.r, wh.z);
+        // Front wheels steer; all roll.
+        this.wq.setFromAxisAngle(this.up, wh.z > 0 ? steer : 0);
+        this.wq2.setFromAxisAngle(this.xAxis, spin);
+        this.wq.multiply(this.wq2);
+        this.ws.set(wh.w, wh.r, wh.r);
+        this.wm.compose(this.wp, this.wq, this.ws).premultiply(this.m);
+        this.wheels.setMatrixAt(this.nWheel, this.wm);
+        this.wheels.setColorAt(this.nWheel, WHITE_COLOR);
+        this.nWheel++;
+      }
+    }
+  }
+
   private draw(): void {
     const nCar = this.cars.map(() => 0);
     const nTruck = this.trucks.map(() => 0);
+    this.nWheel = 0;
+    const dt = this.drawDt;
     for (const v of this.vehicles) {
       const p = v.manoeuvre ? this.manoeuvrePose(v.manoeuvre, this.lp) : this.placement(v, this.lp);
       if (!p) continue;
@@ -961,21 +1236,31 @@ export class VehicleRenderer {
         p.z += p.dx * reach + p.dz * 2 * w;
         ang -= turn;
       }
+      // Rolling: by the distance actually moved; steering: by how fast it turns for its speed.
+      let moved = 0;
+      let yawRate = 0;
+      if (v.drawn) {
+        moved = Math.hypot(p.x - v.drawn.x, p.z - v.drawn.z);
+        let da = ang - v.drawn.heading;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        yawRate = da / dt;
+        if (moved > 6) moved = 0; // a jump (network rebuilt), not driving
+      }
+      const r = (v.truck ? TRUCK_WHEELS : CAR_WHEELS)[v.model]?.[0]?.r ?? 0.33;
+      v.spin = ((v.spin ?? 0) + moved / r) % (Math.PI * 2);
+      const speed = Math.max(1.5, moved / dt);
+      const want = Math.max(-0.55, Math.min(0.55, Math.atan((2.7 * yawRate) / speed)));
+      v.steer = (v.steer ?? 0) + (want - (v.steer ?? 0)) * Math.min(1, dt * 8);
       this.scale.setScalar(1);
       this.pos.set(p.x, p.y, p.z);
       if (v.drawn) (v.drawn.x = p.x), (v.drawn.y = p.y), (v.drawn.z = p.z), (v.drawn.heading = ang);
       else v.drawn = { x: p.x, y: p.y, z: p.z, heading: ang };
       this.q.setFromAxisAngle(this.up, ang);
       this.m.compose(this.pos, this.q, this.scale);
-      this.color.setHex(v.color);
-      const list = v.truck ? this.trucks : this.cars;
-      const counts = v.truck ? nTruck : nCar;
-      const im = list[v.model];
-      const i = counts[v.model];
-      if (i >= im.instanceMatrix.count) continue;
-      im.setMatrixAt(i, this.m);
-      im.setColorAt(i, this.color);
-      counts[v.model] = i + 1;
+      // Hazards while parking or pulling into a lot; the turn indicator otherwise.
+      const blink = v.manoeuvre?.kind === 'in' || v.enter > 0 ? 2 : (v.blink ?? 0);
+      this.put(v.truck, v.model, v.truck ? nTruck : nCar, v.color, blink, v.spin, v.steer);
     }
     this.scale.setScalar(1);
     for (const pk of this.parked) {
@@ -984,13 +1269,7 @@ export class VehicleRenderer {
       this.pos.set(p.x, p.y, p.z);
       this.q.setFromAxisAngle(this.up, Math.atan2(p.dx, p.dz));
       this.m.compose(this.pos, this.q, this.scale);
-      this.color.setHex(pk.color);
-      const im = this.cars[pk.model];
-      const i = nCar[pk.model];
-      if (!im || i >= im.instanceMatrix.count) continue;
-      im.setMatrixAt(i, this.m);
-      im.setColorAt(i, this.color);
-      nCar[pk.model] = i + 1;
+      this.put(false, pk.model, nCar, pk.color, 0, 0, 0);
     }
     // Cars parked in lots and drives, near the camera.
     for (const c of this.lotCars) {
@@ -998,26 +1277,22 @@ export class VehicleRenderer {
       this.pos.set(c.x, c.y, c.z);
       this.q.setFromAxisAngle(this.up, c.heading);
       this.m.compose(this.pos, this.q, this.scale);
-      this.color.setHex(c.color);
-      const list = c.truck ? this.trucks : this.cars;
-      const counts = c.truck ? nTruck : nCar;
-      const im = list[c.model];
-      const i = counts[c.model];
-      if (!im || i >= im.instanceMatrix.count) continue;
-      im.setMatrixAt(i, this.m);
-      im.setColorAt(i, this.color);
-      counts[c.model] = i + 1;
+      this.put(c.truck, c.model, c.truck ? nTruck : nCar, c.color, 0, 0, 0);
     }
     this.cars.forEach((im, k) => (im.count = nCar[k]));
     this.trucks.forEach((im, k) => (im.count = nTruck[k]));
     for (const im of [...this.cars, ...this.trucks]) {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      (im.geometry.getAttribute('iBlink') as InstancedBufferAttribute).needsUpdate = true;
     }
+    this.wheels.count = this.nWheel;
+    this.wheels.instanceMatrix.needsUpdate = true;
+    if (this.wheels.instanceColor) this.wheels.instanceColor.needsUpdate = true;
   }
 
   dispose(): void {
-    for (const im of [...this.cars, ...this.trucks]) im.geometry.dispose();
+    for (const im of [...this.cars, ...this.trucks, this.wheels]) im.geometry.dispose();
     this.material.dispose();
   }
 }

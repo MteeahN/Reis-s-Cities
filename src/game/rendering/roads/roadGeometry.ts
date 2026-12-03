@@ -368,8 +368,24 @@ export function buildJunctionMesh(centre: P2, centreY: number, ends: JunctionEnd
     // Corners run backward along each road (−t) until the kerb lines meet.
     const back = (v: P2) => ({ x: -v.x, z: -v.z });
     const maxD = Math.max(a.e.width, b.e.width) * 2.5;
-    const inner = corner(a.li, b.ri, meet(a.li, back(a.t), b.ri, back(b.t), maxD), CORNER_STEPS);
-    const outer = corner(a.lo, b.ro, meet(a.lo, back(a.t), b.ro, back(b.t), maxD), CORNER_STEPS);
+    // Where the kerb lines do not meet behind both ends (very different set-backs, a bent road),
+    // the corner still rounds in towards the junction (as a kerb corner does) instead of cutting straight across.
+    const bow = (p: P2, q: P2): P2 | null => {
+      const mx = (p.x + q.x) / 2;
+      const mz = (p.z + q.z) / 2;
+      const ox = mx - centre.x;
+      const oz = mz - centre.z;
+      const ol = Math.hypot(ox, oz);
+      if (ol < 0.01) return null;
+      const k = Math.min(Math.hypot(q.x - p.x, q.z - p.z) * 0.35, 6, ol * 0.5) / ol;
+      return { x: mx - ox * k, z: mz - oz * k };
+    };
+    // (the far side of a bend wider than straight on, or a road running straight through: a chord is right)
+    const reflex = a.t.x * b.t.z - a.t.z * b.t.x < 0 || a.t.x * b.t.x + a.t.z * b.t.z < -0.9;
+    const innerC = meet(a.li, back(a.t), b.ri, back(b.t), maxD) ?? (reflex ? null : bow(a.li, b.ri));
+    const outerC = meet(a.lo, back(a.t), b.ro, back(b.t), maxD) ?? (reflex ? null : bow(a.lo, b.ro));
+    const inner = corner(a.li, b.ri, innerC, CORNER_STEPS);
+    const outer = corner(a.lo, b.ro, outerC, CORNER_STEPS);
     boundary.push({ p: a.ri, y: ya }, { p: a.li, y: ya });
     for (let k = 1; k < CORNER_STEPS; k++) boundary.push({ p: inner[k], y: ya + ((yb - ya) * k) / CORNER_STEPS });
     // Sidewalk corner (raised), kerb face and outer skirt.

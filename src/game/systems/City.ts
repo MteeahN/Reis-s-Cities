@@ -1191,6 +1191,8 @@ export class City {
         { w: { x: hi + GAP, z: mid + shift }, alongX: false, into: { x: -1, z: 0 } },
       );
     }
+    // First only where the city can start away from the water, then anywhere.
+    for (const inlandOnly of [true, false])
     for (const { w, alongX, into } of options) {
       if (wet(w.x, w.z)) continue;
       const starts: P2[] = [];
@@ -1224,7 +1226,7 @@ export class City {
         }
         anchor = { kind: 'node', nodeId: node.id, point: { x: node.x, z: node.z } };
       }
-      const link = ok ? this.buildEntryLink(w, into, anywhere) : null;
+      const link = ok ? this.buildEntryLink(w, into, anywhere, inlandOnly) : null;
       if (!link) {
         rollback();
         continue;
@@ -1243,13 +1245,20 @@ export class City {
    * into the owned land (direction `into`), preferably without a bridge;
    * returns the link road's end.
    */
-  private buildEntryLink(w: P2, into: P2, world: PlannerWorld): P2 | null {
+  private buildEntryLink(w: P2, into: P2, world: PlannerWorld, inlandOnly = false): P2 | null {
     const type = getRoadType('citylink');
     const hit = this.roads.nearestEdge(w.x, w.z, 48, true);
     if (!hit || hit.edge.typeId !== 'intercity') return null;
-    for (const dry of [true, false]) {
-      for (const reach of [176, 160, 192, 144, 208]) {
+    // The city starts where the link ends: never at the water's edge (a river or lake bank).
+    const nearWater = (q: P2) => {
+      for (let dz = -56; dz <= 56; dz += 8) for (let dx = -56; dx <= 56; dx += 8) if (this.world.grid.isWater(Math.floor((q.x + dx) / CELL_SIZE), Math.floor((q.z + dz) / CELL_SIZE))) return true;
+      return false;
+    };
+    for (const [dry, inland] of [[true, true], [false, true], [true, false], [false, false]] as const) {
+      if (inlandOnly && !inland) break;
+      for (const reach of [176, 160, 192, 144, 208, 224, 128]) {
         const end = { x: hit.point.x + into.x * reach, z: hit.point.z + into.z * reach };
+        if (inland && nearWater(end)) continue;
         const plan = planRoad(this.roads, { kind: 'edge', edgeId: hit.edge.id, t: hit.t, point: hit.point }, { kind: 'free', point: end }, null, type, world, Infinity);
         if (!plan.valid || (dry && plan.bridgeLength > 0)) continue;
         commitRoad(this.roads, plan);

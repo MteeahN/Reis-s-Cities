@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, type BufferGeometry, CapsuleGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { inkEdges, patchInk } from './ink';
 import { CELL_SIZE, GRID_CELLS } from '../core/config';
@@ -47,13 +47,19 @@ const PART_BOTTOM = 2;
 const PART_SKIN = 3;
 const PART_HAIR = 4;
 
+/** A limb with rounded ends (a capsule fitted to a w × h × d box, slightly flattened front to back). */
+function roundLimb(w: number, h: number, d: number): BufferGeometry {
+  const r = Math.min(w, d) / 2;
+  return new CapsuleGeometry(r, Math.max(0.01, h - 2 * r), 3, 10).scale(w / (2 * r), 1, d / (2 * r));
+}
+
 /** A low-poly person of the given build in one of three walking poses (stride −1, 0, 1). */
 export function figure(body: Body, stride: number): BufferGeometry {
   const parts: { g: BufferGeometry; part: number; color?: RGB }[] = [];
   const shoes: RGB = [0.08, 0.08, 0.08];
   // A box hanging from a pivot (hip / shoulder), swung by `angle` about x; `drop` / `fwd` move it along the limb.
   const limb = (w: number, h: number, d: number, x: number, pivotY: number, angle: number, drop = 0, fwd = 0) =>
-    new BoxGeometry(w, h, d).translate(0, -h / 2 - drop, fwd).rotateX(angle).translate(x, pivotY, 0);
+    roundLimb(w, h, d).translate(0, -h / 2 - drop, fwd).rotateX(angle).translate(x, pivotY, 0);
   const dress = body === 'dress';
   const swing = (stride * Math.PI) / (dress ? 9 : 7);
   for (const side of [-1, 1]) {
@@ -67,27 +73,33 @@ export function figure(body: Body, stride: number): BufferGeometry {
     const legD = dress ? 0.12 : 0.17;
     const legPart = dress ? PART_SKIN : PART_BOTTOM;
     parts.push({ g: limb(legW, 0.44, legD, side * 0.1, 0.9, a), part: legPart });
-    parts.push({ g: new BoxGeometry(legW * 0.92, 0.42, legD * 0.92).translate(0, -0.21, 0).rotateX(a - bend).translate(side * 0.1, kneeY, kneeZ), part: legPart });
-    parts.push({ g: new BoxGeometry(0.15, 0.08, 0.26).translate(0, -0.42, 0.05).rotateX(a - bend).translate(side * 0.1, kneeY, kneeZ), part: PART_FIXED, color: shoes });
+    parts.push({ g: roundLimb(legW * 0.92, 0.42, legD * 0.92).translate(0, -0.21, 0).rotateX(a - bend).translate(side * 0.1, kneeY, kneeZ), part: legPart });
+    parts.push({ g: new SphereGeometry(0.1, 8, 6).scale(0.75, 0.45, 1.35).translate(0, -0.43, 0.05).rotateX(a - bend).translate(side * 0.1, kneeY, kneeZ), part: PART_FIXED, color: shoes });
     // Arms: sleeve and hand.
     const armSwing = body === 'handbag' && side === 1 ? 0.05 : -side * swing * 0.8;
     parts.push({ g: limb(0.1, 0.36, 0.12, side * 0.27, 1.46, armSwing), part: PART_TOP });
-    parts.push({ g: limb(0.085, 0.26, 0.1, side * 0.27, 1.46, armSwing, 0.36), part: PART_SKIN });
+    parts.push({ g: limb(0.085, 0.22, 0.1, side * 0.27, 1.46, armSwing, 0.36), part: PART_TOP });
+    parts.push({ g: new SphereGeometry(0.055, 8, 6).scale(0.85, 1.15, 1).translate(0, -0.64, 0).rotateX(armSwing).translate(side * 0.27, 1.46, 0), part: PART_SKIN });
   }
   if (dress) {
     // Flared skirt (a short truncated cone) over the hips.
     parts.push({ g: new CylinderGeometry(0.2, 0.32, 0.55, 8).translate(0, 0.62, 0), part: PART_BOTTOM });
   }
   // Hips, a torso tapering from the shoulders, rounded shoulders, neck, head with a nose, and hair.
-  if (!dress) parts.push({ g: new BoxGeometry(0.36, 0.2, 0.22).translate(0, 0.92, 0), part: PART_BOTTOM });
-  parts.push({ g: new CylinderGeometry(dress ? 0.19 : 0.21, dress ? 0.16 : 0.18, 0.6, 8).scale(1, 1, 0.6).translate(0, 1.2, 0), part: PART_TOP });
-  for (const side of [-1, 1]) parts.push({ g: new SphereGeometry(0.085, 6, 4).translate(side * 0.22, 1.44, 0), part: PART_TOP });
+  if (!dress) parts.push({ g: new CylinderGeometry(0.17, 0.19, 0.22, 12).scale(1, 1, 0.66).translate(0, 0.92, 0), part: PART_BOTTOM });
+  parts.push({ g: new CylinderGeometry(dress ? 0.19 : 0.21, dress ? 0.16 : 0.18, 0.6, 12).scale(1, 1, 0.6).translate(0, 1.2, 0), part: PART_TOP });
+  for (const side of [-1, 1]) parts.push({ g: new SphereGeometry(0.085, 10, 8).translate(side * 0.22, 1.44, 0), part: PART_TOP });
+  // Ears, and eyes (dark dots) on the face.
+  for (const side of [-1, 1]) {
+    parts.push({ g: new SphereGeometry(0.028, 6, 4).scale(0.5, 1, 0.8).translate(side * 0.115, 1.69, 0), part: PART_SKIN });
+    parts.push({ g: new SphereGeometry(0.013, 5, 4).translate(side * 0.04, 1.72, 0.108), part: PART_FIXED, color: [0.08, 0.08, 0.1] });
+  }
   parts.push({ g: new CylinderGeometry(0.055, 0.06, 0.12, 6).translate(0, 1.55, 0), part: PART_SKIN });
   parts.push({ g: new SphereGeometry(0.12, 10, 8).scale(0.95, 1.08, 1).translate(0, 1.7, 0), part: PART_SKIN });
   parts.push({ g: new BoxGeometry(0.035, 0.05, 0.05).translate(0, 1.68, 0.12), part: PART_SKIN });
   parts.push({ g: new SphereGeometry(0.13, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.73, -0.012), part: PART_HAIR });
   // A belt on trousers.
-  if (!dress) parts.push({ g: new BoxGeometry(0.37, 0.05, 0.23).translate(0, 0.99, 0), part: PART_FIXED, color: [0.16, 0.12, 0.09] });
+  if (!dress) parts.push({ g: new CylinderGeometry(0.192, 0.192, 0.05, 12).scale(1, 1, 0.66).translate(0, 0.99, 0), part: PART_FIXED, color: [0.16, 0.12, 0.09] });
   if (dress) parts.push({ g: new BoxGeometry(0.24, 0.32, 0.08).translate(0, 1.42, -0.12), part: PART_HAIR });
   if (body === 'backpack') {
     parts.push({ g: new BoxGeometry(0.34, 0.42, 0.18).translate(0, 1.08, -0.21), part: PART_FIXED, color: [0.2, 0.25, 0.32] });
@@ -125,7 +137,7 @@ function figureMaterial(): MeshStandardMaterial {
   else if (aPart > 3.5) vColor.rgb = aHair;`,
       );
   };
-  mat.customProgramCacheKey = () => 'reis-pedestrian-v3';
+  mat.customProgramCacheKey = () => 'reis-pedestrian-v4';
   patchInk(mat, { fade: [60, 220], width: 0.9, strength: 0.7 });
   return mat;
 }

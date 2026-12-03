@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, ExtrudeGeometry, MeshStandardMaterial, Shape } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { inkEdges, patchInk } from './ink';
-import { nightUniform } from './nightUniform';
+import { nightUniform, timeUniform } from './nightUniform';
 
 /** Lamp kinds and their emissive colours (linear RGB). */
 type Light = 'head' | 'tail' | 'amber';
@@ -16,12 +16,15 @@ interface Prism {
   shade: number;
   x?: number;
 }
-interface Wheel {
+export interface Wheel {
   x: number;
   z: number;
   r: number;
   w: number;
 }
+
+/** Set while models are built for the traffic renderer: wheels are left out (it draws them turning). */
+let skipWheels = false;
 
 /**
  * Merges silhouettes, box parts and wheels into one geometry with a per-vertex
@@ -52,7 +55,7 @@ function model(prisms: Prism[], parts: Part[], wheels: Wheel[]): BufferGeometry 
     push(g, p.shade);
   }
   for (const [w, h, l, x, y, z, shade, light] of parts) push(new BoxGeometry(w, h, l).translate(x, y, z), shade, light);
-  for (const wh of wheels) {
+  for (const wh of skipWheels ? [] : wheels) {
     for (const side of [-1, 1]) {
       push(new CylinderGeometry(wh.r, wh.r, wh.w, 12).rotateZ(Math.PI / 2).translate(side * wh.x, wh.r, wh.z), TYRE);
       push(new CylinderGeometry(wh.r * 0.58, wh.r * 0.58, wh.w + 0.03, 10).rotateZ(Math.PI / 2).translate(side * wh.x, wh.r, wh.z), RIM);
@@ -92,6 +95,8 @@ function carDetails(o: { w: number; front: number; back: number; lampY: number; 
     [0.36, 0.13, 0.05, hx, o.tailY, back, TAIL, 'tail'],
     [0.08, 0.1, 0.06, -(w / 2 - 0.1), o.lampY, front - 0.2, LAMP, 'amber'],
     [0.08, 0.1, 0.06, w / 2 - 0.1, o.lampY, front - 0.2, LAMP, 'amber'],
+    [0.2, 0.08, 0.05, -(w / 2 - 0.25), o.tailY - 0.12, back, LAMP, 'amber'],
+    [0.2, 0.08, 0.05, w / 2 - 0.25, o.tailY - 0.12, back, LAMP, 'amber'],
     [0.2, 0.12, 0.1, -(w / 2 + 0.08), o.mirrorY, o.mirrorZ, 1],
     [0.2, 0.12, 0.1, w / 2 + 0.08, o.mirrorY, o.mirrorZ, 1],
   ];
@@ -126,7 +131,20 @@ const truckWheels: Wheel[] = [
   { x: 1.0, z: -2.8, r: 0.5, w: 0.34 },
 ];
 
-export function carModels(): BufferGeometry[] {
+/** Wheels of each car model (same order as carModels): x is the half track. */
+export const CAR_WHEELS: Wheel[][] = [pair(0.8, 1.35, -1.35, 0.33), pair(0.76, 1.2, -1.2, 0.32), pair(0.84, 1.45, -1.45, 0.4, 0.28), pair(0.88, 2.0, -1.6, 0.38, 0.26)];
+
+/** Car bodies; with `wheels` false the wheels are left out (drawn separately, turning). */
+export function carModels(wheels = true): BufferGeometry[] {
+  skipWheels = !wheels;
+  try {
+    return carBodies();
+  } finally {
+    skipWheels = false;
+  }
+}
+
+function carBodies(): BufferGeometry[] {
   return [
     // Sedan: three-box silhouette with a sloped windscreen and a boot.
     model(
@@ -199,7 +217,93 @@ export function carModels(): BufferGeometry[] {
 /** Share of each car model in traffic (sedan, hatchback, SUV, van). */
 export const CAR_MIX = [0.38, 0.27, 0.23, 0.12];
 
-export function truckModels(): BufferGeometry[] {
+export function truckModels(wheels = true): BufferGeometry[] {
+  skipWheels = !wheels;
+  try {
+    return truckBodies();
+  } finally {
+    skipWheels = false;
+  }
+}
+
+/** Wheels of each truck model (same order as truckModels). */
+export const TRUCK_WHEELS: Wheel[][] = [truckWheels, truckWheels].map((w) => w.map((x) => ({ ...x })));
+
+/**
+ * One wheel, 1 m across and 1 m wide (scaled per wheel), axle along x:
+ * tyre with a tread, a rim with five spokes and a hub.
+ */
+export function wheelGeometry(): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const add = (g: BufferGeometry, shade: number) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    n.deleteAttribute('uv');
+    const c = n.getAttribute('position').count;
+    n.setAttribute('color', new BufferAttribute(new Float32Array(c * 3).fill(shade), 3));
+    n.setAttribute('aGlow', new BufferAttribute(new Float32Array(c * 3), 3));
+    parts.push(n);
+  };
+  add(new CylinderGeometry(1, 1, 1, 18).rotateZ(Math.PI / 2), TYRE);
+  // Tread blocks: the turning shows.
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2;
+    add(new BoxGeometry(0.9, 0.16, 0.12).translate(0, 0.98, 0).rotateX(a), 0.03);
+  }
+  for (const side of [-1, 1]) {
+    add(new CylinderGeometry(0.62, 0.62, 0.04, 16).rotateZ(Math.PI / 2).translate(side * 0.5, 0, 0), RIM * 0.75);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      add(new BoxGeometry(0.05, 0.55, 0.13).translate(side * 0.525, 0.28, 0).rotateX(a), RIM * 1.1);
+    }
+    add(new CylinderGeometry(0.16, 0.16, 0.08, 10).rotateZ(Math.PI / 2).translate(side * 0.53, 0, 0), 0.35);
+  }
+  const g = inkEdges(mergeGeometries(parts)!, 40);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/**
+ * The mayor's own car: a long, low black performance estate — wide wheel
+ * arches, a sloping glasshouse with a roof spoiler, a big grille, slim lamps,
+ * dark multi-spoke wheels and red brake callipers. (Our own drawing, no badges.)
+ */
+export function mayorCar(): BufferGeometry {
+  const w = 1.96;
+  const body: Prism[] = [
+    { pts: [[-2.48, 0.3], [2.5, 0.3], [2.56, 0.62], [2.42, 0.8], [1.3, 0.94], [-2.36, 0.98], [-2.52, 0.74]], w, shade: 1 },
+    { pts: [[1.28, 0.94], [0.48, 1.36], [-2.2, 1.38], [-2.42, 0.98]], w: w - 0.16, shade: GLASS },
+    { pts: [[0.56, 1.32], [0.42, 1.43], [-2.18, 1.45], [-2.3, 1.33]], w: w - 0.2, shade: 1 },
+  ];
+  const parts: Part[] = [
+    ...carDetails({ w, front: 2.52, back: -2.5, lampY: 0.72, tailY: 0.84, mirrorY: 1.0, mirrorZ: 0.95, bumperY: 0.38 }),
+    ...sideDetails({ w, front: 2.48, back: -2.5, sillY: 0.36, beltY: 0.96, pillarZ: -0.35, roofY: 1.4, glassW: w - 0.16, wheelZ: [1.5, -1.45], wheelR: 0.36 }),
+    // Wide arches (flared over the wheels).
+    ...[1.5, -1.45].flatMap((z): Part[] => [
+      [0.12, 0.16, 1.1, -(w / 2 + 0.04), 0.78, z, 0.9],
+      [0.12, 0.16, 1.1, w / 2 + 0.04, 0.78, z, 0.9],
+    ]),
+    // Big honeycomb grille, slim light bars front and back, roof spoiler, rails, twin oval tailpipes.
+    [1.3, 0.34, 0.05, 0, 0.5, 2.55, GRILLE],
+    [w - 0.3, 0.05, 0.05, 0, 0.82, 2.48, LAMP, 'head'],
+    [w - 0.2, 0.05, 0.05, 0, 0.92, -2.5, TAIL, 'tail'],
+    [w - 0.3, 0.06, 0.3, 0, 1.47, -2.18, 1],
+    [0.05, 0.05, 2.4, -0.72, 1.48, -0.9, GRILLE],
+    [0.05, 0.05, 2.4, 0.72, 1.48, -0.9, GRILLE],
+    [0.22, 0.1, 0.1, -0.62, 0.34, -2.52, RIM],
+    [0.22, 0.1, 0.1, 0.62, 0.34, -2.52, RIM],
+    // Red brake callipers behind the spokes.
+    ...[1.5, -1.45].flatMap((z): Part[] => [
+      [0.06, 0.16, 0.22, -(w / 2 - 0.16), 0.36, z + 0.12, 0.55, 'tail'],
+      [0.06, 0.16, 0.22, w / 2 - 0.16, 0.36, z + 0.12, 0.55, 'tail'],
+    ]),
+  ];
+  return model(body, parts, [
+    { x: 0.86, z: 1.5, r: 0.36, w: 0.3 },
+    { x: 0.86, z: -1.45, r: 0.36, w: 0.3 },
+  ]);
+}
+
+function truckBodies(): BufferGeometry[] {
   // Cab-over tractor with a raked windscreen, sun visor, mirrors, fuel tanks and chassis.
   const cabShape: Prism[] = [
     { pts: [[1.6, 0.75], [3.62, 0.75], [3.66, 1.6], [3.5, 2.7], [1.6, 2.75]], w: 2.3, shade: 1 },
@@ -264,14 +368,25 @@ export function vehicleMaterial(): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 0.3 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = nightUniform;
+    shader.uniforms.uTime = timeUniform;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aGlow;\nvarying vec3 vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aGlow;\nvarying vec3 vGlow;\nvarying float vBlink;\nvarying float vSideX;\n#ifdef USE_INSTANCING\nattribute float iBlink;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;\nvSideX = position.x;\n#ifdef USE_INSTANCING\nvBlink = iBlink;\n#else\nvBlink = 0.0;\n#endif');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec3 vGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * (0.12 + uNight * 4.0);');
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uTime;\nvarying vec3 vGlow;\nvarying float vBlink;\nvarying float vSideX;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+{
+  // Amber lamps are the indicators: they flash on the side the car turns to, both for hazards.
+  float amber = step(0.9, vGlow.r) * step(0.4, vGlow.g) * step(vGlow.g, 0.7);
+  float side = vSideX < 0.0 ? -1.0 : 1.0;
+  float on = (abs(vBlink - side) < 0.5 || vBlink > 1.5) ? step(0.5, fract(uTime * 1.6)) : 0.0;
+  totalEmissiveRadiance += vGlow * (0.12 + uNight * 4.0) * (1.0 - amber * on) + vGlow * amber * on * 6.0;
+}`,
+      );
   };
-  mat.customProgramCacheKey = () => 'reis-vehicle-v2';
+  mat.customProgramCacheKey = () => 'reis-vehicle-v3';
   patchInk(mat, { fade: [250, 900], width: 1 });
   return mat;
 }

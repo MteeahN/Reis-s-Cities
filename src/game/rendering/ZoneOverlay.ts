@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, Mesh, MeshBasicMaterial, NearestFilter, RGBAFormat } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, Mesh, DoubleSide, MeshBasicMaterial, NearestFilter, RGBAFormat } from 'three';
 import { GRID_CELLS } from '../core/config';
 import type { City } from '../systems/City';
 import { buildZoneLots, type ZoneLot } from '../world/zoneStrips';
@@ -43,7 +43,8 @@ export class ZoneOverlay {
   ) {
     this.mesh = new Mesh(
       new BufferGeometry(),
-      new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+      // Both sides: lots on one side of a road are wound the other way round.
+      new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     );
     this.mesh.name = 'zone-lots';
     this.mesh.visible = false;
@@ -131,7 +132,8 @@ export class ZoneOverlay {
       if (occupancy.building[k] !== 0) [r, g, b, a] = [0, 0, 0, 0];
       else if (this.preview.has(k)) [r, g, b, a] = [this.previewColor.r, this.previewColor.g, this.previewColor.b, 0.6];
       else if (zones.zone[k]) [r, g, b, a] = [...ZONE_RGB[zones.zone[k]] ?? ZONE_RGB[0], 0.5] as [number, number, number, number];
-      else [r, g, b, a] = [...ZONE_RGB[0], 0.13] as [number, number, number, number];
+      // Empty zoneable lots: a clear pale square, easy to see on grass.
+      else [r, g, b, a] = [0.95, 0.96, 0.92, 0.3];
       for (let v = 0; v < 4; v++) arr.set([r, g, b, a], (q * 4 + v) * 4);
     });
     col.needsUpdate = true;

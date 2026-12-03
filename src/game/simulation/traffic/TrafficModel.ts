@@ -803,6 +803,54 @@ export class TrafficModel {
    * A path drawn from the current routed trips, weighted by volume — the
    * actual route (and junction turns) the assignment gives those trips.
    */
+  /**
+   * The fastest route (by current travel times) from the end of link `from` to
+   * a link on edge `toEdge`: the links, `from` first. Null if none.
+   */
+  route(from: number, toEdge: number): number[] | null {
+    if (this.dirty) this.rebuild();
+    if (from < 0 || from >= this.linkEdge.length) return null;
+    if (this.linkEdge[from] === toEdge) return [from];
+    const n = this.nodeIds.length;
+    const dist = new Float64Array(n).fill(Infinity);
+    const via = new Int32Array(n).fill(-1);
+    const start = this.linkTo[from];
+    dist[start] = 0;
+    const open = new Set<number>([start]);
+    let goal = -1;
+    while (open.size) {
+      let u = -1;
+      let best = Infinity;
+      for (const k of open) if (dist[k] < best) (best = dist[k]), (u = k);
+      open.delete(u);
+      for (const l of this.outLinks[u]) {
+        if (this.linkEdge[l] === toEdge) {
+          goal = l;
+          break;
+        }
+        const v = this.linkTo[l];
+        const d = best + (this.linkTime[l] || this.linkT0[l]);
+        if (d < dist[v]) {
+          dist[v] = d;
+          via[v] = l;
+          open.add(v);
+        }
+      }
+      if (goal >= 0) break;
+    }
+    if (goal < 0) return null;
+    const links = [goal];
+    let node = this.linkFrom[goal];
+    for (let guard = 0; node !== start && guard < 100_000; guard++) {
+      const l = via[node];
+      if (l < 0) return null;
+      links.push(l);
+      node = this.linkFrom[l];
+    }
+    links.push(from);
+    return links.reverse();
+  }
+
   samplePath(rand: () => number): VehiclePath | null {
     if (this.flows.length === 0 || this.flowTotal <= 0 || this.dirty) return null;
     let x = rand() * this.flowTotal;

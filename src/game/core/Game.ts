@@ -1,6 +1,6 @@
 import { bezierTangent } from '../entities/road/curve';
 import { DriveController } from '../camera/DriveController';
-import { carModels, vehicleMaterial } from '../rendering/VehicleModels';
+import { mayorCar, vehicleMaterial } from '../rendering/VehicleModels';
 import { Mesh } from 'three';
 import type { PhotoSettings } from './events';
 import { StoryRun } from '../systems/Story';
@@ -328,6 +328,30 @@ export class Game {
     this.trafficOverlay = new TrafficOverlay(this.city.traffic, this.city.roads, this.roadRenderer);
     this.signals = new TrafficSignals(this.city.roads);
     this.vehicles = new VehicleRenderer(this.city.traffic, this.city.roads, this.roadRenderer, this.signals, 600, this.city.parking);
+    // A car arriving home turns into the house's garage (houses with one), else it parks at the kerb.
+    this.vehicles.lotSpot = (x, z, rx, rz, taken) => {
+      for (const off of [5, 8, 12]) {
+        const id = this.city.buildingAtWorld(x + rx * off, z + rz * off);
+        const b = id ? this.city.buildings.items.get(id) : undefined;
+        if (!b || b.state !== 'active') continue;
+        const def = getBuilding(b.defId);
+        const W = def.footprint[0] * CELL_SIZE;
+        const D = def.footprint[1] * CELL_SIZE;
+        if (def.spec?.style !== 'house' || W <= 8) return null;
+        const m = BuildingRenderer.modelMatrix(b);
+        const p = new Vector3(W / 2 - 2.4, 0.1, D / 2 - 3.9).applyMatrix4(m);
+        const d = new Vector3(0, 0, -1).transformDirection(m);
+        if (taken(p.x, p.z)) return null;
+        return { x: p.x, y: p.y, z: p.z, dx: d.x, dz: d.z };
+      }
+      return null;
+    };
+    // Newcomers drive in: from the highway at the map edge to their new home.
+    this.city.population.onMoveIn = (id) => {
+      const b = this.city.buildings.items.get(id);
+      const at = b ? this.city.traffic.attach(b) : null;
+      if (at) this.vehicles.arrive(at);
+    };
     this.transitRenderer = new TransitRenderer(this.city.transit, this.city.roads, this.roadRenderer);
     this.scene.add(this.transitRenderer.group);
     this.pedestrians = new PedestrianRenderer(this.city.roads, this.city.buildings, this.city.occupancy, this.roadRenderer, this.signals);
@@ -817,6 +841,7 @@ export class Game {
     this.roadRenderer.update();
     this.signals.update(dt * this.sim.speed);
     this.trafficControls.update();
+    this.vehicles.entries = this.city.entries;
     this.vehicles.update(dt, this.sim.speed, this.cameraCtl.target.x, this.cameraCtl.target.z, this.cameraCtl.distance);
     this.transitRenderer.update(dt, this.sim.speed);
     if (this.city.petitions.version !== this.petitionsSeen) {
@@ -1283,8 +1308,11 @@ export class Game {
     this.drive = d;
     if (!this.car) {
       const mat = vehicleMaterial();
-      mat.color.setHex(0xc0392b);
-      this.car = new Mesh(carModels()[0], mat);
+      // The mayor's own car: a black performance estate.
+      mat.color.setHex(0x16171a);
+      mat.metalness = 0.55;
+      mat.roughness = 0.28;
+      this.car = new Mesh(mayorCar(), mat);
       this.car.castShadow = true;
       this.scene.add(this.car);
     }

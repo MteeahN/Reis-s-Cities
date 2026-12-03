@@ -202,12 +202,16 @@ export function proceduralParts(spec: ProceduralSpec, arch: ArchStyle = 'modern'
       // Mailbox.
       box(parts, [0.35, 1.1, 0.3], [doorX + 1.1, 0.1, front - 0.6], '#3b4a5a');
       if (wide) {
-        // Garage with driveway, often a car on it.
-        box(parts, [3.6, 2.6, 5], [W / 2 - 2.4, 0.1, front - 4], s.accent);
+        // Garage with a driveway: open at the front (side walls, back wall, roof), room for the car.
+        box(parts, [0.2, 2.6, 5], [W / 2 - 2.4 - 1.7, 0.1, front - 4], s.accent);
+        box(parts, [0.2, 2.6, 5], [W / 2 - 2.4 + 1.7, 0.1, front - 4], s.accent);
+        box(parts, [3.6, 2.6, 0.2], [W / 2 - 2.4, 0.1, front - 6.4], s.accent);
+        box(parts, [3.2, 0.05, 4.8], [W / 2 - 2.4, 0.1, front - 4], '#8f8a80');
         box(parts, [3.9, 0.25, 5.3], [W / 2 - 2.4, 2.7, front - 4], s.roof);
-        box(parts, [2.8, 2, 0.15], [W / 2 - 2.4, 0.1, front - 1.45], '#d8d4cc');
+        // Open garage (the family's car drives in): a dark inside, the door rolled up under the lintel.
+        box(parts, [2.8, 2, 0.05], [W / 2 - 2.4, 0.1, front - 6.3], '#3a3530');
+        box(parts, [2.9, 0.3, 0.18], [W / 2 - 2.4, 2.1, front - 1.45], '#d8d4cc');
         box(parts, [3, 0.06, 1.3], [W / 2 - 2.4, 0.12, front - 0.75], ASPHALT);
-        if (r(2) < 0.7) car(parts, W / 2 - 2.4, front - 0.8, CAR_COLORS[Math.floor(r(3) * CAR_COLORS.length)]);
       }
       if (deep) {
         tree(parts, W / 2 - 2, -D / 2 + 3, 1.2);

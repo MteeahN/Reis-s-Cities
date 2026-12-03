@@ -18,8 +18,8 @@ function part(geo: BufferGeometry, material: MeshStandardMaterial, x = 0, y = 0,
 
 /**
  * The player's character in walk mode: a jointed figure (hips, waist, chest,
- * neck and head; upper arms, forearms, hands; thighs, shins, shoes) in a
- * jacket, jeans and trainers, with a shoulder bag. `animate` bends knees and
+ * neck and head; upper arms, forearms, hands; thighs, shins, shoes): the
+ * mayor in a dark suit and red tie, with the sash of office and a gold badge. `animate` bends knees and
  * elbows as it walks, bobs and turns the body a little, and breathes when it
  * stands still.
  */
@@ -34,17 +34,22 @@ export class Avatar {
   private t = 0;
 
   constructor() {
-    const jacket = mat(0x2a63b8, 0.75);
-    const jacketDark = mat(0x1f4a8a, 0.8);
-    const shirt = mat(0xf2efe6);
-    const jeans = mat(0x34465e, 0.85);
+    // The mayor: a dark suit, white shirt and red tie, polished shoes, greying hair and the
+    // red-and-white sash of office across the chest.
+    const jacket = mat(0x1f2a44, 0.6);
+    const jacketDark = mat(0x161e31, 0.6);
+    const shirt = mat(0xf6f4ee);
+    const jeans = mat(0x1f2a44, 0.65);
     const skin = mat(0xe3b48c, 0.65);
-    const hair = mat(0x3a2a1e, 0.9);
-    const shoe = mat(0xf4f2ec, 0.6);
-    const sole = mat(0x2b2d31, 0.9);
-    const bag = mat(0x8a5a32, 0.7);
+    const hair = mat(0x8c8780, 0.9);
+    const shoe = mat(0x17181b, 0.3);
+    const sole = mat(0x0e0f11, 0.9);
+    const bag = mat(0xc8252b, 0.6);
+    const sashWhite = mat(0xf6f4ee, 0.6);
+    const tie = mat(0xb3202a, 0.5);
+    const gold = mat(0xd4af37, 0.35);
     const eye = mat(0x1d1f24, 0.4);
-    this.materials.push(jacket, jacketDark, shirt, jeans, skin, hair, shoe, sole, bag, eye);
+    this.materials.push(jacket, jacketDark, shirt, jeans, skin, hair, shoe, sole, bag, sashWhite, tie, gold, eye);
 
     // Hips at 0.95 m: the legs hang from them, the waist and chest stand on them.
     this.hips.position.y = 0.95;
@@ -58,8 +63,9 @@ export class Avatar {
       const shin = new Group();
       shin.position.y = -0.44;
       shin.add(part(new CapsuleGeometry(0.07, 0.3, 6, 14), jeans, 0, -0.2, 0));
-      // Trainers: an upper on a darker sole, toe forwards (+z).
-      shin.add(part(new BoxGeometry(0.13, 0.09, 0.27), shoe, 0, -0.44, 0.05));
+      // Oxford shoes: a rounded toe, toe forwards (+z).
+      shin.add(part(new BoxGeometry(0.12, 0.08, 0.24), shoe, 0, -0.44, 0.03));
+      shin.add(part(new SphereGeometry(0.06, 8, 6).scale(1, 0.7, 1.1), shoe, 0, -0.45, 0.15));
       shin.add(part(new BoxGeometry(0.135, 0.03, 0.28), sole, 0, -0.495, 0.05));
       thigh.add(shin);
       this.hips.add(thigh);
@@ -70,13 +76,20 @@ export class Avatar {
     this.chest.position.y = 0.12;
     this.hips.add(this.chest);
     this.chest.add(part(new CylinderGeometry(0.21, 0.18, 0.56, 14).scale(1, 1, 0.62), jacket, 0, 0.3, 0));
-    this.chest.add(part(new BoxGeometry(0.1, 0.42, 0.03), shirt, 0, 0.34, 0.12));
+    // Shirt and tie in the V of the jacket, lapels, buttons, a pocket square.
+    this.chest.add(part(new BoxGeometry(0.11, 0.3, 0.03), shirt, 0, 0.42, 0.115));
+    this.chest.add(part(new BoxGeometry(0.045, 0.28, 0.02).translate(0, -0.14, 0), tie, 0, 0.56, 0.13));
+    this.chest.add(part(new BoxGeometry(0.06, 0.04, 0.025), tie, 0, 0.56, 0.13));
+    for (const sd of [-1, 1]) this.chest.add(part(new BoxGeometry(0.05, 0.28, 0.02).rotateZ(sd * 0.3), jacketDark, sd * 0.07, 0.44, 0.125));
     this.chest.add(part(new BoxGeometry(0.3, 0.06, 0.2), jacketDark, 0, 0.6, 0));
-    this.chest.add(part(new BoxGeometry(0.03, 0.5, 0.03), jacketDark, 0.06, 0.3, 0.125));
-    // Shoulder bag: strap across the chest, the bag at the hip.
-    this.chest.add(part(new BoxGeometry(0.05, 0.62, 0.02).rotateZ(0.75), bag, 0, 0.3, 0.135));
-    this.chest.add(part(new BoxGeometry(0.06, 0.62, 0.02).rotateZ(-0.75), bag, 0, 0.3, -0.135));
-    this.chest.add(part(new BoxGeometry(0.1, 0.24, 0.3), bag, -0.24, 0.02, 0.02));
+    for (const y of [0.12, 0.24]) this.chest.add(part(new SphereGeometry(0.014, 6, 4), jacketDark, 0.02, y, 0.13));
+    this.chest.add(part(new BoxGeometry(0.06, 0.03, 0.02), sashWhite, -0.12, 0.47, 0.12));
+    // The sash: red with white edges, from the right shoulder to the left hip, and a gold badge.
+    this.chest.add(part(new BoxGeometry(0.09, 0.68, 0.02).rotateZ(-0.6), bag, 0.01, 0.3, 0.135));
+    this.chest.add(part(new BoxGeometry(0.09, 0.68, 0.02).rotateZ(-0.6), bag, 0.01, 0.3, -0.135));
+    this.chest.add(part(new BoxGeometry(0.012, 0.68, 0.022).rotateZ(-0.6), sashWhite, -0.03, 0.27, 0.137));
+    this.chest.add(part(new BoxGeometry(0.012, 0.68, 0.022).rotateZ(-0.6), sashWhite, 0.05, 0.33, 0.137));
+    this.chest.add(part(new CylinderGeometry(0.035, 0.035, 0.015, 10).rotateX(Math.PI / 2), gold, 0.13, 0.5, 0.13));
 
     for (const side of [-1, 1]) {
       const upper = new Group();
@@ -87,6 +100,7 @@ export class Avatar {
       fore.position.y = -0.32;
       fore.add(part(new CapsuleGeometry(0.055, 0.2, 6, 14), jacket, 0, -0.13, 0));
       fore.add(part(new BoxGeometry(0.075, 0.03, 0.08), shirt, 0, -0.25, 0));
+      if (side < 0) fore.add(part(new CylinderGeometry(0.04, 0.04, 0.012, 10).rotateZ(Math.PI / 2), gold, -0.045, -0.24, 0));
       fore.add(part(new SphereGeometry(0.055, 8, 6).scale(0.8, 1.1, 1), skin, 0, -0.31, 0.01));
       upper.add(fore);
       this.chest.add(upper);
@@ -104,7 +118,9 @@ export class Avatar {
       this.head.add(part(new SphereGeometry(0.014, 6, 4), eye, side * 0.04, 0.22, 0.11));
     }
     this.head.add(part(new SphereGeometry(0.133, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.96, 0.9, 1.02), hair, 0, 0.225, -0.008));
-    this.head.add(part(new BoxGeometry(0.2, 0.04, 0.06).rotateX(-0.3), hair, 0, 0.3, 0.09));
+    // Neat side parting, a little thinner on top; a moustache.
+    this.head.add(part(new BoxGeometry(0.2, 0.035, 0.05).rotateX(-0.2), hair, 0.01, 0.295, 0.095));
+    this.head.add(part(new BoxGeometry(0.06, 0.016, 0.02), hair, 0, 0.145, 0.122));
   }
 
   /**
