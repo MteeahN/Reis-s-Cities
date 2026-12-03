@@ -2523,6 +2523,9 @@ export class City {
     // Large flat lots (an airport's runway, a landfill) sit level on their highest corner, on a plinth:
     // set into the slope their ground would be buried on the uphill side.
     if (w * d >= 16) return { y: hi, gx: 0, gz: 0 };
+    // Up to 1.5 m of fall: level with the highest corner (the lot's stone kerb base covers the drop),
+    // so no ground shows over the lot; steeper, set into the slope as before.
+    if (hi - lo <= 1.5) return { y: hi, gx: 0, gz: 0 };
     return { y: Math.max(lo, hi - 2.5), gx: 0, gz: 0 };
   }
 

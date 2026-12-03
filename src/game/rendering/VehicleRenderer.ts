@@ -47,6 +47,8 @@ interface Vehicle {
   drawn?: { x: number; y: number; z: number; heading: number };
   /** A newcomer's car on its way in from the highway: drawn and driven all the way, wherever the camera is. */
   arriving?: boolean;
+  /** Bound for a car park further along: where it turns in. */
+  carPark?: { route: LanePoint[]; key?: string; inside?: boolean; sink?: number };
   /** Wheel turn (radians, rolling) and steering angle of the front wheels. */
   spin?: number;
   steer?: number;
@@ -74,8 +76,17 @@ export interface FollowState {
 
 /** A car steering from one pose to another along a smooth S (cubic Bézier), over `dur` game seconds. */
 interface Manoeuvre {
-  /** in / out: a kerb space; lot / exit: a drive, garage or car park on a building's lot. */
-  kind: 'in' | 'out' | 'lot' | 'exit';
+  /** in / out: a kerb space; path: along waypoints (into a garage or car park bay, or out of one). */
+  kind: 'in' | 'out' | 'path';
+  /** path: the poses it passes (the first is where it starts) and, per stretch, whether it backs up. */
+  poses?: LanePoint[];
+  rev?: boolean[];
+  /** path: what then — stand there (parked), drive on along the lane, or it is inside a building. */
+  done?: 'park' | 'drive' | 'inside';
+  /** path: the bay it takes (kept while it stands there). */
+  key?: string;
+  /** path: metres it goes down on the last stretch (an underground ramp). */
+  sink?: number;
   t: number;
   dur: number;
   a: LanePoint;
@@ -98,6 +109,21 @@ interface LotCar {
   color: number;
   model: number;
   truck: boolean;
+  /** The way it came in from the road (the last pose is where it stands): it backs out along it. */
+  route?: LanePoint[];
+  /** Its bay or garage (taken while it stands there). */
+  key?: string;
+}
+
+/** A car park near a trip's end (from the game): its front on the road, and the way to each bay. */
+export interface CarParkOffer {
+  front: { x: number; z: number };
+  /** Way in to each bay, from the entrance (world poses); keys say which bay. */
+  bays: LanePoint[][];
+  keys: string[];
+  /** Cars go inside (multi-storey / underground): the way in. */
+  inside?: LanePoint[];
+  sink?: number;
 }
 
 /** Cars kept parked in lots (the ones farthest from the camera make room for new ones). */
@@ -292,14 +318,33 @@ export class VehicleRenderer {
 
   /** Cars parked in lots and drives (they stay where they stopped: no car just disappears). */
   private readonly lotCars: LotCar[] = [];
+  /** Bays and garages taken (by a car standing there or on its way in). */
+  private readonly bayTaken = new Set<string>();
+
+  /** Takes a lot car off the list (its bay is free again); returns it. */
+  private dropLotCar(i: number): LotCar {
+    const c = this.lotCars.splice(i, 1)[0];
+    if (c?.key) this.bayTaken.delete(c.key);
+    return c;
+  }
 
   /** Leaves a car parked off the road at a pose (moved along if another car stands there). */
-  private lotPark(x: number, y: number, z: number, heading: number, color: number, model: number, truck: boolean): void {
+  private lotPark(x: number, y: number, z: number, heading: number, color: number, model: number, truck: boolean, route?: LanePoint[], key?: string): void {
+    if (key) {
+      // Its own bay / garage: exactly there.
+      this.bayTaken.add(key);
+      this.lotCars.push({ x, y, z, heading, color, model, truck, route, key });
+      if (this.lotCars.length > MAX_LOT_CARS) this.dropLotCar(0);
+      return;
+    }
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
-    for (const shift of [0, 5.5, -5.5, 11, -11]) {
-      const px = x + fx * shift;
-      const pz = z + fz * shift;
+    // A free spot nearby: along its heading, then beside (never on top of another car).
+    const spots: [number, number][] = [];
+    for (const side of [0, 2.6, -2.6, 5.2, -5.2]) for (const shift of [0, 5.5, -5.5, 11, -11]) spots.push([shift, side]);
+    for (const [shift, side] of spots) {
+      const px = x + fx * shift + fz * side;
+      const pz = z + fz * shift - fx * side;
       if (this.lotCars.some((c) => Math.hypot(c.x - px, c.z - pz) < (truck || c.truck ? 5.5 : 4))) continue;
       if (this.lotCars.length >= MAX_LOT_CARS) {
         // The one farthest from the camera goes (out of sight).
@@ -309,14 +354,12 @@ export class VehicleRenderer {
           const d = Math.hypot(c.x - this.cx, c.z - this.cz);
           if (d > fd) (fd = d), (far = k);
         });
-        this.lotCars.splice(far, 1);
+        this.dropLotCar(far);
       }
-      this.lotCars.push({ x: px, y, z: pz, heading, color, model, truck });
+      this.lotCars.push({ x: px, y, z: pz, heading, color, model, truck, route: route ? [...route.slice(0, -1), { x: px, y, z: pz, dx: fx, dz: fz }] : undefined });
       return;
     }
-    // Every spot near taken: it is parked in the queue behind the others (drawn where it is).
-    this.lotCars.push({ x, y, z, heading, color, model, truck });
-    if (this.lotCars.length > MAX_LOT_CARS) this.lotCars.shift();
+    // Every spot near is taken: it does not stop here (never parked on top of another car).
   }
 
   private park(edgeId: number, slot: number, side: 1 | -1, illegal: boolean, color: number, model: number): void {
@@ -346,7 +389,9 @@ export class VehicleRenderer {
     // Streets with a parking lane take the car there; elsewhere it parks at the kerb only if the
     // street is short of spaces (the parking model sends cars there) or it must pull over.
     const illegal = !lane;
-    if (illegal && !kerbOnly && !(model && model.illegal > 0)) return false;
+    // Only in a parking lane: a car never stands in the carriageway (the parking model still counts
+    // the drivers who would park there illegally; they are drawn going on to a car park or a lot).
+    if (illegal || (!kerbOnly && !lane && !(model && model.illegal > 0))) return false;
     // Drive on the right: the near kerb is the right side of the direction of travel.
     const side: 1 | -1 = v.reverse ? -1 : 1;
     const space = this.freeSpace(edgeId, s, side, instant ? 0 : side);
@@ -372,41 +417,42 @@ export class VehicleRenderer {
   }
 
   /** Where a manoeuvring car is at u (0–1), without its heading. */
+  /** Stretch of a path manoeuvre at progress u: its index and the progress along it. */
+  private pathStretch(m: Manoeuvre, u: number): { i: number; w: number } {
+    const P = m.poses!;
+    let total = 0;
+    const lens: number[] = [];
+    for (let k = 1; k < P.length; k++) {
+      const l = Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z) + 0.01;
+      lens.push(l);
+      total += l;
+    }
+    let d = Math.max(0, Math.min(1, u)) * total;
+    for (let k = 0; k < lens.length; k++) {
+      if (d <= lens[k] || k === lens.length - 1) return { i: k, w: Math.max(0, Math.min(1, d / lens[k])) };
+      d -= lens[k];
+    }
+    return { i: 0, w: 0 };
+  }
+
+  /** A point of a path manoeuvre: smooth curves between the poses, leaving and arriving along each pose's heading. */
+  private pathAt(m: Manoeuvre, u: number): { x: number; z: number } {
+    const P = m.poses!;
+    const { i, w } = this.pathStretch(m, u);
+    const a = P[i];
+    const b = P[i + 1];
+    const back = m.rev?.[i] ? -1 : 1;
+    const L = Math.max(0.8, Math.hypot(b.x - a.x, b.z - a.z) * 0.42);
+    const p1x = a.x + a.dx * back * L;
+    const p1z = a.z + a.dz * back * L;
+    const p2x = b.x - b.dx * back * L;
+    const p2z = b.z - b.dz * back * L;
+    const v = 1 - w;
+    return { x: v * v * v * a.x + 3 * v * v * w * p1x + 3 * v * w * w * p2x + w * w * w * b.x, z: v * v * v * a.z + 3 * v * v * w * p1z + 3 * v * w * w * p2z + w * w * w * b.z };
+  }
+
   private manoeuvreAt(m: Manoeuvre, u: number): { x: number; z: number } {
-    if (m.kind === 'exit') {
-      // Backing out of the drive onto the road (rear first), then driving off along the lane.
-      const mx = m.b.x - m.b.dx * 6;
-      const mz = m.b.z - m.b.dz * 6;
-      if (u < 0.6) {
-        const w = u / 0.6;
-        const L = Math.max(2, Math.hypot(mx - m.a.x, mz - m.a.z) * 0.5);
-        const p1x = m.a.x - m.a.dx * L;
-        const p1z = m.a.z - m.a.dz * L;
-        const p2x = mx + m.b.dx * L;
-        const p2z = mz + m.b.dz * L;
-        const c = w * w * (3 - 2 * w);
-        const v = 1 - c;
-        return { x: v * v * v * m.a.x + 3 * v * v * c * p1x + 3 * v * c * c * p2x + c * c * c * mx, z: v * v * v * m.a.z + 3 * v * v * c * p1z + 3 * v * c * c * p2z + c * c * c * mz };
-      }
-      const w = (u - 0.6) / 0.4;
-      const c = w * w;
-      return { x: mx + (m.b.x - mx) * c, z: mz + (m.b.z - mz) * c };
-    }
-    if (m.kind === 'lot') {
-      // A smooth turn off the road into the lot (or out of it): a curve leaving along the start
-      // heading and arriving along the end heading, at an even pace.
-      const L = Math.max(2, Math.hypot(m.b.x - m.a.x, m.b.z - m.a.z) * 0.45);
-      const p1x = m.a.x + m.a.dx * L;
-      const p1z = m.a.z + m.a.dz * L;
-      const p2x = m.b.x - m.b.dx * L;
-      const p2z = m.b.z - m.b.dz * L;
-      const c = u * u * (3 - 2 * u);
-      const v = 1 - c;
-      return {
-        x: v * v * v * m.a.x + 3 * v * v * c * p1x + 3 * v * c * c * p2x + c * c * c * m.b.x,
-        z: v * v * v * m.a.z + 3 * v * v * c * p1z + 3 * v * c * c * p2z + c * c * c * m.b.z,
-      };
-    }
+    if (m.kind === 'path') return this.pathAt(m, u);
     // In the frame of the start pose: forward f, right r = (−dz, dx).
     const fx = m.a.dx;
     const fz = m.a.dz;
@@ -434,6 +480,21 @@ export class VehicleRenderer {
     out.x = p.x;
     out.z = p.z;
     out.y = m.a.y + (m.b.y - m.a.y) * u;
+    if (m.kind === 'path') {
+      // Heading from the way it moves (backwards on a reversing stretch); down the ramp at the end.
+      const { i, w } = this.pathStretch(m, u);
+      const P = m.poses!;
+      out.y = P[i].y + (P[i + 1].y - P[i].y) * w - (m.sink && i === P.length - 2 ? m.sink * w * w : 0);
+      let tx = q1.x - q0.x;
+      let tz = q1.z - q0.z;
+      const tl = Math.hypot(tx, tz);
+      if (tl < 1e-4) (tx = P[i + 1].dx), (tz = P[i + 1].dz);
+      else if (m.rev?.[i]) (tx = -tx / tl), (tz = -tz / tl);
+      else (tx /= tl), (tz /= tl);
+      out.dx = tx;
+      out.dz = tz;
+      return out;
+    }
     let tx = q1.x - q0.x;
     let tz = q1.z - q0.z;
     const tl = Math.hypot(tx, tz);
@@ -441,9 +502,7 @@ export class VehicleRenderer {
     if (tl < 1e-4) (tx = u < 0.5 ? m.a.dx : m.b.dx), (tz = u < 0.5 ? m.a.dz : m.b.dz);
     else (tx /= tl), (tz /= tl);
     // Settle into the space's own heading at the very end (and out of it at the start).
-    const settle = m.kind === 'lot' || m.kind === 'exit' ? 0 : m.kind === 'in' ? Math.max(0, (u - 0.85) / 0.15) : Math.max(0, 1 - u / 0.15);
-    // Backing out: the car faces against the way it moves.
-    if (m.kind === 'exit' && u < 0.6) (tx = -tx), (tz = -tz);
+    const settle = m.kind === 'in' ? Math.max(0, (u - 0.85) / 0.15) : Math.max(0, 1 - u / 0.15);
     const hx = m.kind === 'in' ? m.b.dx : m.a.dx;
     const hz = m.kind === 'in' ? m.b.dz : m.a.dz;
     tx += (hx - tx) * settle;
@@ -470,7 +529,7 @@ export class VehicleRenderer {
       const { n, start, lane } = this.spacesOf(id);
       if (n === 0) continue;
       const inLane = lane ? Math.min(2 * n, Math.round(Math.min(p.parked, p.laneSpaces))) : 0;
-      const illegal = lane ? 0 : Math.min(2 * n, Math.round(p.illegal));
+      const illegal = 0; // no cars drawn standing in the carriageway
       for (let k = 0; k < inLane + illegal; k++) {
         const space = this.freeSpace(id, start + this.rand() * n * SPACE_LENGTH, 0);
         if (!space) break;
@@ -545,8 +604,19 @@ export class VehicleRenderer {
       // in the carriageway. Cars turning into a lot finish parking there.
       const keep: Vehicle[] = [];
       for (const v of this.vehicles) {
+        if (v.carPark?.key) this.bayTaken.delete(v.carPark.key);
+        v.carPark = undefined;
+        if (v.manoeuvre?.kind === 'path' && v.manoeuvre.done === 'park') {
+          // Finishing the way into its bay / garage.
+          const P = v.manoeuvre.poses!;
+          const end = P[P.length - 1];
+          if (v.manoeuvre.key) this.bayTaken.delete(v.manoeuvre.key);
+          this.lotPark(end.x, end.y, end.z, Math.atan2(end.dx, end.dz), v.color, v.model, v.truck, P.slice(1), v.manoeuvre.key);
+          continue;
+        }
+        if (v.manoeuvre?.kind === 'path' && v.manoeuvre.done === 'inside') continue;
         if (v.manoeuvre?.kind === 'in' && v.manoeuvre.space) continue;
-        if (v.enter > 0 || v.manoeuvre?.kind === 'lot') {
+        if (v.enter > 0) {
           if (v.drawn) this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
           continue;
         }
@@ -562,7 +632,7 @@ export class VehicleRenderer {
         const c = this.lotCars[i];
         const near = this.roads.nearestEdge(c.x, c.z, 20, true);
         if (!near || near.dist > getRoadType(near.edge.typeId).width / 2 + 0.6) continue;
-        this.lotCars.splice(i, 1);
+        this.dropLotCar(i);
         const nv = this.onNewRoads(c.x, c.z, c.heading, { color: c.color, model: c.model, truck: c.truck });
         if (nv) this.vehicles.push(nv);
       }
@@ -682,6 +752,8 @@ export class VehicleRenderer {
       const reverse = t.linkReverse[link] === 1;
       // A trip that starts here takes a car parked near its start (it pulls out of the space).
       let pullOut: LanePoint | null = null;
+      /** The way a lot car came in (it backs out along it). */
+      let pullRoute: LanePoint[] | null = null;
       let color = truck ? TRUCK_COLORS[Math.floor(this.rand() * TRUCK_COLORS.length)] : CAR_COLORS[Math.floor(this.rand() * CAR_COLORS.length)];
       let model = truck ? Math.floor(this.rand() * this.trucks.length) : pickWeighted(CAR_MIX, this.rand());
       if (!truck && idx === 0 && !initialFill) {
@@ -716,15 +788,12 @@ export class VehicleRenderer {
           const d = Math.hypot(c.x - dx, c.z - dz);
           if (d < kd) (kd = d), (k = i);
         });
-        if (k >= 0) {
-          const c = this.lotCars.splice(k, 1)[0];
-          color = c.color;
-          model = c.model;
-          pullOut = { x: c.x, y: c.y, z: c.z, dx: Math.sin(c.heading), dz: Math.cos(c.heading) };
-        } else {
-          // Out of the drive: facing the road.
-          pullOut = { x: dx, y: lp.y, z: dz, dx: -rx, dz: -rz };
-        }
+        if (k < 0) continue; // no car parked there: nobody drives off (cars never appear from nowhere)
+        const c = this.dropLotCar(k);
+        color = c.color;
+        model = c.model;
+        pullOut = { x: c.x, y: c.y, z: c.z, dx: Math.sin(c.heading), dz: Math.cos(c.heading) };
+        pullRoute = c.route ?? [pullOut];
       }
       if (this.blocked(link, lane, s, truck ? TRUCK_GAP : CAR_GAP)) continue;
       const len0 = t.linkLen[link];
@@ -752,12 +821,14 @@ export class VehicleRenderer {
         const v = this.vehicles[this.vehicles.length - 1];
         const outS = Math.min(to - 0.5, s + 7);
         const b = this.lanePoint(link, outS, lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
-        if (b) {
-          const fromLot = Math.hypot(pullOut.x - b.x, pullOut.z - b.z) > 6;
-          v.manoeuvre = fromLot
-            ? { kind: 'exit', t: 0, dur: Math.max(3, Math.min(7, Math.hypot(pullOut.x - b.x, pullOut.z - b.z) / 2.2)), a: { ...pullOut }, b: { ...b }, outS }
-            : { kind: 'out', t: 0, dur: 2.6, a: { ...pullOut }, b: { ...b }, outS };
-        }
+        if (b && pullRoute) {
+          // Back out the way it came in, onto the road (facing along it), then drive off.
+          const back = [...pullRoute].reverse();
+          const m = { x: b.x - b.dx * 6, y: b.y, z: b.z - b.dz * 6, dx: b.dx, dz: b.dz };
+          const poses = [...back, m, { ...b }];
+          const rev = poses.slice(1).map((_, k) => k < poses.length - 2);
+          this.startPath(v, poses, rev, 'drive', undefined, undefined, outS);
+        } else if (b) v.manoeuvre = { kind: 'out', t: 0, dur: 2.6, a: { ...pullOut }, b: { ...b }, outS };
       }
     }
   }
@@ -861,9 +932,59 @@ export class VehicleRenderer {
     const taken = (x: number, z: number) => this.lotCars.some((c) => Math.hypot(c.x - x, c.z - z) < 3);
     const b = this.lotSpot(a.x, a.z, -a.dz, a.dx, taken);
     if (!b) return false;
-    const dist = Math.hypot(b.x - a.x, b.z - a.z);
-    v.manoeuvre = { kind: 'lot', t: 0, dur: Math.max(3, Math.min(8, dist / 2.2)), a: { ...a }, b };
+    const key = `g:${Math.round(b.x)},${Math.round(b.z)}`;
+    if (this.bayTaken.has(key)) return false;
+    this.bayTaken.add(key);
+    this.startPath(v, [{ ...a }, b], [false], 'park', key);
     return true;
+  }
+
+  /** Starts a path manoeuvre through the poses (rev: per stretch, backing up). */
+  private startPath(v: Vehicle, poses: LanePoint[], rev: boolean[], done: 'park' | 'drive' | 'inside', key?: string, sink?: number, outS?: number): void {
+    let len = 0;
+    for (let k = 1; k < poses.length; k++) len += Math.hypot(poses[k].x - poses[k - 1].x, poses[k].z - poses[k - 1].z);
+    // About walking pace in the lot (slower when backing).
+    const speed = rev.some((r) => r) ? 1.8 : 2.6;
+    v.manoeuvre = { kind: 'path', t: 0, dur: Math.max(2.5, len / speed), a: poses[0], b: poses[poses.length - 1], poses, rev, done, key, sink, outS };
+  }
+
+  /** Car parks near a point on an edge (set by the game). */
+  carParksNear: ((x: number, z: number, edgeId: number) => CarParkOffer[]) | null = null;
+
+  /**
+   * No kerb space at the end of the trip: a car park further along this road with a free bay
+   * (or room inside) takes the car — it drives on to the entrance, then in.
+   */
+  private toCarPark(v: Vehicle, link: number): boolean {
+    if (!this.carParksNear || v.truck || !v.drawn) return false;
+    const t = this.traffic;
+    const e = this.roads.edges.get(t.linkEdge[link]);
+    if (!e) return false;
+    const len = t.linkLen[link];
+    for (const offer of this.carParksNear(v.drawn.x, v.drawn.z, e.id)) {
+      const on = this.roads.closestOnEdge(e, offer.front);
+      const sAt = (t.linkReverse[link] === 1 ? 1 - on.t : on.t) * len;
+      // Ahead on this road (no U-turns), with room to pull in.
+      if (sAt < v.s + 3 || sAt > len - 2) continue;
+      // Only on our side of the road (the car turns right into it).
+      const lp = this.lanePoint(link, sAt, v.lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+      if (!lp || (offer.front.x - lp.x) * -lp.dz + (offer.front.z - lp.z) * lp.dx <= 0) continue;
+      let route: LanePoint[] | null = null;
+      let key: string | undefined;
+      for (let k = 0; k < offer.bays.length; k++) {
+        if (this.bayTaken.has(offer.keys[k])) continue;
+        route = offer.bays[k];
+        key = offer.keys[k];
+        break;
+      }
+      if (!route && offer.inside) route = offer.inside;
+      if (!route) continue;
+      if (key) this.bayTaken.add(key);
+      v.carPark = { route, key, inside: !key, sink: offer.sink };
+      v.path.endFrac = sAt / len;
+      return true;
+    }
+    return false;
   }
 
   /** Where the highway comes in from beyond the map (set by the game: the entry road's two ends). */
@@ -1068,9 +1189,14 @@ export class VehicleRenderer {
               // In the space: it stands there now.
               this.parked.push(m.space);
               remove.add(v);
-            } else if (m.kind === 'lot') {
-              // In the drive / garage / car park: it stays there.
-              this.lotPark(m.b.x, m.b.y, m.b.z, Math.atan2(m.b.dx, m.b.dz), v.color, v.model, v.truck);
+            } else if (m.kind === 'path' && m.done === 'park') {
+              // In its bay / garage: it stands there (and backs out the same way later).
+              const P = m.poses!;
+              const end = P[P.length - 1];
+              this.lotPark(end.x, end.y, end.z, Math.atan2(end.dx, end.dz), v.color, v.model, v.truck, P.slice(1), m.key);
+              remove.add(v);
+            } else if (m.kind === 'path' && m.done === 'inside') {
+              // Inside the multi-storey / underground car park.
               remove.add(v);
             } else {
               v.s = m.outS ?? v.s;
@@ -1112,7 +1238,7 @@ export class VehicleRenderer {
           // Pulls over at the kerb (or leaves the queue into a side lot if the kerb is full).
           const e = this.roads.edges.get(t.linkEdge[link]);
           const fromA = e ? (t.linkReverse[link] === 1 ? e.length - v.s : v.s) : 0;
-          if (!this.parkAt(v, t.linkEdge[link], fromA, true)) {
+          if (!this.parkAt(v, t.linkEdge[link], fromA, false)) {
             // Into a lot only where there is one beside it (never across a junction or onto another road).
             if (this.offRoadRight(v)) v.enter = 1e-6;
             else v.stall = 0;
@@ -1140,8 +1266,20 @@ export class VehicleRenderer {
             const e = this.roads.edges.get(t.linkEdge[l]);
             const fromA = e ? (t.linkReverse[l] === 1 ? e.length - end : end) : 0;
             v.s = end;
-            // Home: into its garage; else a kerb space; else it pulls over at the kerb; only then into the lot front.
-            if (!this.intoLot(v) && !this.parkAt(v, t.linkEdge[l], fromA, false) && !this.parkAt(v, t.linkEdge[l], fromA, true)) {
+            if (v.carPark) {
+              // At the car park's entrance: turn in and drive to the bay (or inside).
+              const a = this.placement(v, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+              const cp = v.carPark;
+              v.carPark = undefined;
+              if (a) {
+                this.startPath(v, [{ ...a }, ...cp.route], cp.route.map(() => false), cp.inside ? 'inside' : 'park', cp.key, cp.sink);
+                break;
+              }
+              if (cp.key) this.bayTaken.delete(cp.key);
+            }
+            // Home: into its garage; else a kerb space in a parking lane; else a car park further along;
+            // only then (by the road's end) into the lot front.
+            if (!this.intoLot(v) && !this.parkAt(v, t.linkEdge[l], fromA, false) && !this.toCarPark(v, l)) {
               // Nowhere to stop here (by a junction, say): drive on to the end of the road first.
               if (!this.offRoadRight(v) && v.path.endFrac < 0.98) {
                 v.path.endFrac = 1;

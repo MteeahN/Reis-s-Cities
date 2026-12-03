@@ -75,7 +75,7 @@ describe('Curbside roads', () => {
 
 describe('Buildings on sloping ground', () => {
   const city = new City(new World(generateWorld(12345)));
-  it('low-rise buildings tilt with a gentle slope; tall ones stay upright, set into it down to the low corner', () => {
+  it('low-rise buildings tilt with a gentle slope; tall ones stay upright, level with the high corner (the kerb base below)', () => {
     let gentle = null as ReturnType<City['groundSeat']>;
     let tall = null as ReturnType<City['groundSeat']>;
     for (let j = 60; j < 200 && (!gentle || !tall); j += 3) {
@@ -84,12 +84,12 @@ describe('Buildings on sloping ground', () => {
         if (!gentle && g && Math.hypot(g.gx, g.gz) > 0.02 && Math.hypot(g.gx, g.gz) < 0.1) gentle = g;
         const t = city.groundSeat('off3_tower', i, j, 2, 2);
         const h = [city.placementWorld.vertexHeight(i, j), city.placementWorld.vertexHeight(i + 2, j), city.placementWorld.vertexHeight(i, j + 2), city.placementWorld.vertexHeight(i + 2, j + 2)];
-        if (!tall && t && Math.max(...h) - Math.min(...h) > 0.5 && Math.max(...h) - Math.min(...h) < 2) {
+        if (!tall && t && Math.max(...h) - Math.min(...h) > 0.5 && Math.max(...h) - Math.min(...h) < 1.5) {
           tall = t;
-          // Upright, base at the lowest corner.
+          // Upright, level with the highest corner (no ground over the lot; its stone base covers the drop).
           expect(t.gx).toBe(0);
           expect(t.gz).toBe(0);
-          expect(t.y).toBeCloseTo(Math.min(...h), 5);
+          expect(t.y).toBeCloseTo(Math.max(...h), 5);
         }
       }
     }

@@ -1,7 +1,5 @@
 import { bench, box, C, cone, cyl, dome, fenceRect, flagpole, gable, hip, lamp, type Parts, pyramid, tree, vehicle, windowsZ } from './kit';
 
-const CAR_COLORS = ['#c8ccd0', '#2b2f36', '#a83232', '#2f5d9b', '#e8e6e0', '#6b6f45', '#8c8f94', '#b8862f'];
-
 // ---------------------------------------------------------------- education, health, culture
 
 /** Kindergarten (2×2): low, colourful pavilion with a fenced playground and sandpit. */
@@ -108,10 +106,9 @@ export function parkingLotModel(): Parts {
   }
   box(p, [13, 0.02, 0.12], [0, 0.22, -6.7], C.white);
   box(p, [13, 0.02, 0.12], [0, 0.22, 6.7], C.white);
-  for (let k = 0; k < 5; k++) {
-    if (k !== 2) vehicle(p, -5 + k * 2.5, -4.2, CAR_COLORS[k % CAR_COLORS.length], C.dark, true);
-    if (k !== 4) vehicle(p, -5 + k * 2.5, 4.2, CAR_COLORS[(k + 3) % CAR_COLORS.length], C.dark, true);
-  }
+  // Built empty: cars come and park in the bays (see carParks). The entry lane through the front row.
+  box(p, [2.2, 0.02, 4.6], [0, 0.225, 4.4], '#3a3e44');
+  for (const x of [-0.6, 0.6]) box(p, [0.25, 0.02, 1.2], [x, 0.23, 6.2], C.white);
   box(p, [0.5, 1.4, 0.4], [7, 0.22, 0], C.metalDark);
   for (const x of [-7.2, 7.2]) tree(p, x, -7.2, 0.6);
   lamp(p, 0, 0, 5);
@@ -128,7 +125,6 @@ export function parkingGarageModel(): Parts {
     box(p, [12, 0.4, 13], [-1.2, y + 2.6, -0.5], C.concrete);
     // Parapets with gaps (open deck).
     for (const z of [-7, 6]) box(p, [12, 1, 0.3], [-1.2, y + 3, z], C.concreteDark);
-    for (let k = 0; k < 3; k++) vehicle(p, -5 + k * 3.2, -4 + (l % 2) * 6, CAR_COLORS[(k + l) % CAR_COLORS.length], C.dark, true);
   }
   for (const [x, z] of [[-7, -6.8], [4.6, -6.8], [-7, 5.8], [4.6, 5.8]] as const) box(p, [0.6, levels * 3 + 0.6, 0.6], [x, 0.25, z], C.concreteDark);
   // Ramp tower and stair core.
@@ -320,10 +316,6 @@ export function parkingSmallModel(): Parts {
   // Two rows of parallel bays along the lot, the drive aisle between them.
   for (const x of [-2.45, 2.45]) for (const z of [-7.6, -2.6, 2.6]) box(p, [1.9, 0.02, 0.12], [x, 0.22, z], C.white);
   box(p, [0.12, 0.02, 13], [0, 0.22, 0], '#e0b23a');
-  for (let k = 0; k < 3; k++) {
-    if (k !== 1) vehicle(p, -2.45, -5.1 + k * 5.2, CAR_COLORS[(k + 2) % CAR_COLORS.length], C.dark, true, 4.2, 1.4);
-    if (k !== 2) vehicle(p, 2.45, -5.1 + k * 5.2, CAR_COLORS[(k + 5) % CAR_COLORS.length], C.dark, true, 4.2, 1.4);
-  }
   box(p, [0.4, 1.3, 0.3], [3.4, 0.22, 7.2], C.metalDark);
   box(p, [0.32, 0.4, 0.06], [3.4, 1.1, 7.36], '#2f6db5');
   box(p, [7.4, 0.9, 0.5], [0, 0.22, -7.5], C.greenDark);

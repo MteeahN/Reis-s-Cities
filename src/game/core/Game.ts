@@ -35,6 +35,7 @@ import { CitizenFeed } from '../systems/CitizenFeed';
 import { cityAdvice } from '../systems/Advisors';
 import { getRoadType, isRoadTypeUnlocked, type RoadSurface } from '../data/roads';
 import { BuildingRenderer } from '../rendering/BuildingRenderer';
+import { CAR_PARKS, type Waypoint } from '../data/carParks';
 import { RoadRenderer } from '../rendering/roads/RoadRenderer';
 import { City } from '../systems/City';
 import { ZoneOverlay } from '../rendering/ZoneOverlay';
@@ -60,7 +61,7 @@ import { TrafficSignals } from '../simulation/traffic/Signals';
 import { ProblemIcons } from '../rendering/ProblemIcons';
 import { InfoLayerView } from '../rendering/InfoLayerView';
 import { TrafficOverlay } from '../rendering/TrafficOverlay';
-import { VehicleRenderer } from '../rendering/VehicleRenderer';
+import { VehicleRenderer, type CarParkOffer } from '../rendering/VehicleRenderer';
 import type { InfoLayerId } from '../rendering/InfoLayers';
 import { SERVICE_KINDS } from '../simulation/Services';
 import { CitySimulation } from '../simulation/CitySimulation';
@@ -345,6 +346,38 @@ export class Game {
         return { x: p.x, y: p.y, z: p.z, dx: d.x, dz: d.z };
       }
       return null;
+    };
+    // Car parks: drivers who find no space at the kerb drive on to one along their road and park in a bay.
+    this.vehicles.carParksNear = (x, z, edgeId) => {
+      const out: { d: number; o: CarParkOffer }[] = [];
+      for (const b of this.city.buildings.items.values()) {
+        const layout = CAR_PARKS[b.defId];
+        if (!layout || b.state !== 'active') continue;
+        const def = getBuilding(b.defId);
+        const m = BuildingRenderer.modelMatrix(b);
+        const D = def.footprint[1] * CELL_SIZE;
+        const front = new Vector3(0, 0, D / 2 + 1.5).applyMatrix4(m);
+        const d = Math.hypot(front.x - x, front.z - z);
+        if (d > 160) continue;
+        const hit = this.city.roads.nearestEdge(front.x, front.z, 10, true);
+        if (!hit || hit.edge.id !== edgeId) continue;
+        const pose = (w: Waypoint) => {
+          const p = new Vector3(w[0], 0.23, w[1]).applyMatrix4(m);
+          const dir = new Vector3(w[2], 0, w[3]).transformDirection(m);
+          return { x: p.x, y: p.y, z: p.z, dx: dir.x, dz: dir.z };
+        };
+        out.push({
+          d,
+          o: {
+            front: { x: front.x, z: front.z },
+            bays: layout.bays.map((way) => way.map(pose)),
+            keys: layout.bays.map((_, k) => `${b.id}:${k}`),
+            inside: layout.inside?.map(pose),
+            sink: layout.sink,
+          },
+        });
+      }
+      return out.sort((p, q) => p.d - q.d).map((e) => e.o);
     };
     // Newcomers drive in: from the highway at the map edge to their new home.
     this.city.population.onMoveIn = (id) => {
