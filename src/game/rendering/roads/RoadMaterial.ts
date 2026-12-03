@@ -40,9 +40,12 @@ export function createRoadMaterial(type: RoadTypeDef | null, surface: RoadSurfac
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${HEADER}`)
-      .replace('#include <map_fragment>', BODY);
+      .replace('#include <map_fragment>', BODY)
+      // Lit by the mesh's own normals whichever way a triangle was wound: road ribbons and junction
+      // plates wind differently, and the double-sided flip would light one as from below.
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);\nnonPerturbedNormal = normal;');
   };
-  mat.customProgramCacheKey = () => (type ? 'reis-road-v2' : 'reis-junction-v2');
+  mat.customProgramCacheKey = () => (type ? 'reis-road-v3' : 'reis-junction-v3');
   return mat;
 }
 
@@ -106,10 +109,12 @@ const BODY = /* glsl */ `
     col = mix(asphalt, vec3(0.74, 0.74, 0.72), bar * wear);
   } else if (uJunction > 0.5 && vRoadUv.y < -0.5) {
     // Junction corners: raised sidewalk (v = −1) and kerb faces / skirts (v = −2).
-    col = vec3(0.30, 0.295, 0.28) * (0.9 + 0.15 * grain);
+    // The same 1 m slabs, tones and joints as the street pavements (one surface all round the corner).
+    float jtone = rdHash(floor(wp) + 31.0);
+    col = vec3(0.30, 0.295, 0.28) * (0.86 + 0.14 * jtone + 0.1 * grain);
     vec2 jg = fract(wp);
-    float joint = max(rdLine(jg.x, 0.0, 0.05, fwidth(wp.x)), rdLine(jg.y, 0.0, 0.05, fwidth(wp.y)));
-    col *= 1.0 - joint * 0.25;
+    float joint = max(rdLine(jg.x, 0.0, 0.05, fwidth(wp.x)) + rdLine(jg.x, 1.0, 0.05, fwidth(wp.x)), rdLine(jg.y, 0.0, 0.05, fwidth(wp.y)) + rdLine(jg.y, 1.0, 0.05, fwidth(wp.y)));
+    col *= 1.0 - clamp(joint, 0.0, 1.0) * 0.28;
     if (vRoadUv.y < -1.5) col = vec3(0.42, 0.41, 0.39) * (0.9 + 0.1 * grain);
   }
   if (uJunction < 0.5) {
@@ -127,10 +132,7 @@ const BODY = /* glsl */ `
       col *= 1.0 - clamp(joint, 0.0, 1.0) * 0.28;
     }
     if (sw > 0.0) {
-      // A border of darker setts along the kerb, then the kerb stones (1 m long, with joints).
-      float fromKerb = x < sw ? sw - x : x - (uWidth - sw);
-      float edge = (1.0 - smoothstep(0.58, 0.62, fromKerb)) * step(0.0, fromKerb);
-      col *= 1.0 - edge * (0.12 + 0.22 * rdLine(fract(y / 0.5), 0.0, 0.06, fwidth(y)));
+      // The kerb stones (1 m long, with joints).
       float curb = rdLine(x, sw, 0.22, fw) + rdLine(x, uWidth - sw, 0.22, fw);
       vec3 kerbCol = vec3(0.46, 0.45, 0.43) * (0.92 + 0.12 * rdHash(vec2(floor(y), x < uWidth * 0.5 ? 1.0 : 2.0)));
       kerbCol *= 1.0 - 0.35 * rdLine(fract(y), 0.0, 0.03, fwidth(y)) - 0.35 * rdLine(fract(y), 1.0, 0.03, fwidth(y));

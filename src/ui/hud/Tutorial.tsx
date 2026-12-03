@@ -20,8 +20,8 @@ interface Step {
 export const FIRST_STEPS: readonly Step[] = [
   { mission: 'first_road', title: 'Yol çizin', text: 'Yollar (Y) aracını seçip haritaya sürükleyerek bir cadde çizin. Şehir girişindeki otoyola bağlayın.', show: { tool: 'road' } },
   { mission: 'first_zone', title: 'Konut bölgesi açın', text: 'Bölgeleme (Z) → Konut. Yolun iki yanını boyayın; evler yalnızca yola bakan parsellerde gelişir.', show: { tool: 'zone', zone: 1 } },
-  { mission: 'first_power', title: 'Elektrik verin', text: 'Elektrik (P) menüsünden sokağa değen bir santral kurun: elektrik sokaklardan akar. Sokak gitmeyen yere hat çekin.', show: { tool: 'power' } },
-  { mission: 'first_water', title: 'Su verin', text: 'Su (U) menüsünden sokağa değen bir su kulesi ya da kıyıya pompa kurun: borular sokakların altından geçer.', show: { tool: 'water' } },
+  { mission: 'first_power', title: 'Elektrik verin', text: 'Elektrik (P) menüsünden bir santral kurun, sonra evlere kadar elektrik hattı çekin.', show: { tool: 'power' } },
+  { mission: 'first_water', title: 'Su verin', text: 'Su (U) menüsünden bir su kulesi ya da kıyıya pompa kurun, sonra evlere kadar su borusu döşeyin.', show: { tool: 'water' } },
   { mission: 'first_residents', title: 'İlk sakinleri bekleyin', text: 'Konut talebi doluysa evler inşa edilir ve sakinler taşınır. Hızı 2× veya 3× yapabilirsiniz.' },
   { mission: 'mixed_city', title: 'İş yerleri açın', text: 'Ticaret ve sanayi bölgeleri çizin. Sakinlerin çalışacak ve alışveriş yapacak yerlere ihtiyacı var.', show: { tool: 'zone', zone: 2 } },
   { mission: 'pop_100', title: '100 kişiye ulaşın', text: 'Talebi izleyerek bölgeleri büyütün. Mutsuz haneler taşınır; panelde dertlerine bakın.' },

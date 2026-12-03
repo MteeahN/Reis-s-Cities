@@ -179,6 +179,25 @@ export function proceduralParts(spec: ProceduralSpec, arch: ArchStyle = 'modern'
       // Front fence or hedge.
       if (r(1) < 0.5) frontFence(parts, W, front, doorX, 1.4, '#e8e4dc', 0.8);
       else frontFence(parts, W, front, doorX, 1.4, GREEN_DARK, 1.0);
+      // A low picket fence round the sides and back of the garden: rails on posts.
+      {
+        const fc = r(9) < 0.5 ? '#efe9dc' : '#8a6a48';
+        const hw = W / 2 - 0.25;
+        const hd = D / 2 - 0.25;
+        for (const y of [0.35, 0.75]) {
+          box(parts, [0.06, 0.07, D - 0.9], [-hw, y, -0.2], fc);
+          box(parts, [0.06, 0.07, D - 0.9], [hw, y, -0.2], fc);
+          box(parts, [W - 0.5, 0.07, 0.06], [0, y, -hd], fc);
+        }
+        const posts = (n: number, f: (k: number) => [number, number]) => {
+          for (let k = 0; k <= n; k++) box(parts, [0.1, 0.95, 0.1], [f(k)[0], 0.1, f(k)[1]], fc);
+        };
+        const nz = Math.max(2, Math.round((D - 0.9) / 1.6));
+        const nx = Math.max(2, Math.round((W - 0.5) / 1.6));
+        posts(nz, (k) => [-hw, -hd + ((D - 0.9) * k) / nz]);
+        posts(nz, (k) => [hw, -hd + ((D - 0.9) * k) / nz]);
+        posts(nx, (k) => [-hw + ((W - 0.5) * k) / nx, -hd]);
+      }
       box(parts, [1.2, 0.8, 0.6], [-W / 2 + 1.2, 0.1, front - 1.2], GREEN);
       // Mailbox.
       box(parts, [0.35, 1.1, 0.3], [doorX + 1.1, 0.1, front - 0.6], '#3b4a5a');

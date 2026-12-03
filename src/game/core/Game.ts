@@ -1,7 +1,7 @@
 import { bezierTangent } from '../entities/road/curve';
 import { DriveController } from '../camera/DriveController';
 import { carModels, vehicleMaterial } from '../rendering/VehicleModels';
-import { BoxGeometry, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { Mesh } from 'three';
 import type { PhotoSettings } from './events';
 import { StoryRun } from '../systems/Story';
 import { careerStyles, careerTitle, styleOpensAt, type StoryDef } from '../data/stories';
@@ -76,6 +76,7 @@ import { QualityManager, SHADOW_MAP_SIZE, type QualityLevel, type QualitySetting
 import { DayNightCycle } from '../rendering/DayNight';
 import { StreetFurniture } from '../rendering/StreetFurniture';
 import { GroundCover } from '../rendering/GroundCover';
+import { Avatar } from '../rendering/Avatar';
 import { PostProcessing } from '../rendering/PostProcessing';
 import { Thumbnails } from '../rendering/Thumbnails';
 import type { ArchStyle } from '../data/styles';
@@ -169,6 +170,7 @@ export class Game {
   /** Driving a car on the streets (from walking). */
   private drive: DriveController | null = null;
   private avatar: Group | null = null;
+  private avatarModel: Avatar | null = null;
   private car: Mesh | null = null;
   private streetEmit = 0;
   /** Photo mode settings (null: off). */
@@ -1344,50 +1346,21 @@ export class Game {
     this.events.emit('street', { mode: this.drive ? 'drive' : 'walk', thirdPerson: !!this.walk?.thirdPerson, kmh: this.drive ? Math.round(this.drive.kmh) : 0 });
   }
 
-  /** The walker as drawn in third person: a simple figure whose legs and arms swing as it walks. */
-  private drawAvatar(): void {
+  /** The walker as drawn in third person: a jointed figure that walks, turns and breathes. */
+  private drawAvatar(dt = 1 / 60): void {
     const w = this.walk!;
     if (!this.avatar) {
-      const g = new Group();
-      const cloth = new MeshStandardMaterial({ color: 0x2f5d9b, roughness: 0.8 });
-      const trousers = new MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.8 });
-      const skin = new MeshStandardMaterial({ color: 0xe0b48f, roughness: 0.7 });
-      const hair = new MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.9 });
-      const limb = (w: number, h: number, mat: MeshStandardMaterial, x: number, y: number, name: string) => {
-        const pivot = new Group();
-        pivot.position.set(x, y, 0);
-        const m = new Mesh(new BoxGeometry(w, h, w), mat);
-        m.position.y = -h / 2;
-        m.castShadow = true;
-        pivot.add(m);
-        pivot.name = name;
-        g.add(pivot);
-      };
-      limb(0.2, 0.85, trousers, -0.12, 0.88, 'legL');
-      limb(0.2, 0.85, trousers, 0.12, 0.88, 'legR');
-      limb(0.14, 0.65, cloth, -0.33, 1.45, 'armL');
-      limb(0.14, 0.65, cloth, 0.33, 1.45, 'armR');
-      const torso = new Mesh(new BoxGeometry(0.5, 0.62, 0.28), cloth);
-      torso.position.y = 1.18;
-      torso.castShadow = true;
-      const head = new Mesh(new SphereGeometry(0.15, 10, 8), skin);
-      head.position.y = 1.62;
-      const cap = new Mesh(new SphereGeometry(0.155, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hair);
-      cap.position.y = 1.64;
-      g.add(torso, head, cap);
-      this.scene.add(g);
-      this.avatar = g;
+      this.avatarModel = new Avatar();
+      this.avatar = this.avatarModel.group;
+      this.scene.add(this.avatar);
     }
     const g = this.avatar;
     g.visible = w.thirdPerson && !this.drive;
     if (!g.visible) return;
     g.position.set(w.x, w.y - EYE_HEIGHT, w.z);
-    g.rotation.y = w.yaw;
-    const swing = w.moving ? Math.sin(w.walked * 2.2) * 0.6 : 0;
-    g.getObjectByName('legL')!.rotation.x = swing;
-    g.getObjectByName('legR')!.rotation.x = -swing;
-    g.getObjectByName('armL')!.rotation.x = -swing * 0.8;
-    g.getObjectByName('armR')!.rotation.x = swing * 0.8;
+    // The figure faces +z; the walker looks along −z at yaw 0.
+    g.rotation.y = w.yaw + Math.PI;
+    this.avatarModel!.animate(w.walked, w.moving, dt);
   }
 
   // ---------------------------------------------------------------- photo mode
@@ -1473,7 +1446,7 @@ export class Game {
     c.target.set(w.x, w.y - EYE_HEIGHT, w.z);
     c.yaw = w.yaw;
     c.distance = CAMERA.minDistance;
-    this.drawAvatar();
+    this.drawAvatar(dt);
     this.emitStreet(dt);
   }
 

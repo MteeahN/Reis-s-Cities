@@ -35,7 +35,7 @@ export interface InfoLayerDef {
 
 export const INFO_LAYERS: readonly InfoLayerDef[] = [
   { id: 'power', name: 'Elektrik', legend: [['#ffd23c', 'Şebekede elektrik var'], ['#3fd18a', 'Bina besleniyor'], ['#f05a50', 'Bina elektriksiz']] },
-  { id: 'water', name: 'Su', legend: [['#1f5fd0', 'Su borusu (sokakların altında da)'], ['#4aa3ff', 'Su hizmet alanı'], ['#f05a50', 'Bina susuz']] },
+  { id: 'water', name: 'Su', legend: [['#1f5fd0', 'Su borusu'], ['#4aa3ff', 'Su hizmet alanı'], ['#f05a50', 'Bina susuz']] },
   { id: 'sewage', name: 'Kanalizasyon', legend: [['#1f5fd0', 'Boru'], ['#a67c45', 'Kanalizasyon alanı'], ['#f05a50', 'Atık su toplanmıyor']] },
   { id: 'police', name: 'Polis', legend: [['#3fd18a', 'İyi kapsama'], ['#f05a50', 'Kapsama yok']] },
   { id: 'crime', name: 'Suç oranı', legend: [['#3fd18a', 'Düşük'], ['#f05a50', 'Yüksek']] },

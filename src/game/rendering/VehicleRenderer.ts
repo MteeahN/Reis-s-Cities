@@ -79,6 +79,20 @@ interface Manoeuvre {
 }
 
 /** A car standing in a space at the kerb (parking lane, or illegally). */
+/** A car (or van) that turned into a lot or drive and stays parked there. */
+interface LotCar {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  color: number;
+  model: number;
+  truck: boolean;
+}
+
+/** Cars kept parked in lots (the ones farthest from the camera make room for new ones). */
+const MAX_LOT_CARS = 420;
+
 interface Parked {
   edge: number;
   /** Space index along the edge and side (+1 right of a→b, −1 left). */
@@ -179,8 +193,8 @@ export class VehicleRenderer {
       this.group.add(im);
       return im;
     };
-    this.cars = carModels().map((g) => make(g, capacity + MAX_PARKED));
-    this.trucks = truckModels().map((g) => make(g, Math.ceil(capacity / 2)));
+    this.cars = carModels().map((g) => make(g, capacity + MAX_PARKED + MAX_LOT_CARS));
+    this.trucks = truckModels().map((g) => make(g, Math.ceil(capacity / 2) + MAX_LOT_CARS));
     this.max = capacity;
   }
 
@@ -245,6 +259,35 @@ export class VehicleRenderer {
       if (d > 6) break; // within ~40 m
     }
     return null;
+  }
+
+  /** Cars parked in lots and drives (they stay where they stopped: no car just disappears). */
+  private readonly lotCars: LotCar[] = [];
+
+  /** Leaves a car parked off the road at a pose (moved along if another car stands there). */
+  private lotPark(x: number, y: number, z: number, heading: number, color: number, model: number, truck: boolean): void {
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    for (const shift of [0, 5.5, -5.5, 11, -11]) {
+      const px = x + fx * shift;
+      const pz = z + fz * shift;
+      if (this.lotCars.some((c) => Math.hypot(c.x - px, c.z - pz) < (truck || c.truck ? 5.5 : 4))) continue;
+      if (this.lotCars.length >= MAX_LOT_CARS) {
+        // The one farthest from the camera goes (out of sight).
+        let far = 0;
+        let fd = -1;
+        this.lotCars.forEach((c, k) => {
+          const d = Math.hypot(c.x - this.cx, c.z - this.cz);
+          if (d > fd) (fd = d), (far = k);
+        });
+        this.lotCars.splice(far, 1);
+      }
+      this.lotCars.push({ x: px, y, z: pz, heading, color, model, truck });
+      return;
+    }
+    // Every spot near taken: it is parked in the queue behind the others (drawn where it is).
+    this.lotCars.push({ x, y, z, heading, color, model, truck });
+    if (this.lotCars.length > MAX_LOT_CARS) this.lotCars.shift();
   }
 
   private park(edgeId: number, slot: number, side: 1 | -1, illegal: boolean, color: number, model: number): void {
@@ -423,8 +466,15 @@ export class VehicleRenderer {
           continue;
         }
         const s = (v.reverse ? 1 - v.frac : v.frac) * e.length;
-        this.parkAt(v, v.edge, s, true, true);
+        if (!this.parkAt(v, v.edge, s, true, true) && v.drawn) {
+          // No kerb space: it pulls off to the side of the road and stops there.
+          const h = v.drawn.heading;
+          const off = getRoadType(e.typeId).width / 2 + 3;
+          this.lotPark(v.drawn.x - Math.cos(h) * off, v.drawn.y, v.drawn.z + Math.sin(h) * off, h, v.color, v.model, v.truck);
+        }
       }
+      // (cars turning into a lot finish parking there)
+      for (const v of this.vehicles) if (v.enter > 0 && v.drawn) this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
       this.vehicles.length = 0;
       // A parked car whose space is gone leaves.
       for (let i = this.parked.length - 1; i >= 0; i--) if (this.parked[i].slot >= this.spacesOf(this.parked[i].edge).n) this.unpark(i);
@@ -699,7 +749,11 @@ export class VehicleRenderer {
           // Turning into the driveway / lot: once inside, it is parked there.
           v.enter += dt / ENTER_TIME;
           v.speed = 0;
-          if (v.enter >= 1) remove.add(v);
+          if (v.enter >= 1) {
+            // In the lot: it stays parked there.
+            if (v.drawn) this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
+            remove.add(v);
+          }
           continue;
         }
         let limit = this.holdLine(v, dt);
@@ -906,8 +960,8 @@ export class VehicleRenderer {
         p.x += -p.dz * reach + p.dx * 2 * w;
         p.z += p.dx * reach + p.dz * 2 * w;
         ang -= turn;
-        this.scale.setScalar(1 - 0.15 * w);
-      } else this.scale.setScalar(1);
+      }
+      this.scale.setScalar(1);
       this.pos.set(p.x, p.y, p.z);
       if (v.drawn) (v.drawn.x = p.x), (v.drawn.y = p.y), (v.drawn.z = p.z), (v.drawn.heading = ang);
       else v.drawn = { x: p.x, y: p.y, z: p.z, heading: ang };
@@ -937,6 +991,22 @@ export class VehicleRenderer {
       im.setMatrixAt(i, this.m);
       im.setColorAt(i, this.color);
       nCar[pk.model] = i + 1;
+    }
+    // Cars parked in lots and drives, near the camera.
+    for (const c of this.lotCars) {
+      if (Math.abs(c.x - this.cx) > this.radius || Math.abs(c.z - this.cz) > this.radius) continue;
+      this.pos.set(c.x, c.y, c.z);
+      this.q.setFromAxisAngle(this.up, c.heading);
+      this.m.compose(this.pos, this.q, this.scale);
+      this.color.setHex(c.color);
+      const list = c.truck ? this.trucks : this.cars;
+      const counts = c.truck ? nTruck : nCar;
+      const im = list[c.model];
+      const i = counts[c.model];
+      if (!im || i >= im.instanceMatrix.count) continue;
+      im.setMatrixAt(i, this.m);
+      im.setColorAt(i, this.color);
+      counts[c.model] = i + 1;
     }
     this.cars.forEach((im, k) => (im.count = nCar[k]));
     this.trucks.forEach((im, k) => (im.count = nTruck[k]));

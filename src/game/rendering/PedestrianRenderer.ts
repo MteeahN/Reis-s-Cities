@@ -58,8 +58,17 @@ export function figure(body: Body, stride: number): BufferGeometry {
   const swing = (stride * Math.PI) / (dress ? 9 : 7);
   for (const side of [-1, 1]) {
     // Legs: trousers, or bare legs under a dress.
-    parts.push({ g: limb(dress ? 0.11 : 0.15, 0.82, dress ? 0.12 : 0.17, side * 0.1, 0.9, side * swing), part: dress ? PART_SKIN : PART_BOTTOM });
-    parts.push({ g: limb(0.15, 0.08, 0.26, side * 0.1, 0.9, side * swing, 0.78, 0.04), part: PART_FIXED, color: shoes });
+    // Thigh from the hip, shin from the knee: the leg behind bends at the knee (heel lifting).
+    const a = side * swing;
+    const bend = a < 0 ? -a * 1.3 : 0;
+    const kneeY = 0.9 - 0.42 * Math.cos(a);
+    const kneeZ = -0.42 * Math.sin(a);
+    const legW = dress ? 0.11 : 0.15;
+    const legD = dress ? 0.12 : 0.17;
+    const legPart = dress ? PART_SKIN : PART_BOTTOM;
+    parts.push({ g: limb(legW, 0.44, legD, side * 0.1, 0.9, a), part: legPart });
+    parts.push({ g: new BoxGeometry(legW * 0.92, 0.42, legD * 0.92).translate(0, -0.21, 0).rotateX(a - bend).translate(side * 0.1, kneeY, kneeZ), part: legPart });
+    parts.push({ g: new BoxGeometry(0.15, 0.08, 0.26).translate(0, -0.42, 0.05).rotateX(a - bend).translate(side * 0.1, kneeY, kneeZ), part: PART_FIXED, color: shoes });
     // Arms: sleeve and hand.
     const armSwing = body === 'handbag' && side === 1 ? 0.05 : -side * swing * 0.8;
     parts.push({ g: limb(0.1, 0.36, 0.12, side * 0.27, 1.46, armSwing), part: PART_TOP });

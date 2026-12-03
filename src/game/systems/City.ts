@@ -261,7 +261,6 @@ export class City {
   utilities: UtilityResult;
   private utilitiesDirty = true;
   /** Cells under streets (not motorways or raised roads): cables and pipes run along them. */
-  private streetCells: Uint8Array | null = null;
   /** Highest population reached (kept in sync by the simulation; drives unlocks). */
   maxPopulation = 0;
   /** Sandbox (creative) mode: unlimited money, every tool and all land unlocked. */
@@ -387,7 +386,6 @@ export class City {
     this.utilities = computeUtilities([], this.powerLines.cells, this.pipes.cells);
     const dirty = () => (this.utilitiesDirty = true);
     this.roads.onChange(() => {
-      this.streetCells = null;
       this.utilitiesDirty = true;
     });
     this.powerLines.onChange(dirty);
@@ -466,23 +464,6 @@ export class City {
 
   // ---------------------------------------------------------------- utilities
 
-  /**
-   * Streets carry electricity and water: cables and pipes run under every
-   * street and road (not motorways or raised roads), so a building at a street
-   * that reaches a power plant or water source is served. Lines and pipes are
-   * for where no street goes.
-   */
-  private utilityStreets(): Uint8Array {
-    if (this.streetCells) return this.streetCells;
-    const cells = new Uint8Array(GRID_CELLS * GRID_CELLS);
-    for (const e of this.roads.edges.values()) {
-      const t = getRoadType(e.typeId);
-      if (t.category === 'highway' || this.roads.isElevated(e)) continue;
-      for (const k of this.occupancy.cellsOfRoad(e.id)) cells[k] = 1;
-    }
-    return (this.streetCells = cells);
-  }
-
   /** Is a building's garbage picked up (a depot reaches it) and taken away (disposal has room)? */
   garbageCollected(b: PlacedBuilding): boolean {
     return this.garbage.isCollected(b, this.services.average('garbage', b.cells) >= 0.3);
@@ -492,7 +473,8 @@ export class City {
   refreshUtilities(force = false): UtilityResult {
     if (this.utilitiesDirty || force) {
       this.utilitiesDirty = false;
-      this.utilities = computeUtilities(this.buildings.items.values(), this.powerLines.cells, this.pipes.cells, this.utilityStreets());
+      // Only power lines and water pipes carry: a building needs a line / pipe within reach.
+      this.utilities = computeUtilities(this.buildings.items.values(), this.powerLines.cells, this.pipes.cells);
       this.utilityListeners.forEach((l) => l(this.utilities));
     }
     return this.utilities;

@@ -35,18 +35,25 @@ export function buildZoneLots(roads: RoadGraph, isZoneable: (cell: number) => bo
     const half = type.width / 2;
     for (const slot of slotsAlong(e)) {
       for (const side of [1, -1]) {
+        // The lot's two side lines run square to the road where they leave it, so lots along a
+        // curve fan out (outside) or narrow (inside) and meet without gaps or overlaps.
+        const { a, b } = slot;
+        const an = [-a.tz * side, a.tx * side];
+        const bn = [-b.tz * side, b.tx * side];
         const nx = -slot.tz * side;
         const nz = slot.tx * side;
         for (let row = 0; row < STRIP_ROWS; row++) {
           const d0 = half + row * CELL_SIZE;
           const d1 = d0 + CELL_SIZE;
-          const h = CELL_SIZE / 2;
           const corners: [number, number][] = [
-            [slot.x + nx * d0 - slot.tx * h, slot.z + nz * d0 - slot.tz * h],
-            [slot.x + nx * d0 + slot.tx * h, slot.z + nz * d0 + slot.tz * h],
-            [slot.x + nx * d1 + slot.tx * h, slot.z + nz * d1 + slot.tz * h],
-            [slot.x + nx * d1 - slot.tx * h, slot.z + nz * d1 - slot.tz * h],
+            [a.x + an[0] * d0, a.z + an[1] * d0],
+            [b.x + bn[0] * d0, b.z + bn[1] * d0],
+            [b.x + bn[0] * d1, b.z + bn[1] * d1],
+            [a.x + an[0] * d1, a.z + an[1] * d1],
           ];
+          // Inside a tight bend the side lines cross: no room for a lot this deep.
+          const along = (c: [number, number], o: [number, number]) => (c[0] - o[0]) * slot.tx + (c[1] - o[1]) * slot.tz;
+          if (along(corners[2], corners[3]) < CELL_SIZE * 0.35) break;
           const cx = slot.x + nx * (d0 + d1) * 0.5;
           const cz = slot.z + nz * (d0 + d1) * 0.5;
           const i = Math.floor(cx / CELL_SIZE);
@@ -66,10 +73,29 @@ export function buildZoneLots(roads: RoadGraph, isZoneable: (cell: number) => bo
   return lots;
 }
 
-/** Slot centres every cell along an edge (at the kerb line's middle), with the road's direction there. */
-function slotsAlong(e: RoadEdge): { x: number; z: number; tx: number; tz: number }[] {
+interface Along {
+  x: number;
+  z: number;
+  tx: number;
+  tz: number;
+}
+
+/**
+ * Slot centres every cell along an edge (at the road's centre line), with the
+ * road's direction there, and the points (with directions) where the slot
+ * begins and ends.
+ */
+function slotsAlong(e: RoadEdge): (Along & { a: Along; b: Along })[] {
+  const flat = slotPoints(e);
+  const out: (Along & { a: Along; b: Along })[] = [];
+  for (let m = 1; m + 1 < flat.length; m += 2) out.push({ ...flat[m], a: flat[m - 1], b: flat[m + 1] });
+  return out;
+}
+
+/** Points every half cell along an edge: slot start, centre, end, centre, … */
+function slotPoints(e: RoadEdge): Along[] {
   const pts = e.poly.points;
-  const out: { x: number; z: number; tx: number; tz: number }[] = [];
+  const out: Along[] = [];
   let total = 0;
   const seg: number[] = [];
   for (let k = 1; k < pts.length; k++) {
@@ -80,11 +106,11 @@ function slotsAlong(e: RoadEdge): { x: number; z: number; tx: number; tz: number
   const n = Math.floor(total / CELL_SIZE);
   if (n === 0) return out;
   // Centred along the edge: whole lots, equal leftovers at both ends (by the junctions).
-  const start = (total - n * CELL_SIZE) / 2 + CELL_SIZE / 2;
+  const start = (total - n * CELL_SIZE) / 2;
   let k = 0;
   let acc = 0;
-  for (let m = 0; m < n; m++) {
-    const s = start + m * CELL_SIZE;
+  for (let m = 0; m <= n * 2; m++) {
+    const s = start + (m * CELL_SIZE) / 2;
     while (k < seg.length - 1 && acc + seg[k] < s) acc += seg[k++];
     const t = seg[k] > 0 ? (s - acc) / seg[k] : 0;
     const a = pts[k];
