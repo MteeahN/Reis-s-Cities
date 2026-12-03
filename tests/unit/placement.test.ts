@@ -62,12 +62,15 @@ describe('planRoad — validation', () => {
     expect(plan.cost).toBe(Math.round(plan.length * street.costPerMeter));
   });
 
-  it('rejects short roads, locked land, out of bounds, buildings and missing budget', () => {
+  it('rejects short roads, locked land, out of bounds and missing budget; marks buildings in the way', () => {
     expect(planRoad(g, free(800, 800), free(800 + MIN_ROAD_LENGTH - 2, 800), null, street, world(), BUDGET).valid).toBe(false);
     expect(planRoad(g, free(800, 800), free(900, 800), null, street, world(undefined, { unlocked: false }), BUDGET).errors).toContain('Satın alınmamış arazi');
     expect(planRoad(g, free(50, 50), free(-50, 50), null, street, world(), BUDGET).errors).toContain('Harita sınırlarının dışında');
     const blocked = world(undefined, { building: (i, j) => (i === 106 && j === 100 ? 7 : 0) });
-    expect(planRoad(g, free(800, 804), free(900, 804), null, street, blocked, BUDGET).errors).toContain('Yol bir binanın üzerinden geçiyor');
+    // A building in the way does not stop the road: it is pulled down when the road is built.
+    const over = planRoad(g, free(800, 804), free(900, 804), null, street, blocked, BUDGET);
+    expect(over.valid).toBe(true);
+    expect(over.buildings).toEqual([7]);
     expect(planRoad(g, free(800, 800), free(900, 800), null, street, world(), 10).errors).toContain('Yetersiz bütçe');
   });
 

@@ -1286,7 +1286,8 @@ export class Game {
     if (!w) return;
     const d = new DriveController({
       ground: (x, z) => this.walkGround(x, z),
-      blocked: (x, z) => this.walkBlocked(x, z),
+      // Buildings, water and the other cars (driving, parked at the kerb or in lots).
+      blocked: (x, z) => this.walkBlocked(x, z) || this.vehicles.occupiedAt(x, z),
       onRoad: (x, z) => !!this.city.roads.nearestEdge(x, z, 0, true),
     });
     // On the nearest street's right-hand lane, facing the way the walker looks along it.

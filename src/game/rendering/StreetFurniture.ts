@@ -77,6 +77,8 @@ export function lampLayout(type: RoadTypeDef): { spacing: number; offsets: numbe
  * InstancedMeshes in total.
  */
 export class StreetFurniture {
+  /** Draw parked cars as street furniture (off: the traffic parks real ones). */
+  static staticCars = false;
   readonly group = new Group();
   private readonly lampGeo: BufferGeometry;
   private readonly lampMat: MeshStandardMaterial;
@@ -299,9 +301,9 @@ export class StreetFurniture {
           }
         }
       }
-      // Parked cars in the parking strips (about two bays in three taken), facing the traffic beside them.
+      // Parking strips start empty: the traffic fills them as cars arrive and park (see VehicleRenderer).
       const park = type.parking ?? 0;
-      if (park > 0) {
+      if (park > 0 && StreetFurniture.staticCars) {
         const lane = type.width / 2 - type.sidewalk - park / 2;
         const bays = Math.floor(usable / BAY);
         for (let k = 0; k < bays; k++) {

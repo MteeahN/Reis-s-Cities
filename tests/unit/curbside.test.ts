@@ -20,7 +20,8 @@ describe('Curbside roads', () => {
     }
   });
 
-  it('parks cars in the parking strips and plants trees along tree walks', () => {
+  it('lays out parked cars in the parking strips (when drawn as furniture) and plants trees along tree walks', () => {
+    StreetFurniture.staticCars = true;
     const g = new RoadGraph();
     const a = g.addNode(100, 100).id;
     const b = g.addNode(400, 100).id;
@@ -45,6 +46,7 @@ describe('Curbside roads', () => {
     expect(trees.filter((tr) => Math.abs(Math.abs(tr.z - 300) - walk) < 0.01).length).toBeGreaterThan(10);
     rr.dispose();
     f.dispose();
+    StreetFurniture.staticCars = false;
   });
 
   it('keeps street lamps off the driving surface at a wide crossing', () => {
@@ -93,5 +95,14 @@ describe('Buildings on sloping ground', () => {
     }
     expect(gentle).not.toBeNull();
     expect(tall).not.toBeNull();
+  });
+  it('a new parking street starts with no cars standing in it (the traffic parks them)', () => {
+    const g = new RoadGraph();
+    g.addEdge(g.addNode(100, 100).id, g.addNode(400, 100).id, 'main_street', { x: 250, z: 100 }, 0);
+    const rr = new RoadRenderer(g, () => 10);
+    const f = new StreetFurniture(g, rr, () => 10);
+    expect(f.layout().cars).toHaveLength(0);
+    rr.dispose();
+    f.dispose();
   });
 });

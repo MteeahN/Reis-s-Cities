@@ -337,7 +337,7 @@ function RoadPlanCard() {
           {plan.refund !== undefined && <KV k="Eski yol iadesi" v={formatMoney(plan.refund)} />}
           <KV k={plan.mode === 'upgrade' ? 'Net maliyet' : 'İnşaat maliyeti'} v={formatMoney(plan.cost)} cls="text-blue" testId="plan-cost" />
           <KV k="Haftalık bakım" v={formatMoney(plan.weeklyMaintenance)} />
-          {plan.valid && plan.notes?.length ? <p className="hint text-yellow" data-testid="plan-notes">Yol genişlerken: {plan.notes.join(' · ')}</p> : null}
+          {plan.valid && plan.notes?.length ? <p className="hint text-yellow" data-testid="plan-notes">{plan.mode === 'upgrade' ? 'Yol genişlerken: ' : ''}{plan.notes.join(' · ')}</p> : null}
           <Errors valid={plan.valid} errors={plan.errors} okText="Geçerli — tıklayarak inşa edin" />
         </>
       ) : (

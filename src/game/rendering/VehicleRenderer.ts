@@ -539,17 +539,33 @@ export class VehicleRenderer {
           this.park(sp.edge, sp.slot, sp.side, sp.illegal, sp.color, sp.model);
           continue;
         }
-        const s = (v.reverse ? 1 - v.frac : v.frac) * e.length;
-        if (!this.parkAt(v, v.edge, s, true, true) && v.drawn) {
-          // No kerb space: it pulls off to the side of the road and stops there.
-          const h = v.drawn.heading;
-          const off = getRoadType(e.typeId).width / 2 + 3;
-          this.lotPark(v.drawn.x - Math.cos(h) * off, v.drawn.y, v.drawn.z + Math.sin(h) * off, h, v.color, v.model, v.truck);
-        }
       }
-      // (cars turning into a lot finish parking there)
-      for (const v of this.vehicles) if (v.enter > 0 && v.drawn) this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
+      // The road network changed under the traffic: every car carries on driving on the new
+      // roads from where it is (to the end of the road it is on, where it parks), none just stops
+      // in the carriageway. Cars turning into a lot finish parking there.
+      const keep: Vehicle[] = [];
+      for (const v of this.vehicles) {
+        if (v.manoeuvre?.kind === 'in' && v.manoeuvre.space) continue;
+        if (v.enter > 0 || v.manoeuvre?.kind === 'lot') {
+          if (v.drawn) this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
+          continue;
+        }
+        if (!v.drawn) continue;
+        const nv = this.onNewRoads(v.drawn.x, v.drawn.z, v.drawn.heading, v);
+        if (nv) keep.push(nv);
+        else this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
+      }
       this.vehicles.length = 0;
+      this.vehicles.push(...keep);
+      // Cars left standing on what is now a road drive off too.
+      for (let i = this.lotCars.length - 1; i >= 0; i--) {
+        const c = this.lotCars[i];
+        const near = this.roads.nearestEdge(c.x, c.z, 20, true);
+        if (!near || near.dist > getRoadType(near.edge.typeId).width / 2 + 0.6) continue;
+        this.lotCars.splice(i, 1);
+        const nv = this.onNewRoads(c.x, c.z, c.heading, { color: c.color, model: c.model, truck: c.truck });
+        if (nv) this.vehicles.push(nv);
+      }
       // A parked car whose space is gone leaves.
       for (let i = this.parked.length - 1; i >= 0; i--) if (this.parked[i].slot >= this.spacesOf(this.parked[i].edge).n) this.unpark(i);
       this.taken.clear();
@@ -752,6 +768,90 @@ export class VehicleRenderer {
    * it, or null. `taken` tells whether a car already stands at a place.
    */
   lotSpot: ((x: number, z: number, rx: number, rz: number, taken: (x: number, z: number) => boolean) => { x: number; y: number; z: number; dx: number; dz: number } | null) | null = null;
+
+  /**
+   * A car at (x, z) heading `heading` put on the road under it, driving the way it faces to the
+   * end of that road (where its trip ends: it parks). Null if no road is there.
+   */
+  private onNewRoads(x: number, z: number, heading: number, from: { color: number; model: number; truck: boolean; drawn?: Vehicle['drawn'] }): Vehicle | null {
+    const t = this.traffic;
+    const near = this.roads.nearestEdge(x, z, 14, true);
+    if (!near) return null;
+    const pair = t.linksOf(near.edge.id);
+    if (!pair) return null;
+    // Which way along the edge it faces.
+    const pts = near.edge.poly.points;
+    const k = Math.max(1, Math.min(pts.length - 1, Math.round(near.t * (pts.length - 1))));
+    const ex = pts[k].x - pts[k - 1].x;
+    const ez = pts[k].z - pts[k - 1].z;
+    const fwd = Math.sin(heading) * ex + Math.cos(heading) * ez >= 0;
+    let link = fwd ? pair[0] : pair[1];
+    if (link < 0) link = fwd ? pair[1] : pair[0];
+    if (link < 0) return null;
+    const len = t.linkLen[link];
+    const along = (t.linkReverse[link] === 1 ? 1 - near.t : near.t) * len;
+    if (len - along < 3) return null;
+    return {
+      path: { links: [link], startFrac: along / len, endFrac: 1, freight: from.truck },
+      idx: 0,
+      s: along,
+      lane: 0,
+      speed: 2,
+      truck: from.truck,
+      color: from.color,
+      model: from.model,
+      prevLane: 0,
+      stopWait: 0,
+      cleared: -1,
+      junctionWait: 0,
+      stall: 0,
+      edge: near.edge.id,
+      frac: along / len,
+      reverse: t.linkReverse[link] === 1,
+      enter: 0,
+      manoeuvre: null,
+      drawn: from.drawn,
+      arriving: true,
+    };
+  }
+
+  /**
+   * Is a point inside a vehicle (driving, parked at the kerb or in a lot)? Each is taken as a
+   * box about its length and width (trucks longer), for the player's car to crash into.
+   */
+  occupiedAt(x: number, z: number): boolean {
+    const inside = (cx: number, cz: number, heading: number, truck: boolean) => {
+      const dx = x - cx;
+      const dz = z - cz;
+      if (dx * dx + dz * dz > 64) return false;
+      const f = dx * Math.sin(heading) + dz * Math.cos(heading);
+      const r = dx * Math.cos(heading) - dz * Math.sin(heading);
+      return Math.abs(f) < (truck ? 4 : 2.3) && Math.abs(r) < 1.0;
+    };
+    for (const v of this.vehicles) if (v.drawn && inside(v.drawn.x, v.drawn.z, v.drawn.heading, v.truck)) return true;
+    for (const c of this.lotCars) if (inside(c.x, c.z, c.heading, c.truck)) return true;
+    const lp: LanePoint = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
+    for (const pk of this.parked) {
+      const p = this.parkedPose(pk, lp);
+      if (p && inside(p.x, p.z, Math.atan2(p.dx, p.dz), false)) return true;
+    }
+    return false;
+  }
+
+  /** Is the land just right of the car (where it would turn into a lot) clear of roads and junctions? */
+  private offRoadRight(v: Vehicle): boolean {
+    const d = v.drawn;
+    if (!d) return false;
+    const rx = -Math.cos(d.heading);
+    const rz = Math.sin(d.heading);
+    for (const off of [5, 7, 9]) {
+      const near = this.roads.nearestEdge(d.x + rx * off, d.z + rz * off, 20, true);
+      if (near && near.dist < getRoadType(near.edge.typeId).width / 2 + 0.5) return false;
+    }
+    const node = this.roads.nearestNode(d.x, d.z, 14);
+    if (node && node.edges.length > 2) return false;
+    return true;
+  }
 
   /** Turns into the destination building's drive / garage / car park (false: it has none free). */
   private intoLot(v: Vehicle): boolean {
@@ -1012,7 +1112,11 @@ export class VehicleRenderer {
           // Pulls over at the kerb (or leaves the queue into a side lot if the kerb is full).
           const e = this.roads.edges.get(t.linkEdge[link]);
           const fromA = e ? (t.linkReverse[link] === 1 ? e.length - v.s : v.s) : 0;
-          if (!this.parkAt(v, t.linkEdge[link], fromA, true)) v.enter = 1e-6;
+          if (!this.parkAt(v, t.linkEdge[link], fromA, true)) {
+            // Into a lot only where there is one beside it (never across a junction or onto another road).
+            if (this.offRoadRight(v)) v.enter = 1e-6;
+            else v.stall = 0;
+          }
           continue;
         }
         v.s = Math.max(v.s, Math.min(v.s + v.speed * dt, limit));
@@ -1037,7 +1141,14 @@ export class VehicleRenderer {
             const fromA = e ? (t.linkReverse[l] === 1 ? e.length - end : end) : 0;
             v.s = end;
             // Home: into its garage; else a kerb space; else it pulls over at the kerb; only then into the lot front.
-            if (!this.intoLot(v) && !this.parkAt(v, t.linkEdge[l], fromA, false) && !this.parkAt(v, t.linkEdge[l], fromA, true)) v.enter = 1e-6;
+            if (!this.intoLot(v) && !this.parkAt(v, t.linkEdge[l], fromA, false) && !this.parkAt(v, t.linkEdge[l], fromA, true)) {
+              // Nowhere to stop here (by a junction, say): drive on to the end of the road first.
+              if (!this.offRoadRight(v) && v.path.endFrac < 0.98) {
+                v.path.endFrac = 1;
+                continue;
+              }
+              v.enter = 1e-6;
+            }
             break;
           }
           v.s -= len;

@@ -1063,6 +1063,7 @@ export class City {
         }
         plan.surface = surface;
         this.treasury.spend(plan.cost, 'roads');
+        this.bulldoze(plan.buildings);
         endNode = commitRoad(this.roads, plan).endNode;
         const n = this.roads.nodes.get(endNode)!;
         anchor = { kind: 'node', nodeId: n.id, point: { x: n.x, z: n.z } };
@@ -1084,6 +1085,8 @@ export class City {
     if (!plan.valid || !this.treasury.canAfford(plan.cost)) return null;
     return this.editRoads(`${getRoadType(plan.typeId).name} yapımı`, () => {
       this.treasury.spend(plan.cost, 'roads');
+      // Buildings where the road goes are pulled down (player buildings refunded as usual).
+      this.bulldoze(plan.buildings);
       return commitRoad(this.roads, plan).endNode;
     });
   }

@@ -330,6 +330,9 @@ interface PoolSet {
  * foundations and construction sites.
  */
 export class BuildingRenderer {
+  /** Balloons let go when a building opens (off). */
+  static balloons = false;
+
   readonly group = new Group();
   /** Pools per "defId#variant". */
   private readonly pools = new Map<string, PoolSet>();
@@ -453,8 +456,8 @@ export class BuildingRenderer {
           this.jib.add(b.id, this.jibMatrix(b, r), WHITE);
         }
       } else {
-        // Just finished: balloons go up from the front of the lot.
-        if (c.removed.some((o) => o.id === b.id && o.state === 'construction')) this.open(b);
+        // Just finished (balloons only when switched on).
+        if (BuildingRenderer.balloons && c.removed.some((o) => o.id === b.id && o.state === 'construction')) this.open(b);
         const m = BuildingRenderer.modelMatrix(b);
         const color = this.colorFor(b);
         const set = this.poolsOf(b);

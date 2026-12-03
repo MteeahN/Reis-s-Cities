@@ -60,7 +60,11 @@ export function buildZoneLots(roads: RoadGraph, isZoneable: (cell: number) => bo
           const j = Math.floor(cz / CELL_SIZE);
           if (i < 0 || j < 0 || i >= GRID_CELLS || j >= GRID_CELLS) break;
           const cell = j * GRID_CELLS + i;
-          if (!isZoneable(cell)) break;
+          // A cell that cannot be zoned (under the road's own edge, say) is skipped; deeper rows still count.
+          if (!isZoneable(cell)) {
+            if (row === 0) continue;
+            break;
+          }
           // Another road nearer than this one: the land is that road's frontage.
           const own = roads.nearestEdge(cx, cz, CELL_SIZE * (STRIP_ROWS + 2), true, (o) => !roads.isElevated(o) && getRoadType(o.typeId).zoneable);
           if (own && own.edge.id !== e.id) break;

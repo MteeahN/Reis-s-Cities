@@ -6,7 +6,7 @@ import { clamp, dampFactor } from '../../utils/math';
 export interface DriveWorld {
   /** Height of the surface the wheels are on (road deck or terrain). */
   ground(x: number, z: number): number;
-  /** A wall, water or the map edge. */
+  /** A wall, a building, another car, water or the map edge. */
   blocked(x: number, z: number): boolean;
   /** On a road (full speed) rather than off it (crawling over grass). */
   onRoad(x: number, z: number): boolean;
@@ -45,6 +45,8 @@ export class DriveController {
   z = 0;
   y = 0;
   yaw = 0;
+  /** Times it has hit something (walls, buildings, other cars) at speed. */
+  crashes = 0;
   /** Forward speed (m/s; negative backwards). */
   speed = 0;
   /** Nose up / down with the slope (radians). */
@@ -96,16 +98,24 @@ export class DriveController {
     // Steering bites with speed (and turns the other way backwards).
     const grip = Math.min(1, Math.abs(this.speed) / 6) * Math.sign(this.speed);
     const yaw = this.yaw - input.steer * TURN * grip * dt;
-    const nx = this.x - Math.sin(yaw) * this.speed * dt;
-    const nz = this.z - Math.cos(yaw) * this.speed * dt;
-    if (this.fits(nx, nz, yaw)) {
-      this.x = nx;
-      this.z = nz;
-      this.yaw = yaw;
-    } else if (this.fits(this.x, this.z, yaw)) {
-      this.yaw = yaw;
-      this.speed *= -0.2; // a bump
-    } else this.speed = 0;
+    // Moved in short steps, so a fast car cannot pass through a thin wall or another car.
+    const steps = Math.max(1, Math.ceil((Math.abs(this.speed) * dt) / 0.4));
+    for (let k = 0; k < steps; k++) {
+      const turn = this.yaw + (yaw - this.yaw) / (steps - k);
+      const nx = this.x - Math.sin(turn) * this.speed * (dt / steps);
+      const nz = this.z - Math.cos(turn) * this.speed * (dt / steps);
+      if (this.fits(nx, nz, turn)) {
+        this.x = nx;
+        this.z = nz;
+        this.yaw = turn;
+      } else {
+        // A crash: the car stops dead and bounces back a little (harder the faster it went).
+        if (Math.abs(this.speed) > 3) this.crashes++;
+        if (this.fits(this.x, this.z, turn)) this.yaw = turn;
+        this.speed *= -0.25;
+        break;
+      }
+    }
     const g = this.world.ground(this.x, this.z);
     this.y += (g - this.y) * dampFactor(14, dt);
     if (this.y < g - 0.3) this.y = g - 0.3;

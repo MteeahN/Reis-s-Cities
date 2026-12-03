@@ -66,6 +66,8 @@ export interface RoadPlan {
   elevB: number;
   /** Length raised on pillars over dry land (m). */
   elevatedLength: number;
+  /** Buildings standing where the road goes: they are demolished when it is built. */
+  buildings: number[];
   valid: boolean;
   errors: string[];
 }
@@ -94,6 +96,8 @@ export interface PathMetrics {
   elevatedLength: number;
   maxGrade: number;
   errors: string[];
+  /** Buildings in the way (demolished when the road is built). */
+  buildings: number[];
 }
 
 /**
@@ -112,7 +116,7 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
   let elevatedLength = 0;
   let outOfBounds = false;
   let locked = false;
-  let building = false;
+  const inTheWay = new Set<number>();
   const half = type.width / 2;
   const tan = { x: 0, z: 0 };
 
@@ -134,7 +138,8 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
       const z = p.z + tan.x * off;
       const bi = Math.floor(x / CELL_SIZE);
       const bj = Math.floor(z / CELL_SIZE);
-      if (bi >= 0 && bj >= 0 && bi < GRID_CELLS && bj < GRID_CELLS && world.buildingAt(bi, bj) !== 0) building = true;
+      const bid = bi >= 0 && bj >= 0 && bi < GRID_CELLS && bj < GRID_CELLS ? world.buildingAt(bi, bj) : 0;
+      if (bid !== 0) inTheWay.add(bid);
     }
     const h = world.heightAt(p.x, p.z);
     const elev = elevA + ((elevB - elevA) * s) / Math.max(1, n);
@@ -161,7 +166,6 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
 
   if (outOfBounds) errors.push('Harita sınırlarının dışında');
   if (locked) errors.push('Satın alınmamış arazi');
-  if (building) errors.push('Yol bir binanın üzerinden geçiyor');
   if (bridgeLength > 0 && !type.allowsBridge) errors.push(`${type.name} suyu geçemez (köprü için Şehir Yolu seçin)`);
   if (elevatedLength > 0 && !type.allowsBridge) errors.push(`${type.name} yükseltilemez (Şehir Yolu veya daha geniş bir yol seçin)`);
   if (bridgeLength > MAX_BRIDGE_LENGTH) errors.push(`Köprü çok uzun (en fazla ${MAX_BRIDGE_LENGTH} m)`);
@@ -169,7 +173,7 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
   const radius = minTurnRadius(curve);
   if (radius < type.minRadius) errors.push(`Viraj çok keskin (yarıçap ${Math.round(radius)} m < ${type.minRadius} m)`);
 
-  return { length: poly.length, bridgeLength, elevatedLength, maxGrade, errors };
+  return { length: poly.length, bridgeLength, elevatedLength, maxGrade, errors, buildings: [...inTheWay] };
 }
 
 export function roadCost(type: RoadTypeDef, length: number, bridgeLength: number): number {
@@ -382,6 +386,7 @@ export function planRoad(
     elevA,
     elevB,
     elevatedLength: metrics.elevatedLength,
+    buildings: metrics.buildings,
     valid: errors.length === 0,
     errors: [...new Set(errors)],
   };
@@ -467,6 +472,8 @@ export function planUpgrade(graph: RoadGraph, edge: RoadEdge, type: RoadTypeDef,
   if (getRoadType(edge.typeId).playerBuildable === false || type.playerBuildable === false) errors.push('Şehir girişi değiştirilemez');
   const m = evaluatePath(graph.curveOf(edge), type, world, graph.nodes.get(edge.a)?.y ?? 0, graph.nodes.get(edge.b)?.y ?? 0);
   errors.push(...m.errors.filter((e) => !e.startsWith('Satın alınmamış')));
+  // A wider road over buildings: the city moves them back or pulls them down (see City.planUpgrade).
+  if (m.buildings.length) errors.push('Yol bir binanın üzerinden geçiyor');
   const full = roadCost(type, m.length, m.bridgeLength + m.elevatedLength);
   const cost = repave ? Math.round(full * 0.3) : full;
   const refund = repave ? 0 : Math.round(edge.cost * 0.5);

@@ -349,6 +349,7 @@ export class RoadTool implements Tool {
       elevB: p.elevB,
       valid: p.valid,
       errors: p.errors,
+      ...(p.buildings.length ? { notes: [`Yolun geçtiği ${p.buildings.length} bina yıkılır`] } : {}),
     });
   }
 
