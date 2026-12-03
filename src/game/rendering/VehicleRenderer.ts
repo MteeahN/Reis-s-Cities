@@ -47,6 +47,8 @@ interface Vehicle {
   drawn?: { x: number; y: number; z: number; heading: number };
   /** A newcomer's car on its way in from the highway: drawn and driven all the way, wherever the camera is. */
   arriving?: boolean;
+  /** Times it has driven on looking for somewhere to park (then it leaves the area). */
+  wander?: number;
   /** Bound for a car park further along: where it turns in. */
   carPark?: { route: LanePoint[]; key?: string; inside?: boolean; sink?: number };
   /** Wheel turn (radians, rolling) and steering angle of the front wheels. */
@@ -87,6 +89,8 @@ interface Manoeuvre {
   key?: string;
   /** path: metres it goes down on the last stretch (an underground ramp). */
   sink?: number;
+  /** path (drive): the route it carries on along afterwards (a U-turn onto the other carriageway). */
+  next?: { path: VehiclePath; s: number };
   t: number;
   dur: number;
   a: LanePoint;
@@ -616,14 +620,10 @@ export class VehicleRenderer {
         }
         if (v.manoeuvre?.kind === 'path' && v.manoeuvre.done === 'inside') continue;
         if (v.manoeuvre?.kind === 'in' && v.manoeuvre.space) continue;
-        if (v.enter > 0) {
-          if (v.drawn) this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
-          continue;
-        }
         if (!v.drawn) continue;
+        // (a car with no road left under it — the road was demolished — is gone with it)
         const nv = this.onNewRoads(v.drawn.x, v.drawn.z, v.drawn.heading, v);
         if (nv) keep.push(nv);
-        else this.lotPark(v.drawn.x, v.drawn.y, v.drawn.z, v.drawn.heading, v.color, v.model, v.truck);
       }
       this.vehicles.length = 0;
       this.vehicles.push(...keep);
@@ -846,7 +846,7 @@ export class VehicleRenderer {
    */
   private onNewRoads(x: number, z: number, heading: number, from: { color: number; model: number; truck: boolean; drawn?: Vehicle['drawn'] }): Vehicle | null {
     const t = this.traffic;
-    const near = this.roads.nearestEdge(x, z, 14, true);
+    const near = this.roads.nearestEdge(x, z, 40, true);
     if (!near) return null;
     const pair = t.linksOf(near.edge.id);
     if (!pair) return null;
@@ -860,8 +860,8 @@ export class VehicleRenderer {
     if (link < 0) link = fwd ? pair[1] : pair[0];
     if (link < 0) return null;
     const len = t.linkLen[link];
-    const along = (t.linkReverse[link] === 1 ? 1 - near.t : near.t) * len;
-    if (len - along < 3) return null;
+    if (len < 4) return null;
+    const along = Math.min(len - 3, (t.linkReverse[link] === 1 ? 1 - near.t : near.t) * len);
     return {
       path: { links: [link], startFrac: along / len, endFrac: 1, freight: from.truck },
       idx: 0,
@@ -909,18 +909,55 @@ export class VehicleRenderer {
     return false;
   }
 
-  /** Is the land just right of the car (where it would turn into a lot) clear of roads and junctions? */
-  private offRoadRight(v: Vehicle): boolean {
-    const d = v.drawn;
-    if (!d) return false;
-    const rx = -Math.cos(d.heading);
-    const rz = Math.sin(d.heading);
-    for (const off of [5, 7, 9]) {
-      const near = this.roads.nearestEdge(d.x + rx * off, d.z + rz * off, 20, true);
-      if (near && near.dist < getRoadType(near.edge.typeId).width / 2 + 0.5) return false;
+  /**
+   * No place to park at the end of the trip: a new route on to another street nearby (later, out of
+   * the area), from the end of link `l`. At a dead end it turns round. False if it cannot go anywhere.
+   */
+  private wander(v: Vehicle, l: number): boolean {
+    const t = this.traffic;
+    v.wander = (v.wander ?? 0) + 1;
+    v.arriving = false;
+    const cur = t.linkEdge[l];
+    const near = [...this.visibleEdges].filter((id) => id !== cur);
+    const far: number[] = [];
+    if (v.wander > 2) {
+      for (const e of this.roads.edges.values()) {
+        const m = e.poly.points[Math.floor(e.poly.points.length / 2)];
+        if (Math.hypot(m.x - this.cx, m.z - this.cz) > this.radius) far.push(e.id);
+      }
     }
-    const node = this.roads.nearestNode(d.x, d.z, 14);
-    if (node && node.edges.length > 2) return false;
+    const pool = far.length ? far : near;
+    const go = (from: number): number[] | null => {
+      for (let k = 0; k < 8 && pool.length; k++) {
+        const r = t.route(from, pool[Math.floor(this.rand() * pool.length)]);
+        if (r && r.length > 1) return r;
+      }
+      return null;
+    };
+    const route = go(l);
+    if (route) {
+      v.path = { links: route, startFrac: 0, endFrac: 0.25 + this.rand() * 0.5, freight: v.truck };
+      v.idx = 0;
+      return true;
+    }
+    // A dead end: turn round onto the other carriageway and drive back.
+    const pair = t.linksOf(cur);
+    const other = pair ? (pair[0] === l ? pair[1] : pair[0]) : -1;
+    if (other < 0) return false;
+    const back = go(other) ?? [other];
+    const len = t.linkLen[other];
+    const sBack = Math.max(0, Math.min(len - 1, len - v.s + 2));
+    const a = this.placement(v, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+    const b = this.lanePoint(other, Math.min(len - 0.5, sBack + 4), 0, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+    if (!a || !b) return false;
+    // Round in a loop to the left: ahead and across, then back down the other side.
+    const lx = a.dz;
+    const lz = -a.dx;
+    const mid = { x: (a.x + b.x) / 2 + a.dx * 4, y: a.y, z: (a.z + b.z) / 2 + a.dz * 4, dx: lx, dz: lz };
+    v.path = { links: back, startFrac: 0, endFrac: back.length > 1 ? 0.25 + this.rand() * 0.5 : 1, freight: v.truck };
+    v.idx = 0;
+    this.startPath(v, [{ ...a }, mid, b], [false, false], 'drive', undefined, undefined, undefined);
+    v.manoeuvre!.next = { path: v.path, s: Math.min(len - 0.5, sBack + 4) };
     return true;
   }
 
@@ -1200,6 +1237,16 @@ export class VehicleRenderer {
               remove.add(v);
             } else {
               v.s = m.outS ?? v.s;
+              if (m.next) {
+                v.path = m.next.path;
+                v.idx = 0;
+                v.s = m.next.s;
+                const l0 = v.path.links[0];
+                v.edge = t.linkEdge[l0];
+                v.reverse = t.linkReverse[l0] === 1;
+                v.lane = 0;
+                v.prevLane = 0;
+              }
               v.manoeuvre = null;
             }
           }
@@ -1238,11 +1285,8 @@ export class VehicleRenderer {
           // Pulls over at the kerb (or leaves the queue into a side lot if the kerb is full).
           const e = this.roads.edges.get(t.linkEdge[link]);
           const fromA = e ? (t.linkReverse[link] === 1 ? e.length - v.s : v.s) : 0;
-          if (!this.parkAt(v, t.linkEdge[link], fromA, false)) {
-            // Into a lot only where there is one beside it (never across a junction or onto another road).
-            if (this.offRoadRight(v)) v.enter = 1e-6;
-            else v.stall = 0;
-          }
+          // Into a free kerb space if there is one; otherwise it waits its turn in the queue.
+          if (!this.parkAt(v, t.linkEdge[link], fromA, false)) v.stall = 0;
           continue;
         }
         v.s = Math.max(v.s, Math.min(v.s + v.speed * dt, limit));
@@ -1280,12 +1324,14 @@ export class VehicleRenderer {
             // Home: into its garage; else a kerb space in a parking lane; else a car park further along;
             // only then (by the road's end) into the lot front.
             if (!this.intoLot(v) && !this.parkAt(v, t.linkEdge[l], fromA, false) && !this.toCarPark(v, l)) {
-              // Nowhere to stop here (by a junction, say): drive on to the end of the road first.
-              if (!this.offRoadRight(v) && v.path.endFrac < 0.98) {
-                v.path.endFrac = 1;
+              // Nowhere to park here: it drives on to look for a space elsewhere (and after a few
+              // tries leaves the area). Never parked on the grass, a pavement or in a junction.
+              if (this.wander(v, l)) {
+                if (v.manoeuvre) break;
                 continue;
               }
-              v.enter = 1e-6;
+              v.speed = 0;
+              v.blink = 2;
             }
             break;
           }

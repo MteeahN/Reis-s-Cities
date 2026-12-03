@@ -109,9 +109,29 @@ export function parkingLotModel(): Parts {
   // Built empty: cars come and park in the bays (see carParks). The entry lane through the front row.
   box(p, [2.2, 0.02, 4.6], [0, 0.225, 4.4], '#3a3e44');
   for (const x of [-0.6, 0.6]) box(p, [0.25, 0.02, 1.2], [x, 0.23, 6.2], C.white);
-  box(p, [0.5, 1.4, 0.4], [7, 0.22, 0], C.metalDark);
+  // Painted arrows: in along the entry lane, round the aisle.
+  const arrow = (x: number, z: number, yaw: number) => {
+    box(p, [0.16, 0.02, 1.1], [x, 0.235, z], C.white, { rot: [0, yaw, 0] });
+    const r = (yaw * Math.PI) / 180;
+    const tipX = x - Math.sin(r) * 0.55;
+    const tipZ = z - Math.cos(r) * 0.55;
+    box(p, [0.14, 0.02, 0.55], [tipX + Math.cos(r) * 0.18, 0.235, tipZ - Math.sin(r) * 0.18], C.white, { rot: [0, yaw + 35, 0] });
+    box(p, [0.14, 0.02, 0.55], [tipX - Math.cos(r) * 0.18, 0.235, tipZ + Math.sin(r) * 0.18], C.white, { rot: [0, yaw - 35, 0] });
+  };
+  arrow(0, 5, 0);
+  arrow(-3.4, 0, 90);
+  arrow(3.4, 0, -90);
+  // An accessible bay (blue, with its sign painted), back row on the right.
+  box(p, [2.3, 0.02, 4.8], [5, 0.226, -4.2], '#2f6db5');
+  box(p, [0.9, 0.02, 0.9], [5, 0.232, -5.6], C.white);
+  // Hedges round the sides and back (the front stays open to the road), the ticket machine, lamps.
+  box(p, [15.2, 0.9, 0.6], [0, 0.22, -7.45], C.greenDark);
+  for (const x of [-7.45, 7.45]) box(p, [0.6, 0.9, 13.2], [x, 0.22, -0.8], C.greenDark);
+  box(p, [0.5, 1.4, 0.4], [6.6, 0.22, 6.6], C.metalDark);
+  box(p, [0.42, 0.3, 0.06], [6.6, 1.1, 6.82], '#2f6db5');
   for (const x of [-7.2, 7.2]) tree(p, x, -7.2, 0.6);
   lamp(p, 0, 0, 5);
+  lamp(p, -6.8, 6.6, 4.5);
   return p;
 }
 
