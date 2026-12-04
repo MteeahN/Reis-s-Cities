@@ -34,9 +34,11 @@ import type { Demand } from '../simulation/Demand';
 import { CitizenFeed } from '../systems/CitizenFeed';
 import { cityAdvice } from '../systems/Advisors';
 import { getRoadType, isRoadTypeUnlocked, type RoadSurface } from '../data/roads';
+import type { BridgeStyle } from '../data/bridges';
 import { BuildingRenderer } from '../rendering/BuildingRenderer';
 import { CAR_PARKS, type Waypoint } from '../data/carParks';
 import { RoadRenderer } from '../rendering/roads/RoadRenderer';
+import { BridgeRenderer } from '../rendering/bridges/BridgeRenderer';
 import { City } from '../systems/City';
 import { ZoneOverlay } from '../rendering/ZoneOverlay';
 import { DECREES, FUNDED } from '../systems/Decrees';
@@ -181,6 +183,7 @@ export class Game {
   private petitionsSeen = -1;
   private selectionRefresh = 1;
   private roadRenderer!: RoadRenderer;
+  private bridges!: BridgeRenderer;
   private buildingRenderer!: BuildingRenderer;
   private quality!: QualityManager;
   private dayNight!: DayNightCycle;
@@ -271,6 +274,8 @@ export class Game {
     this.buildingRenderer = new BuildingRenderer(this.city.buildings);
     this.furniture = new StreetFurniture(this.city.roads, this.roadRenderer, this.world.heightAt);
     this.scene.add(this.roadRenderer.group, this.buildingRenderer.group, this.furniture.group);
+    this.bridges = new BridgeRenderer(this.city.roads, this.roadRenderer, this.world.heightAt);
+    this.scene.add(this.bridges.group);
     // Grass tufts, wild flowers, shrubs and stones on open ground near the camera.
     {
       const city = this.city;
@@ -872,6 +877,7 @@ export class Game {
     this.world.terrainMaterial.tick(dt);
     this.tools.update(dt);
     this.roadRenderer.update();
+    this.bridges.update();
     this.signals.update(dt * this.sim.speed);
     this.trafficControls.update();
     this.vehicles.entries = this.city.entries;
@@ -1916,6 +1922,11 @@ export class Game {
     this.tools.road.setSurface(s);
   }
 
+  /** Bridge model new roads over water are built as (false: not unlocked yet). */
+  setRoadBridge(b: BridgeStyle): boolean {
+    return this.tools.road.setBridge(b);
+  }
+
   /** Road tool in renew mode with the parking street: the street clicked gets parking lanes on both sides. */
   startParkingLane(): void {
     this.setTool('road');
@@ -2283,6 +2294,7 @@ export class Game {
     this.post?.dispose();
     this.thumbs?.dispose();
     this.roadRenderer?.dispose();
+    this.bridges?.dispose();
     this.powerLineRenderer?.dispose();
     this.pipeRenderer?.dispose();
     this.pedestrians?.dispose();

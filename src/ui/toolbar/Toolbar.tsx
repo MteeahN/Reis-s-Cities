@@ -19,6 +19,8 @@ import { formatMoney, formatNumber } from '../../utils/format';
 import { Icon, type IconName } from '../components/Icon';
 import { FavStar, Thumb, useCatalog } from './catalog';
 import { RoadSketch } from './RoadSketch';
+import { BridgeSketch } from './BridgeSketch';
+import { BRIDGE_STYLES, isBridgeStyleUnlocked } from '../../game/data/bridges';
 
 interface ToolEntry {
   id: string;
@@ -62,8 +64,10 @@ function RoadPicker() {
   const roadMode = useGameStore((s) => s.roadMode);
   const elevation = useGameStore((s) => s.roadElevation);
   const surface = useGameStore((s) => s.roadSurface);
+  const bridge = useGameStore((s) => s.roadBridge);
   const population = useGameStore((s) => (s.sandbox ? Infinity : s.maxPopulation));
-  const [cat, setCat] = useState<RoadCategory>(() => ROAD_TYPES.find((t) => t.id === roadType)?.category ?? 'street');
+  const [cat, setCat] = useState<RoadCategory | 'bridge'>(() => ROAD_TYPES.find((t) => t.id === roadType)?.category ?? 'street');
+  const roadName = ROAD_TYPES.find((t) => t.id === roadType)?.name ?? '';
   return (
     <div className="subtoolbar panel" data-testid="road-types">
       <div className="mode-group" role="tablist" aria-label="Yol türleri">
@@ -80,6 +84,17 @@ function RoadPicker() {
             <span className="count">{ROAD_TYPES.filter((t) => t.category === c.id).length}</span>
           </button>
         ))}
+        <button
+          role="tab"
+          aria-selected={cat === 'bridge'}
+          className={`mode-btn ${cat === 'bridge' ? 'active' : ''}`}
+          onClick={() => setCat('bridge')}
+          title="Suyu geçen yollar seçili köprü modeliyle yapılır"
+          data-testid="road-cat-bridge"
+        >
+          <span>Köprüler</span>
+          <span className="count">{BRIDGE_STYLES.length}</span>
+        </button>
       </div>
       <div className="divider vertical" />
       <div className="mode-group" role="group" aria-label="Çizim modu">
@@ -118,6 +133,40 @@ function RoadPicker() {
         </button>
       </div>
       <div className="divider vertical" />
+      {cat === 'bridge' &&
+        BRIDGE_STYLES.map((b) => {
+          const unlocked = isBridgeStyleUnlocked(b, population);
+          const active = b.id === bridge;
+          return (
+            <button
+              key={b.id}
+              className={`road-type road-card bridge-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}`}
+              disabled={!unlocked}
+              onClick={() => getGame()?.setRoadBridge(b.id)}
+              data-testid={`bridge-style-${b.id}`}
+              title={
+                unlocked
+                  ? `${b.description}
+Su açıklığı ${b.minSpan > 0 ? `${b.minSpan}–` : 'en fazla '}${b.maxSpan} m${b.straight ? ' · düz geçer' : ''}
+Suyu geçen yeni yollar (şu an: ${roadName}) bu köprüyle yapılır. Var olan köprüyü değiştirmek için Yenile modunda köprüye tıklayın.`
+                  : `${formatNumber(b.unlockPopulation)} nüfusta açılır`
+              }
+            >
+              <BridgeSketch style={b.id} />
+              <span className="road-name">{b.name}</span>
+              <span className="road-sub">{b.minSpan > 0 ? `${b.minSpan}–${b.maxSpan} m` : `${b.maxSpan} m'ye kadar`}</span>
+              <span className="road-meta">
+                {unlocked ? (
+                  b.costFactor === 1 ? 'köprü fiyatı' : `köprü ×${b.costFactor}`
+                ) : (
+                  <>
+                    <Icon name="lock" size={11} /> {formatNumber(b.unlockPopulation)}
+                  </>
+                )}
+              </span>
+            </button>
+          );
+        })}
       {ROAD_TYPES.filter((t) => t.category === cat).map((t) => {
         const unlocked = isRoadTypeUnlocked(t, population);
         const active = t.id === roadType;

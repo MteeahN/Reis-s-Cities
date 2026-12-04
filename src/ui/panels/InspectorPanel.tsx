@@ -2,6 +2,7 @@ import { ARCH_STYLE_DEFS } from '../../game/data/styles';
 import type { BuildingInfo, FieldInfo, RoadInfo, ShapeOption } from '../../game/core/events';
 import { getBuilding, growablePrice } from '../../game/data/buildings';
 import { getRoadType } from '../../game/data/roads';
+import { getBridgeStyle } from '../../game/data/bridges';
 import { LINE_TYPES } from '../../game/data/infrastructure';
 import { getZone, ZoneType, type ZoneKind } from '../../game/data/zones';
 import { TERRAIN_TYPE_LABEL, type CellInfo } from '../../game/world/WorldGrid';
@@ -330,7 +331,7 @@ function RoadPlanCard() {
           <div className="section-title">{plan.mode === 'upgrade' ? 'Yenileme' : 'Plan'}</div>
           {plan.mode === 'upgrade' && plan.fromTypeId && <KV k="Mevcut yol" v={getRoadType(plan.fromTypeId).name} />}
           <KV k="Uzunluk" v={formatMeters(plan.length)} testId="plan-length" />
-          {plan.bridgeLength > 0 && <KV k="Köprü" v={formatMeters(plan.bridgeLength)} />}
+          {plan.bridgeLength > 0 && <KV k="Köprü" v={`${plan.bridge ? getBridgeStyle(plan.bridge).name + ' · ' : ''}${formatMeters(plan.bridgeLength)}`} testId="plan-bridge" />}
           {((plan.elevA ?? 0) > 0 || (plan.elevB ?? 0) > 0) && <KV k="Yükseklik" v={`${plan.elevA ?? 0} m → ${plan.elevB ?? 0} m`} testId="plan-elevation" />}
           {plan.mode !== 'upgrade' && <KV k="En yüksek eğim" v={`%${(plan.maxGrade * 100).toFixed(0)}`} />}
           {plan.junctions > 0 && <KV k="Yeni kavşak" v={plan.junctions} />}

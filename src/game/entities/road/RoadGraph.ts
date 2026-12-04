@@ -1,3 +1,4 @@
+import { isBridgeStyle, type BridgeStyle } from '../../data/bridges';
 import { getRoadType, isRoadSurface, type RoadSurface } from '../../data/roads';
 import {
   bezierLength,
@@ -39,6 +40,8 @@ export interface RoadEdge {
   oneWay?: 1 | -1;
   /** Paving (absent: asphalt). */
   surface?: RoadSurface;
+  /** Where it crosses water: the bridge model it is built as (absent: plain pillars). */
+  bridge?: BridgeStyle;
 }
 
 export interface RoadChange {
@@ -49,7 +52,7 @@ export interface RoadChange {
 export interface RoadGraphData {
   version: 1;
   nodes: { id: number; x: number; z: number; ctl?: JunctionControl; el?: number }[];
-  edges: { id: number; a: number; b: number; typeId: string; cx: number; cz: number; cost: number; ow?: 1 | -1; sf?: RoadSurface }[];
+  edges: { id: number; a: number; b: number; typeId: string; cx: number; cz: number; cost: number; ow?: 1 | -1; sf?: RoadSurface; br?: BridgeStyle }[];
   nextId: number;
 }
 
@@ -110,6 +113,17 @@ export class RoadGraph {
     if (next === undefined) delete e.oneWay;
     else e.oneWay = next;
     this.controlsChanged();
+  }
+
+  /** Changes the bridge model of a road over water (null: plain pillars). */
+  setBridge(id: number, style: BridgeStyle | null): void {
+    const e = this.edges.get(id);
+    if (!e || (e.bridge ?? null) === style) return;
+    if (style) e.bridge = style;
+    else delete e.bridge;
+    // Geometry of the structure changes: renderers rebuild this edge.
+    this.record('removed', id);
+    this.record('added', id);
   }
 
   /** Repaves a road (asphalt removes the setting). */
@@ -253,13 +267,14 @@ export class RoadGraph {
       const lenL = bezierLength(L);
       const lenR = bezierLength(R);
       const share = lenL / Math.max(1e-6, lenL + lenR);
-      const { a, b, typeId, cost, oneWay, surface } = e;
+      const { a, b, typeId, cost, oneWay, surface, bridge } = e;
       this.removeEdge(id, true);
       const left = this.addEdge(a, node.id, typeId, L.p1, cost * share);
       const right = this.addEdge(node.id, b, typeId, R.p1, cost * (1 - share));
       // Both halves keep the a → b orientation, so a one-way setting carries over.
       if (oneWay) left.oneWay = right.oneWay = oneWay;
       if (surface) left.surface = right.surface = surface;
+      if (bridge) left.bridge = right.bridge = bridge;
       return { node, left, right };
     });
   }
@@ -414,6 +429,13 @@ export class RoadGraph {
           else delete e.surface;
           controls = true;
         }
+        const br = isBridgeStyle(w.br) ? w.br : undefined;
+        if (e.bridge !== br) {
+          if (br) e.bridge = br;
+          else delete e.bridge;
+          this.record('removed', e.id);
+          this.record('added', e.id);
+        }
         const ow = w.ow === 1 || w.ow === -1 ? w.ow : undefined;
         if (e.oneWay !== ow) {
           if (ow) e.oneWay = ow;
@@ -445,7 +467,7 @@ export class RoadGraph {
     return {
       version: 1,
       nodes: [...this.nodes.values()].map((n) => ({ id: n.id, x: n.x, z: n.z, ...(n.control ? { ctl: n.control } : {}), ...(n.y ? { el: n.y } : {}) })),
-      edges: [...this.edges.values()].map((e) => ({ id: e.id, a: e.a, b: e.b, typeId: e.typeId, cx: e.c.x, cz: e.c.z, cost: e.cost, ...(e.oneWay ? { ow: e.oneWay } : {}), ...(e.surface ? { sf: e.surface } : {}) })),
+      edges: [...this.edges.values()].map((e) => ({ id: e.id, a: e.a, b: e.b, typeId: e.typeId, cx: e.c.x, cz: e.c.z, cost: e.cost, ...(e.oneWay ? { ow: e.oneWay } : {}), ...(e.surface ? { sf: e.surface } : {}), ...(e.bridge ? { br: e.bridge } : {}) })),
       nextId: this.nextId,
     };
   }
@@ -465,6 +487,7 @@ export class RoadGraph {
         const edge = this.addEdge(e.a, e.b, e.typeId, { x: e.cx, z: e.cz }, e.cost, e.id);
         if (e.ow === 1 || e.ow === -1) edge.oneWay = e.ow;
         if (isRoadSurface(e.sf) && e.sf !== 'asphalt') edge.surface = e.sf;
+        if (isBridgeStyle(e.br)) edge.bridge = e.br;
       }
       for (const n of data.nodes) this.nextId = Math.max(this.nextId, n.id + 1);
       this.nextId = Math.max(this.nextId, data.nextId);

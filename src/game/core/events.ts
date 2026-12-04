@@ -4,6 +4,7 @@ import type { StoryView } from '../systems/Story';
 import type { ChallengeView } from '../systems/Challenge';
 import type { Advice } from '../systems/Advisors';
 import type { RoadSurface } from '../data/roads';
+import type { BridgeStyle } from '../data/bridges';
 import type { FeedPost } from '../systems/CitizenFeed';
 import type { QualityLevel, QualitySetting } from '../rendering/QualityManager';
 import type { SfxId } from '../audio/AudioEngine';
@@ -319,6 +320,8 @@ export interface RoadPlanView {
   typeId: string;
   length: number;
   bridgeLength: number;
+  /** Bridge model the water crossing is built as. */
+  bridge?: BridgeStyle;
   maxGrade: number;
   cost: number;
   weeklyMaintenance: number;
@@ -380,6 +383,7 @@ export type GameEvents = {
   roadElevation: number;
   /** Paving the road tool builds with. */
   roadSurface: RoadSurface;
+  roadBridge: BridgeStyle;
   buildingType: string;
   buildingPlan: BuildingPlanView | null;
   demolishTarget: DemolishTarget | null;

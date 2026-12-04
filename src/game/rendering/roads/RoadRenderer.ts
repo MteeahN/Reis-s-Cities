@@ -367,6 +367,8 @@ export class RoadRenderer {
         joinA: this.mitreAt(e.a, eid, true),
         joinB: this.mitreAt(e.b, eid, false),
       });
+      // A bridge model carries its own piers (BridgeRenderer): no plain pillars under it.
+      if (e.bridge) data.pillars = [];
       this.edges.set(eid, { chunk, typeId: this.materialKey(e), a: e.a, b: e.b, data });
       this.dirty.add(chunk);
       this.pillarsDirty = true;

@@ -1,4 +1,5 @@
 import { CELL_SIZE, GRID_CELLS, WATER_LEVEL, WORLD_SIZE } from '../../core/config';
+import { getBridgeStyle, type BridgeStyle } from '../../data/bridges';
 import { getRoadType, type RoadSurface, type RoadTypeDef } from '../../data/roads';
 import {
   bezierLength,
@@ -47,6 +48,8 @@ export interface RoadPlan {
   typeId: string;
   /** Paving of the new road (absent: asphalt). */
   surface?: RoadSurface;
+  /** Bridge model where it crosses water (absent: none / plain pillars). */
+  bridge?: BridgeStyle;
   start: Anchor;
   end: Anchor;
   curve: QuadBezier;
@@ -104,7 +107,7 @@ export interface PathMetrics {
  * Terrain/land checks shared by new roads and upgrades: bounds, owned land,
  * buildings in the way, water crossings (bridges), grade and curvature.
  */
-export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: PlannerWorld, elevA = 0, elevB = 0): PathMetrics {
+export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: PlannerWorld, elevA = 0, elevB = 0, bridge?: BridgeStyle): PathMetrics {
   const poly = sampleBezier(curve, SAMPLE_STEP);
   const pts = poly.points;
   const n = pts.length - 1;
@@ -114,6 +117,9 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
   const ground: number[] = [];
   let bridgeLength = 0;
   let elevatedLength = 0;
+  /** First and last sample over water (the span of the bridge). */
+  let wetFrom = -1;
+  let wetTo = -1;
   let outOfBounds = false;
   let locked = false;
   const inTheWay = new Set<number>();
@@ -143,6 +149,10 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
     }
     const h = world.heightAt(p.x, p.z);
     const elev = elevA + ((elevB - elevA) * s) / Math.max(1, n);
+    if (isWaterH(h)) {
+      if (wetFrom < 0) wetFrom = s;
+      wetTo = s;
+    }
     if (isWaterH(h) && s > 0) bridgeLength += step;
     else if (elev >= RAISED && s > 0) elevatedLength += step;
     ground.push(h);
@@ -168,12 +178,28 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
   if (locked) errors.push('Satın alınmamış arazi');
   if (bridgeLength > 0 && !type.allowsBridge) errors.push(`${type.name} suyu geçemez (köprü için Şehir Yolu seçin)`);
   if (elevatedLength > 0 && !type.allowsBridge) errors.push(`${type.name} yükseltilemez (Şehir Yolu veya daha geniş bir yol seçin)`);
-  if (bridgeLength > MAX_BRIDGE_LENGTH) errors.push(`Köprü çok uzun (en fazla ${MAX_BRIDGE_LENGTH} m)`);
+  if (bridgeLength > 0 && bridge && type.allowsBridge) {
+    // The bridge model sets the spans it can cross, and the big ones must cross straight.
+    const def = getBridgeStyle(bridge);
+    if (bridgeLength > def.maxSpan) errors.push(`${def.name} en fazla ${def.maxSpan} m suyu geçer`);
+    if (bridgeLength < def.minSpan) errors.push(`${def.name} için su en az ${def.minSpan} m geniş olmalı`);
+    if (def.straight && wetTo > wetFrom) {
+      const t0 = bezierTangent(curve, wetFrom / Math.max(1, n));
+      const t1 = bezierTangent(curve, wetTo / Math.max(1, n));
+      if (t0.x * t1.x + t0.z * t1.z < Math.cos((10 * Math.PI) / 180)) errors.push(`${def.name} suyu düz bir hatla geçmeli`);
+    }
+  } else if (bridgeLength > MAX_BRIDGE_LENGTH) errors.push(`Köprü çok uzun (en fazla ${MAX_BRIDGE_LENGTH} m)`);
   if (maxGrade > type.maxGrade) errors.push(`Eğim çok yüksek (%${Math.round(maxGrade * 100)} > %${Math.round(type.maxGrade * 100)})`);
   const radius = minTurnRadius(curve);
   if (radius < type.minRadius) errors.push(`Viraj çok keskin (yarıçap ${Math.round(radius)} m < ${type.minRadius} m)`);
 
   return { length: poly.length, bridgeLength, elevatedLength, maxGrade, errors, buildings: [...inTheWay] };
+}
+
+/** What a bridge model adds on top of the road's own price for its water span. */
+export function bridgeExtra(type: RoadTypeDef, bridgeLength: number, bridge?: BridgeStyle): number {
+  if (!bridge || bridgeLength <= 0) return 0;
+  return Math.round(bridgeLength * type.costPerMeter * type.bridgeCostMultiplier * (getBridgeStyle(bridge).costFactor - 1));
 }
 
 export function roadCost(type: RoadTypeDef, length: number, bridgeLength: number): number {
@@ -214,6 +240,7 @@ export function planRoad(
   type: RoadTypeDef,
   world: PlannerWorld,
   budget: number,
+  bridge?: BridgeStyle,
 ): RoadPlan {
   const curve: QuadBezier = control
     ? { p0: { ...start.point }, p1: { ...control }, p2: { ...end.point } }
@@ -221,7 +248,8 @@ export function planRoad(
   const elevA = anchorElevation(graph, start);
   const elevB = anchorElevation(graph, end);
   const elevAt = (t: number) => elevA + (elevB - elevA) * t;
-  const metrics = evaluatePath(curve, type, world, elevA, elevB);
+  const metrics = evaluatePath(curve, type, world, elevA, elevB, bridge);
+  const style = metrics.bridgeLength > 0 && type.allowsBridge ? bridge : undefined;
   const errors = [...metrics.errors];
   const poly = sampleBezier(curve, 2);
   const length = metrics.length;
@@ -366,11 +394,12 @@ export function planRoad(
   if (junctionOnBridge) errors.push('Köprü üzerinde kavşak kurulamaz');
   if (lowClearance) errors.push(`Üst geçit için yükseklik farkı en az ${OVERPASS_CLEARANCE} m olmalı`);
 
-  const cost = roadCost(type, length, metrics.bridgeLength + metrics.elevatedLength);
+  const cost = roadCost(type, length, metrics.bridgeLength + metrics.elevatedLength) + bridgeExtra(type, metrics.bridgeLength, style);
   if (cost > budget) errors.push('Yetersiz bütçe');
 
   return {
     typeId: type.id,
+    ...(style ? { bridge: style } : {}),
     start,
     end,
     curve,
@@ -439,6 +468,7 @@ export function commitRoad(graph: RoadGraph, plan: RoadPlan): { edges: number[];
       const share = (b.t - a.t) * plan.cost;
       const edge = graph.addEdge(a.node, b.node, plan.typeId, sub.p1, share);
       if (plan.surface && plan.surface !== 'asphalt') edge.surface = plan.surface;
+      if (plan.bridge) edge.bridge = plan.bridge;
       created.push(edge.id);
     }
     return { edges: created, endNode: nodeFor.get('end')! };
@@ -451,6 +481,8 @@ export interface UpgradePlan {
   toTypeId: string;
   /** Paving after the change. */
   toSurface: RoadSurface;
+  /** Bridge model after the change (a road over water; absent: unchanged). */
+  toBridge?: BridgeStyle;
   cost: number;
   refund: number;
   netCost: number;
@@ -465,19 +497,25 @@ export interface UpgradePlan {
  * old road. Keeping the type and changing only the paving (resurfacing)
  * costs 30% of building it new, with no refund.
  */
-export function planUpgrade(graph: RoadGraph, edge: RoadEdge, type: RoadTypeDef, world: PlannerWorld, budget: number, surface: RoadSurface = 'asphalt'): UpgradePlan {
+export function planUpgrade(graph: RoadGraph, edge: RoadEdge, type: RoadTypeDef, world: PlannerWorld, budget: number, surface: RoadSurface = 'asphalt', bridge?: BridgeStyle): UpgradePlan {
   const errors: string[] = [];
   const repave = edge.typeId === type.id;
-  if (repave && (edge.surface ?? 'asphalt') === surface) errors.push('Yol zaten bu türde ve bu kaplamada');
+  const m = evaluatePath(graph.curveOf(edge), type, world, graph.nodes.get(edge.a)?.y ?? 0, graph.nodes.get(edge.b)?.y ?? 0, bridge);
+  // Over water the selected bridge model is built too (rebuilding the bridge alone if that is all that changes).
+  const toBridge = m.bridgeLength > 0 && type.allowsBridge && bridge ? bridge : undefined;
+  const rebridge = !!toBridge && toBridge !== edge.bridge;
+  if (repave && (edge.surface ?? 'asphalt') === surface && !rebridge) errors.push('Yol zaten bu türde ve bu kaplamada');
   if (getRoadType(edge.typeId).playerBuildable === false || type.playerBuildable === false) errors.push('Şehir girişi değiştirilemez');
-  const m = evaluatePath(graph.curveOf(edge), type, world, graph.nodes.get(edge.a)?.y ?? 0, graph.nodes.get(edge.b)?.y ?? 0);
   errors.push(...m.errors.filter((e) => !e.startsWith('Satın alınmamış')));
   // A wider road over buildings: the city moves them back or pulls them down (see City.planUpgrade).
   if (m.buildings.length) errors.push('Yol bir binanın üzerinden geçiyor');
-  const full = roadCost(type, m.length, m.bridgeLength + m.elevatedLength);
-  const cost = repave ? Math.round(full * 0.3) : full;
+  const full = roadCost(type, m.length, m.bridgeLength + m.elevatedLength) + bridgeExtra(type, m.bridgeLength, toBridge);
+  // Same road, new bridge: the bridge part is built anew (the deck stays).
+  const bridgeOnly = Math.round(m.bridgeLength * type.costPerMeter * type.bridgeCostMultiplier * (toBridge ? getBridgeStyle(toBridge).costFactor : 1));
+  const resurface = (edge.surface ?? 'asphalt') !== surface;
+  const cost = repave ? (resurface ? Math.round(full * 0.3) : 0) + (rebridge ? bridgeOnly : 0) : full;
   const refund = repave ? 0 : Math.round(edge.cost * 0.5);
   const netCost = Math.max(0, cost - refund);
   if (netCost > budget) errors.push('Yetersiz bütçe');
-  return { edgeId: edge.id, fromTypeId: edge.typeId, toTypeId: type.id, toSurface: surface, cost, refund, netCost, valid: errors.length === 0, errors };
+  return { edgeId: edge.id, fromTypeId: edge.typeId, toTypeId: type.id, toSurface: surface, ...(toBridge ? { toBridge } : {}), cost, refund, netCost, valid: errors.length === 0, errors };
 }

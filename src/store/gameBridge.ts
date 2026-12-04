@@ -53,6 +53,7 @@ export async function startGame(container: HTMLElement): Promise<void> {
   ev.on('roadType', (roadType) => set({ roadType }));
   ev.on('roadElevation', (roadElevation) => set({ roadElevation }));
   ev.on('roadSurface', (roadSurface) => set({ roadSurface }));
+  ev.on('roadBridge', (roadBridge) => set({ roadBridge }));
   ev.on('roadMode', (roadMode) => set({ roadMode }));
   ev.on('buildingType', (buildingType) => set({ buildingType }));
   ev.on('buildingPlan', (buildingPlan) => set({ buildingPlan }));

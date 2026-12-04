@@ -47,6 +47,7 @@ import type { AchievementView } from '../game/systems/Achievements';
 import type { FeedPost } from '../game/systems/CitizenFeed';
 import type { Advice } from '../game/systems/Advisors';
 import type { RoadSurface } from '../game/data/roads';
+import type { BridgeStyle } from '../game/data/bridges';
 import type { StatsSample } from '../game/systems/StatsHistory';
 
 export type Screen = 'menu' | 'loading' | 'playing' | 'error';
@@ -76,6 +77,7 @@ export interface GameUIState {
   roadType: string;
   roadElevation: number;
   roadSurface: RoadSurface;
+  roadBridge: BridgeStyle;
   roadMode: RoadMode;
   buildingType: string;
   grid: boolean;
@@ -175,6 +177,7 @@ export const INITIAL_GAME_STATE = {
   roadType: 'street',
   roadElevation: 0,
   roadSurface: 'asphalt' as RoadSurface,
+  roadBridge: 'beam' as BridgeStyle,
   roadMode: 'straight' as RoadMode,
   buildingType: 'city_hall',
   hover: null,

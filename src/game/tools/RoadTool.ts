@@ -2,6 +2,7 @@ import type { Vector3 } from 'three';
 import { CELL_SIZE } from '../core/config';
 import type { RoadMode, RoadPlanView } from '../core/events';
 import { MouseButton, type PointerInfo } from '../core/Input';
+import { getBridgeStyle, isBridgeStyleUnlocked, type BridgeStyle } from '../data/bridges';
 import { ROAD_TYPES, getRoadType, isRoadTypeUnlocked, type RoadSurface, type RoadTypeDef } from '../data/roads';
 import type { RoutePiece } from '../systems/HighwayRoute';
 import { arcPieces, freehandPieces } from './placement/pathShapes';
@@ -49,6 +50,8 @@ export class RoadTool implements Tool {
   private lastGround: Vector3 | null = null;
   private elevation = 0;
   private surface: RoadSurface = 'asphalt';
+  /** Bridge model roads over water are built as. */
+  private bridge: BridgeStyle = 'beam';
   /** Freehand stroke being drawn. */
   private stroke: P2[] | null = null;
   /** Arc mode: the chosen end, while the bend is being picked. */
@@ -98,6 +101,18 @@ export class RoadTool implements Tool {
     this.surface = s;
     this.ctx.events.emit('roadSurface', s);
     this.refresh();
+  }
+
+  get roadBridge(): BridgeStyle {
+    return this.bridge;
+  }
+
+  setBridge(b: BridgeStyle): boolean {
+    if (!isBridgeStyleUnlocked(getBridgeStyle(b), this.ctx.population())) return false;
+    this.bridge = b;
+    this.ctx.events.emit('roadBridge', b);
+    this.refresh();
+    return true;
   }
 
   setMode(mode: RoadMode): void {
@@ -211,7 +226,7 @@ export class RoadTool implements Tool {
       return;
     }
     const control = this.mode === 'curve' ? this.control : null;
-    this.plan = planRoad(this.ctx.city.roads, this.start, this.cursor, control, this.type, this.ctx.city.plannerWorld, this.ctx.city.treasury.balance);
+    this.plan = planRoad(this.ctx.city.roads, this.start, this.cursor, control, this.type, this.ctx.city.plannerWorld, this.ctx.city.treasury.balance, this.bridge);
     const { elevA, elevB } = this.plan;
     this.preview.showPath(this.plan.points, this.type.width, this.plan.valid ? 'valid' : 'invalid', h, (i, n) => elevA + ((elevB - elevA) * i) / Math.max(1, n - 1));
     const markers = control ? [this.start.point, control, this.cursor.point] : [this.start.point, this.cursor.point];
@@ -231,7 +246,7 @@ export class RoadTool implements Tool {
       return;
     }
     const e = hit.edge;
-    this.upgrade = this.ctx.city.planUpgrade(e.id, this.type, this.surface);
+    this.upgrade = this.ctx.city.planUpgrade(e.id, this.type, this.surface, this.bridge);
     const pts = sampleBezier(this.ctx.city.roads.curveOf(e), 3).points;
     this.preview.showPath(pts, this.type.width, this.upgrade?.valid ? 'upgrade' : 'invalid', h);
     if (!this.upgrade) return;
@@ -280,7 +295,7 @@ export class RoadTool implements Tool {
     pieces.forEach((q, k) => {
       const from: Anchor = k === 0 ? this.start! : { kind: 'free', point: q.a, elev: this.elevation };
       const to: Anchor = k === pieces.length - 1 ? endAnchor : { kind: 'free', point: q.b, elev: this.elevation };
-      const plan = planRoad(city.roads, from, to, q.c, this.type, city.plannerWorld, Infinity);
+      const plan = planRoad(city.roads, from, to, q.c, this.type, city.plannerWorld, Infinity, this.bridge);
       cost += plan.cost;
       length += plan.length;
       maintenance += plan.weeklyMaintenance;
@@ -301,6 +316,7 @@ export class RoadTool implements Tool {
       typeId: this.type.id,
       length,
       bridgeLength: bridge,
+      ...(bridge > 0 ? { bridge: this.bridge } : {}),
       maxGrade: grade,
       cost,
       weeklyMaintenance: maintenance,
@@ -318,7 +334,7 @@ export class RoadTool implements Tool {
       this.ctx.events.emit('toast', { kind: 'error', text: this.pathErrors[0] });
       return;
     }
-    const res = this.ctx.city.buildRoadPath(this.type, pieces, this.start, endAnchor, this.surface, this.elevation);
+    const res = this.ctx.city.buildRoadPath(this.type, pieces, this.start, endAnchor, this.surface, this.elevation, this.bridge);
     if (res.error || res.endNode === null) {
       this.ctx.events.emit('toast', { kind: 'error', text: res.error ?? 'Yol inşa edilemedi' });
       return;
@@ -341,6 +357,7 @@ export class RoadTool implements Tool {
       typeId: p.typeId,
       length: p.length,
       bridgeLength: p.bridgeLength,
+      ...(p.bridge ? { bridge: p.bridge } : {}),
       maxGrade: p.maxGrade,
       cost: p.cost,
       weeklyMaintenance: p.weeklyMaintenance,

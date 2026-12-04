@@ -15,6 +15,7 @@ import { bezierTangent, sampleBezier, type P2 } from '../entities/road/curve';
 import { ServiceCoverage } from '../simulation/Services';
 import { computeUtilities, type UtilityResult } from '../simulation/Utilities';
 import { getBuilding, storeysOf, zonedTemplates, type BuildingDef } from '../data/buildings';
+import type { BridgeStyle } from '../data/bridges';
 import { getRoadType, type RoadSurface, type RoadTypeDef } from '../data/roads';
 import { getZone, ZoneType, type ZoneKind } from '../data/zones';
 import { footprintCells, frontCells, frontStep, hasRoadAccess, MAX_FOUNDATION_DROP, planBuilding, type BuildingPlan, type FreeSpot, type PlacementWorld, type Rotation } from '../entities/building/BuildingPlacement';
@@ -1046,7 +1047,7 @@ export class City {
    * one action: each piece is planned against the network as built so far;
    * if any piece cannot be built, nothing is built and nothing is paid.
    */
-  buildRoadPath(type: RoadTypeDef, pieces: RoutePiece[], start: Anchor, end: Anchor | null, surface: RoadSurface, elev: number): { endNode: number | null; error: string | null } {
+  buildRoadPath(type: RoadTypeDef, pieces: RoutePiece[], start: Anchor, end: Anchor | null, surface: RoadSurface, elev: number, bridge?: BridgeStyle): { endNode: number | null; error: string | null } {
     if (pieces.length === 0) return { endNode: null, error: 'Yol çok kısa' };
     const before = this.roads.serialize();
     const balance = this.treasury.balance;
@@ -1056,7 +1057,7 @@ export class City {
       let anchor = start;
       for (let k = 0; k < pieces.length && !error; k++) {
         const to: Anchor = k === pieces.length - 1 && end ? end : { kind: 'free', point: pieces[k].b, elev };
-        const plan = planRoad(this.roads, anchor, to, pieces[k].c, type, this.plannerWorld, this.treasury.balance);
+        const plan = planRoad(this.roads, anchor, to, pieces[k].c, type, this.plannerWorld, this.treasury.balance, bridge);
         if (!plan.valid) {
           error = plan.errors[0];
           break;
@@ -1106,10 +1107,10 @@ export class City {
     });
   }
 
-  planUpgrade(edgeId: number, type: RoadTypeDef, surface: RoadSurface = 'asphalt'): UpgradePlan | null {
+  planUpgrade(edgeId: number, type: RoadTypeDef, surface: RoadSurface = 'asphalt', bridge?: BridgeStyle): UpgradePlan | null {
     const e = this.roads.edges.get(edgeId);
     if (!e) return null;
-    const plan = planUpgrade(this.roads, e, type, this.plannerWorld, this.treasury.balance, surface);
+    const plan = planUpgrade(this.roads, e, type, this.plannerWorld, this.treasury.balance, surface, bridge);
     const blocked = 'Yol bir binanın üzerinden geçiyor';
     if (plan.errors.includes(blocked)) {
       // A wider road pushes the buildings in its way back, or demolishes those that can't move.
@@ -1123,7 +1124,7 @@ export class City {
   upgradeRoad(plan: UpgradePlan): boolean {
     if (!plan.valid || !this.roads.edges.has(plan.edgeId)) return false;
     if (!this.treasury.canAfford(plan.netCost)) return false;
-    const label = plan.fromTypeId === plan.toTypeId ? 'Yolu yeniden kaplama' : `${getRoadType(plan.toTypeId).name} olarak yenileme`;
+    const label = plan.fromTypeId === plan.toTypeId ? (plan.toBridge && plan.toBridge !== this.roads.edges.get(plan.edgeId)?.bridge ? 'Köprüyü yeniden yapma' : 'Yolu yeniden kaplama') : `${getRoadType(plan.toTypeId).name} olarak yenileme`;
     // Make room first (fresh: the buildings may have changed since the plan).
     if (plan.displaced?.length) {
       const now = this.roadDisplacement(plan.edgeId, getRoadType(plan.toTypeId));
@@ -1141,6 +1142,7 @@ export class City {
       if (plan.fromTypeId !== plan.toTypeId) this.roads.setEdgeType(plan.edgeId, plan.toTypeId, plan.cost - e.cost);
       else e.cost += plan.cost;
       this.roads.setSurface(plan.edgeId, plan.toSurface);
+      if (plan.toBridge) this.roads.setBridge(plan.edgeId, plan.toBridge);
       return true;
     });
   }
