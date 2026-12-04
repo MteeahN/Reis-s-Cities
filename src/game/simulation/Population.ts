@@ -81,6 +81,9 @@ export class Population {
     this.today.moveIns += count;
   }
 
+  /** Called when people move out of a building (their car drives out of town). */
+  onMoveOut: ((buildingId: number, count: number) => void) | null = null;
+
   /** Removes `count` residents proportionally (emigration). Returns how many left. */
   moveOut(buildingId: number, count: number): number {
     const h = this.households.get(buildingId);
@@ -95,6 +98,7 @@ export class Population {
     for (let k = 0; k < 3; k++) h.edu[k] *= ef;
     const left = total * f;
     this.today.moveOuts += left;
+    if (left > 0) this.onMoveOut?.(buildingId, left);
     return left;
   }
 
@@ -104,6 +108,7 @@ export class Population {
     if (!h) return 0;
     const n = residentsOf(h);
     this.today.moveOuts += n;
+    if (n > 0) this.onMoveOut?.(buildingId, n);
     this.households.delete(buildingId);
     return n;
   }

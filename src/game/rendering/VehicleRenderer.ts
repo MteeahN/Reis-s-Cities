@@ -49,6 +49,10 @@ interface Vehicle {
   arriving?: boolean;
   /** Times it has driven on looking for somewhere to park (then it leaves the area). */
   wander?: number;
+  /** Leaving town (moving away, off on holiday): out along the highway to the map edge, where it is gone. */
+  leaving?: boolean;
+  /** Seconds standing still with nothing ahead to wait for (a stuck car: it is sent on). */
+  idle?: number;
   /** Bound for a car park further along: where it turns in. */
   carPark?: { route: LanePoint[]; key?: string; inside?: boolean; sink?: number };
   /** Wheel turn (radians, rolling) and steering angle of the front wheels. */
@@ -661,6 +665,7 @@ export class VehicleRenderer {
     if (simSpeed > 0) {
       this.spawn();
       this.sendIncoming();
+      this.sendOutgoing(dt * simSpeed);
     }
     this.move(dt * simSpeed);
     this.drawDt = Math.max(1e-3, dt);
@@ -748,90 +753,187 @@ export class VehicleRenderer {
       const truck = path.freight;
       const lane = truck ? 0 : Math.floor(this.rand() * lanesPerDir);
       const link = path.links[idx];
-      const edgeId = t.linkEdge[link];
-      const reverse = t.linkReverse[link] === 1;
-      // A trip that starts here takes a car parked near its start (it pulls out of the space).
-      let pullOut: LanePoint | null = null;
-      /** The way a lot car came in (it backs out along it). */
-      let pullRoute: LanePoint[] | null = null;
       let color = truck ? TRUCK_COLORS[Math.floor(this.rand() * TRUCK_COLORS.length)] : CAR_COLORS[Math.floor(this.rand() * CAR_COLORS.length)];
       let model = truck ? Math.floor(this.rand() * this.trucks.length) : pickWeighted(CAR_MIX, this.rand());
+      // A trip that starts here takes a car parked near its start (it pulls out of the space).
+      let taken: ReturnType<VehicleRenderer['takeParked']> = null;
       if (!truck && idx === 0 && !initialFill) {
-        const e = this.roads.edges.get(edgeId);
-        const fromA = reverse && e ? e.length - s : s;
-        const k = this.parkedNear(edgeId, fromA, reverse ? -1 : 1);
-        if (k >= 0) {
-          const pose = this.parkedPose(this.parked[k], { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
-          const p = this.unpark(k);
-          color = p.color;
-          model = p.model;
-          const at = this.spaceAt(edgeId, p.slot);
-          s = Math.max(from, Math.min(to - 1, reverse && e ? e.length - at : at));
-          pullOut = pose;
-        }
+        if (this.blocked(link, lane, s, CAR_GAP)) continue;
+        taken = this.takeParked(link, s, lane, from, to);
+        if (!taken) continue; // no car parked there: nobody drives off (cars never appear from nowhere)
+        color = taken.color;
+        model = taken.model;
+        s = taken.s;
       }
-      if (!truck && idx === 0 && !pullOut) {
-        const e = this.roads.edges.get(edgeId);
-        const lp = this.lanePoint(link, s, lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
-        if (!lp || !e) continue;
-        // Right of the direction of travel: the lots on this side.
-        const rx = -lp.dz;
-        const rz = lp.dx;
-        const off = getRoadType(e.typeId).width / 2 + 3.5;
-        const dx = lp.x + rx * off;
-        const dz = lp.z + rz * off;
-        // A car already parked there takes the trip; otherwise one comes out of the drive.
-        let k = -1;
-        let kd = 22;
-        this.lotCars.forEach((c, i) => {
-          if (c.truck) return;
-          const d = Math.hypot(c.x - dx, c.z - dz);
-          if (d < kd) (kd = d), (k = i);
-        });
-        if (k < 0) continue; // no car parked there: nobody drives off (cars never appear from nowhere)
-        const c = this.dropLotCar(k);
-        color = c.color;
-        model = c.model;
-        pullOut = { x: c.x, y: c.y, z: c.z, dx: Math.sin(c.heading), dz: Math.cos(c.heading) };
-        pullRoute = c.route ?? [pullOut];
-      }
-      if (this.blocked(link, lane, s, truck ? TRUCK_GAP : CAR_GAP)) continue;
-      const len0 = t.linkLen[link];
-      this.vehicles.push({
-        path,
-        idx,
-        s,
-        lane,
-        speed: t.linkSpeed(link),
-        truck,
-        color,
-        model,
-        prevLane: lane,
-        stopWait: 0,
-        cleared: -1,
-        junctionWait: 0,
-        stall: 0,
-        edge: edgeId,
-        frac: len0 > 0 ? s / len0 : 0,
-        reverse,
-        enter: 0,
-        manoeuvre: null,
-      });
-      if (pullOut) {
-        const v = this.vehicles[this.vehicles.length - 1];
-        const outS = Math.min(to - 0.5, s + 7);
-        const b = this.lanePoint(link, outS, lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
-        if (b && pullRoute) {
-          // Back out the way it came in, onto the road (facing along it), then drive off.
-          const back = [...pullRoute].reverse();
-          const m = { x: b.x - b.dx * 6, y: b.y, z: b.z - b.dz * 6, dx: b.dx, dz: b.dz };
-          const poses = [...back, m, { ...b }];
-          const rev = poses.slice(1).map((_, k) => k < poses.length - 2);
-          this.startPath(v, poses, rev, 'drive', undefined, undefined, outS);
-        } else if (b) v.manoeuvre = { kind: 'out', t: 0, dur: 2.6, a: { ...pullOut }, b: { ...b }, outS };
-      }
+      if (!taken && this.blocked(link, lane, s, truck ? TRUCK_GAP : CAR_GAP)) continue;
+      this.launch({ path, idx, s, lane, truck, color, model }, taken, to);
     }
   }
+
+  /**
+   * Takes the car parked where a trip starts (`s` along `link`): one in a kerb space on its
+   * side of the road, else one in the lot or drive on its right. Null if none stands there.
+   */
+  private takeParked(link: number, s: number, lane: number, from: number, to: number): { color: number; model: number; s: number; pullOut: LanePoint; pullRoute: LanePoint[] | null } | null {
+    const t = this.traffic;
+    const edgeId = t.linkEdge[link];
+    const reverse = t.linkReverse[link] === 1;
+    const e = this.roads.edges.get(edgeId);
+    if (!e) return null;
+    const fromA = reverse ? e.length - s : s;
+    const k = this.parkedNear(edgeId, fromA, reverse ? -1 : 1);
+    if (k >= 0) {
+      const pose = this.parkedPose(this.parked[k], { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+      if (pose) {
+        const p = this.unpark(k);
+        const at = this.spaceAt(edgeId, p.slot);
+        return { color: p.color, model: p.model, s: Math.max(from, Math.min(to - 1, reverse ? e.length - at : at)), pullOut: pose, pullRoute: null };
+      }
+    }
+    const lp = this.lanePoint(link, s, lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+    if (!lp) return null;
+    // Right of the direction of travel: the lots on this side.
+    const off = getRoadType(e.typeId).width / 2 + 3.5;
+    const dx = lp.x - lp.dz * off;
+    const dz = lp.z + lp.dx * off;
+    let best = -1;
+    let bd = 22;
+    this.lotCars.forEach((c, i) => {
+      if (c.truck) return;
+      const d = Math.hypot(c.x - dx, c.z - dz);
+      if (d < bd) (bd = d), (best = i);
+    });
+    if (best < 0) return null;
+    const c = this.dropLotCar(best);
+    const pullOut = { x: c.x, y: c.y, z: c.z, dx: Math.sin(c.heading), dz: Math.cos(c.heading) };
+    return { color: c.color, model: c.model, s, pullOut, pullRoute: c.route ?? [pullOut] };
+  }
+
+  /** Puts a car on the road; one taken from a space first pulls (or backs) out of it. */
+  private launch(o: { path: VehiclePath; idx: number; s: number; lane: number; truck: boolean; color: number; model: number; leaving?: boolean }, taken: { pullOut: LanePoint; pullRoute: LanePoint[] | null } | null, to: number): Vehicle {
+    const t = this.traffic;
+    const link = o.path.links[o.idx];
+    const len0 = t.linkLen[link];
+    const v: Vehicle = {
+      ...o,
+      speed: t.linkSpeed(link),
+      prevLane: o.lane,
+      stopWait: 0,
+      cleared: -1,
+      junctionWait: 0,
+      stall: 0,
+      edge: t.linkEdge[link],
+      frac: len0 > 0 ? o.s / len0 : 0,
+      reverse: t.linkReverse[link] === 1,
+      enter: 0,
+      manoeuvre: null,
+    };
+    this.vehicles.push(v);
+    if (taken) {
+      const outS = Math.min(to - 0.5, o.s + 7);
+      const b = this.lanePoint(link, outS, o.lane, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
+      if (b && taken.pullRoute) {
+        // Back out the way it came in, onto the road (facing along it), then drive off.
+        const back = [...taken.pullRoute].reverse();
+        const m = { x: b.x - b.dx * 6, y: b.y, z: b.z - b.dz * 6, dx: b.dx, dz: b.dz };
+        const poses = [...back, m, { ...b }];
+        const rev = poses.slice(1).map((_, k) => k < poses.length - 2);
+        this.startPath(v, poses, rev, 'drive', undefined, undefined, outS);
+      } else if (b) v.manoeuvre = { kind: 'out', t: 0, dur: 2.6, a: { ...taken.pullOut }, b: { ...b }, outS };
+    }
+    return v;
+  }
+
+  /** Way out of town from link `from`: to the map edge along the highway (null: no way out). */
+  private exitRoute(from: number): number[] | null {
+    const t = this.traffic;
+    let best: number[] | null = null;
+    for (const p of this.entries) {
+      const node = this.roads.nearestNode(p.x, p.z, 60);
+      if (!node) continue;
+      for (const eid of node.edges) {
+        const r = t.route(from, eid);
+        if (r && (!best || r.length < best.length)) best = r;
+      }
+    }
+    return best;
+  }
+
+  /** The car drives out of town from where it is on link `l` (false: there is no way out). */
+  private leave(v: Vehicle, l: number): boolean {
+    const route = this.exitRoute(l);
+    if (!route) return false;
+    v.path = { links: route, startFrac: 0, endFrac: 1, freight: v.truck };
+    v.idx = 0;
+    v.leaving = true;
+    v.arriving = false;
+    return true;
+  }
+
+  /** Households moving away whose car still has to set off (where they lived: an edge and metres from its a end). */
+  private readonly outgoing: { edge: number; s: number; van?: boolean; tries?: number }[] = [];
+  /**
+   * A home in view whose household sets off on holiday (set by the game):
+   * where it stands on the road, or null. Used when no parked car is in view.
+   */
+  home: ((visible: (edge: number) => boolean) => { edge: number; s: number } | null) | null = null;
+  /** Game seconds to the next household in view setting off on holiday. */
+  private holiday = 40;
+
+  /**
+   * People moved out of a building: their car (the one parked by it, or one
+   * from the house) drives out of town, the moving van behind it.
+   */
+  depart(from: { edge: number; s: number }): void {
+    if (this.outgoing.length < 24) this.outgoing.push(from, { ...from, van: true });
+  }
+
+  /** Cars leaving town: those moving away, and now and then a household in view off on holiday. */
+  private sendOutgoing(dt: number): void {
+    this.holiday -= dt;
+    if (this.holiday <= 0) {
+      this.holiday = 30 + this.rand() * 60;
+      const kerb = this.parked.filter((p) => this.visibleEdges.has(p.edge));
+      const pick = kerb.length ? kerb[Math.floor(this.rand() * kerb.length)] : null;
+      if (pick) this.outgoing.push({ edge: pick.edge, s: this.spaceAt(pick.edge, pick.slot) });
+      else if (this.lotCars.length) {
+        const c = this.lotCars[Math.floor(this.rand() * this.lotCars.length)];
+        const near = this.roads.nearestEdge(c.x, c.z, 30, true);
+        if (near && this.visibleEdges.has(near.edge.id)) this.outgoing.push({ edge: near.edge.id, s: near.t * near.edge.length });
+      } else {
+        const h = this.home?.((id) => this.visibleEdges.has(id));
+        if (h) this.outgoing.push(h);
+      }
+    }
+    const from = this.outgoing.shift();
+    if (!from || !this.visibleEdges.has(from.edge)) return; // (out of sight they leave unseen)
+    const t = this.traffic;
+    const pair = t.linksOf(from.edge);
+    const e = this.roads.edges.get(from.edge);
+    if (!pair || !e) return;
+    for (const l of pair) {
+      if (l < 0) continue;
+      const len = t.linkLen[l];
+      const s = Math.max(0.5, Math.min(len - 1.5, t.linkReverse[l] === 1 ? e.length - from.s : from.s));
+      const van = !!from.van && this.trucks.length > 0;
+      if (this.blocked(l, 0, s, van ? TRUCK_GAP : CAR_GAP)) continue;
+      const route = this.exitRoute(l);
+      if (!route) continue;
+      const path: VehiclePath = { links: route, startFrac: s / Math.max(1e-6, len), endFrac: 1, freight: false };
+      const to = route.length > 1 ? len : len - 0.5;
+      // Their own car where one is parked by the house; otherwise it comes out of the house's garage.
+      const taken = van ? null : this.takeParked(l, s, 0, 0.5, len - 0.5);
+      if (taken) this.launch({ path, idx: 0, s: taken.s, lane: 0, truck: false, color: taken.color, model: taken.model, leaving: true }, taken, to);
+      else if (van) this.launch({ path, idx: 0, s, lane: 0, truck: true, color: TRUCK_COLORS[Math.floor(this.rand() * TRUCK_COLORS.length)], model: Math.floor(this.rand() * this.trucks.length), leaving: true }, null, to);
+      else this.launch({ path, idx: 0, s, lane: 0, truck: false, color: CAR_COLORS[Math.floor(this.rand() * CAR_COLORS.length)], model: pickWeighted(CAR_MIX, this.rand()), leaving: true }, null, to);
+      return;
+    }
+    // The lane is busy right there: try again a little later (not for ever).
+    if ((from.tries ?? 0) < 120) this.outgoing.push({ ...from, tries: (from.tries ?? 0) + 1 });
+  }
+
+  /** The player's own car (drive mode): traffic stops behind it instead of driving through it. */
+  obstacle: { x: number; z: number } | null = null;
 
   /**
    * The parking place of the building at a point beside the road (set by the
@@ -1264,6 +1366,8 @@ export class VehicleRenderer {
           continue;
         }
         let limit = this.holdLine(v, dt);
+        const held = Number.isFinite(limit);
+        let led = i > 0;
         if (i > 0) {
           const lead = list[i - 1];
           limit = Math.min(limit, lead.s - (lead.truck || v.truck ? TRUCK_GAP : CAR_GAP));
@@ -1273,7 +1377,22 @@ export class VehicleRenderer {
           const nextLane = Math.min(v.lane, this.lanesPerDir(t.linkEdge[next]) - 1);
           const ahead = byLane.get(next * 8 + nextLane);
           const tail = ahead?.[ahead.length - 1];
-          if (tail) limit = Math.min(limit, t.linkLen[link] + tail.s - (tail.truck || v.truck ? TRUCK_GAP : CAR_GAP));
+          if (tail) {
+            limit = Math.min(limit, t.linkLen[link] + tail.s - (tail.truck || v.truck ? TRUCK_GAP : CAR_GAP));
+            led = true;
+          }
+        }
+        // The player's car on the road ahead: it stops behind it.
+        const ob = this.obstacle;
+        if (ob && v.drawn) {
+          const dx = ob.x - v.drawn.x;
+          const dz = ob.z - v.drawn.z;
+          const f = dx * Math.sin(v.drawn.heading) + dz * Math.cos(v.drawn.heading);
+          const r = dx * Math.cos(v.drawn.heading) - dz * Math.sin(v.drawn.heading);
+          if (f > 0 && f < 16 && Math.abs(r) < 2.2) {
+            limit = Math.min(limit, v.s + f - 5);
+            led = true;
+          }
         }
         // Brake smoothly towards the limit (≈3 m/s²), accelerate gently towards the link speed.
         let want = t.linkSpeed(link);
@@ -1281,6 +1400,13 @@ export class VehicleRenderer {
         v.speed += (want - v.speed) * Math.min(1, dt * (want < v.speed ? 4 : 1.2));
         if (v.speed < 0.05 && want < 0.05) v.speed = 0;
         v.stall = v.speed < 0.3 ? v.stall + dt : 0;
+        // Standing still with nothing ahead to wait for (no signal, no car): never left blocking the
+        // road — it carries on out of town.
+        v.idle = v.speed < 0.2 && !held && !led ? (v.idle ?? 0) + dt : 0;
+        if (v.idle > 8) {
+          v.idle = 0;
+          this.leave(v, link);
+        }
         if (v.stall > STALL_LIMIT) {
           // Pulls over at the kerb (or leaves the queue into a side lot if the kerb is full).
           const e = this.roads.edges.get(t.linkEdge[link]);
@@ -1310,6 +1436,11 @@ export class VehicleRenderer {
             const e = this.roads.edges.get(t.linkEdge[l]);
             const fromA = e ? (t.linkReverse[l] === 1 ? e.length - end : end) : 0;
             v.s = end;
+            if (v.leaving) {
+              // Out at the map edge: gone from the town.
+              remove.add(v);
+              break;
+            }
             if (v.carPark) {
               // At the car park's entrance: turn in and drive to the bay (or inside).
               const a = this.placement(v, { x: 0, y: 0, z: 0, dx: 0, dz: 1 });
@@ -1330,6 +1461,8 @@ export class VehicleRenderer {
                 if (v.manoeuvre) break;
                 continue;
               }
+              // Nowhere at all to go round to: it leaves town (never left standing in the road).
+              if (this.leave(v, l)) continue;
               v.speed = 0;
               v.blink = 2;
             }

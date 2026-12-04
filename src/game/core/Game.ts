@@ -73,6 +73,7 @@ import { undoLabel } from '../systems/UndoHistory';
 
 const nameOfBuilding = (defId: string) => getBuilding(defId).name;
 import { ZoneType } from '../data/zones';
+import { residentsOf } from '../simulation/Population';
 import type { TaxKind } from '../data/economy';
 import { Lighting } from '../rendering/Lighting';
 import { QualityManager, SHADOW_MAP_SIZE, type QualityLevel, type QualitySetting } from '../rendering/QualityManager';
@@ -388,7 +389,36 @@ export class Game {
     this.city.population.onMoveIn = (id) => {
       const b = this.city.buildings.items.get(id);
       const at = b ? this.city.traffic.attach(b) : null;
-      if (at) this.vehicles.arrive(at);
+      // (attach gives the fraction along the edge; the cars want metres from its a end)
+      const e = at ? this.city.roads.edges.get(at.edge) : null;
+      if (at && e) this.vehicles.arrive({ edge: at.edge, s: at.s * e.length });
+    };
+    // Households moving away: about one car per household (≈2.5 people) drives out of town.
+    const leaving = new Map<number, number>();
+    this.city.population.onMoveOut = (id, n) => {
+      const sum = (leaving.get(id) ?? 0) + n;
+      if (sum < 2.5) {
+        leaving.set(id, sum);
+        return;
+      }
+      leaving.delete(id);
+      const b = this.city.buildings.items.get(id);
+      const at = b ? this.city.traffic.attach(b) : null;
+      const e = at ? this.city.roads.edges.get(at.edge) : null;
+      if (at && e) this.vehicles.depart({ edge: at.edge, s: at.s * e.length });
+    };
+    // Now and then a household in view goes off on holiday: its car drives out of town (and comes back as traffic arriving).
+    this.vehicles.home = (visible) => {
+      const homes = [...this.city.buildings.items.values()].filter((b) => b.zone === ZoneType.Residential);
+      for (let k = 0; k < 12 && homes.length; k++) {
+        const b = homes[Math.floor(Math.random() * homes.length)];
+        const h = this.city.population.households.get(b.id);
+        if (!h || residentsOf(h) < 1) continue;
+        const at = this.city.traffic.attach(b);
+        const e = at ? this.city.roads.edges.get(at.edge) : null;
+        if (at && e && visible(at.edge)) return { edge: at.edge, s: at.s * e.length };
+      }
+      return null;
     };
     this.transitRenderer = new TransitRenderer(this.city.transit, this.city.roads, this.roadRenderer);
     this.scene.add(this.transitRenderer.group);
@@ -1367,6 +1397,7 @@ export class Game {
     const w = this.walk;
     if (!d) return;
     this.drive = null;
+    this.vehicles.obstacle = null;
     if (this.car) this.car.visible = false;
     // Out on the kerb beside the car.
     if (w) {
@@ -1393,6 +1424,8 @@ export class Game {
     });
     const car = this.car!;
     car.position.set(d.x, d.y, d.z);
+    // Traffic stops behind the mayor's car (it is not driven through).
+    this.vehicles.obstacle = { x: d.x, z: d.z };
     // The car model faces +z.
     car.rotation.set(-d.pitch, d.yaw + Math.PI, 0, 'YXZ');
     d.apply(this.cameraCtl.camera, dt);

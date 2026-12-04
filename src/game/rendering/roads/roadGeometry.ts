@@ -416,13 +416,17 @@ export function buildJunctionMesh(centre: P2, centreY: number, ends: JunctionEnd
   for (const sd of sides) {
     if (sd.e.sidewalk <= 0 || sd.e.crossing === false) continue;
     const t = sd.t;
-    const y = Math.max(sd.e.frame.y, centreY) + 0.015;
+    // On the junction surface itself: it slopes from the road end (frame.y) up or down to the
+    // centre, so the stripes follow that slope instead of floating above it (or sinking into it).
+    const f = sd.e.frame;
+    const depth = (f.x - centre.x) * t.x + (f.z - centre.z) * t.z;
+    const yAt = (d: number) => f.y + (centreY - f.y) * Math.min(1, d / Math.max(d + 0.01, depth)) + 0.015;
     const span = Math.hypot(sd.li.x - sd.ri.x, sd.li.z - sd.ri.z);
     const near = 0.5;
     const far = 3.3;
     const base = out.positions.length / 3;
     for (const [p, u] of [[sd.ri, 0], [sd.li, span]] as const) {
-      out.positions.push(p.x - t.x * near, y, p.z - t.z * near, p.x - t.x * far, y, p.z - t.z * far);
+      out.positions.push(p.x - t.x * near, yAt(near), p.z - t.z * near, p.x - t.x * far, yAt(far), p.z - t.z * far);
       out.normals.push(0, 1, 0, 0, 1, 0);
       out.uvs.push(u, -3, u, -3);
     }

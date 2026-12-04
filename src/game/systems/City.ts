@@ -12,6 +12,7 @@ import { CELL_SIZE, GRID_CELLS, WATER_LEVEL, START_TILES, TILE_CELLS, WORLD_SIZE
 import { LINE_TYPES, type LineKind } from '../data/infrastructure';
 import { UtilityLines } from '../entities/infra/UtilityLines';
 import { bezierTangent, sampleBezier, type P2 } from '../entities/road/curve';
+import { nodeSurfaceHeight, roadProfile } from '../rendering/roads/roadGeometry';
 import { ServiceCoverage } from '../simulation/Services';
 import { computeUtilities, type UtilityResult } from '../simulation/Utilities';
 import { getBuilding, storeysOf, zonedTemplates, type BuildingDef } from '../data/buildings';
@@ -1238,6 +1239,9 @@ export class City {
       }
       this.entries = [pieces[0].a, pieces[pieces.length - 1].b];
       this.entryLink = link;
+      // The land is shaped to the new road: cut and filled, so the highway and its junction sit in
+      // the ground and never stand on a wall at the edge of a hill.
+      this.gradeRoads([...this.roads.edges.keys()].filter((id) => !before.has(id)));
       this.outsideCache = null;
       this.outsideEdges();
       return true;
@@ -1271,6 +1275,83 @@ export class City {
       }
     }
     return null;
+  }
+
+  /**
+   * Shapes the ground along roads to their surface: under the road and a cell beside it the land
+   * goes to the road's height, and over the next few cells it eases back to the land as it was
+   * (a cutting or an embankment). Water and bridge spans are left alone. To the centimetre (saved).
+   */
+  gradeRoads(edgeIds: number[]): void {
+    const field = this.world.field;
+    const h = field.heights;
+    const V = field.verts;
+    const heightAt = this.world.heightAt;
+    const nodeH = new Map<number, number>();
+    const nodeHeight = (id: number) => {
+      let y = nodeH.get(id);
+      if (y === undefined) {
+        const n = this.roads.nodes.get(id)!;
+        let w = 0;
+        for (const eid of n.edges) w = Math.max(w, getRoadType(this.roads.edges.get(eid)!.typeId).width);
+        y = nodeSurfaceHeight(n, w * 0.72, heightAt) + (n.y ?? 0);
+        nodeH.set(id, y);
+      }
+      return y;
+    };
+    /** Per vertex: the height it goes to and how near the road it is (0 under it … 1 at the outer edge). */
+    const want = new Map<number, { y: number; k: number }>();
+    for (const id of edgeIds) {
+      const e = this.roads.edges.get(id);
+      if (!e || this.roads.isElevated(e)) continue;
+      const half = getRoadType(e.typeId).width / 2;
+      const inner = half + CELL_SIZE * 0.8;
+      const outer = half + CELL_SIZE * 3.5;
+      const prof = roadProfile(this.roads.curveOf(e), getRoadType(e.typeId).width, nodeHeight(e.a), nodeHeight(e.b), heightAt, 4);
+      for (let i = 0; i < prof.points.length; i++) {
+        const p = prof.points[i];
+        const y = prof.heights[i];
+        // Bridges and their abutments keep the land under them.
+        if (prof.ground[i] < WATER_LEVEL + 0.3 || y - prof.ground[i] > 4) continue;
+        const r = Math.ceil(outer / CELL_SIZE);
+        const ci = Math.round(p.x / CELL_SIZE);
+        const cj = Math.round(p.z / CELL_SIZE);
+        for (let vj = cj - r; vj <= cj + r; vj++) {
+          for (let vi = ci - r; vi <= ci + r; vi++) {
+            if (vi <= 0 || vj <= 0 || vi >= V - 1 || vj >= V - 1) continue;
+            const d = Math.hypot(vi * CELL_SIZE - p.x, vj * CELL_SIZE - p.z);
+            if (d > outer) continue;
+            const k = d <= inner ? 0 : (d - inner) / (outer - inner);
+            const key = vj * V + vi;
+            const cur = want.get(key);
+            if (!cur || k < cur.k) want.set(key, { y, k });
+          }
+        }
+      }
+    }
+    const moved: number[] = [];
+    let i0 = Infinity;
+    let j0 = Infinity;
+    let i1 = -Infinity;
+    let j1 = -Infinity;
+    for (const [key, { y, k }] of want) {
+      const old = h[key];
+      if (old < WATER_LEVEL + 0.3) continue; // never the river bed or the shore line
+      const ease = k * k * (3 - 2 * k);
+      const next = Math.round(Math.max(WATER_LEVEL + 0.3, Math.min(TERRAIN_MAX, y - 0.05 + (old - (y - 0.05)) * ease)) * 100) / 100;
+      if (Math.abs(next - old) < 0.01) continue;
+      h[key] = next;
+      this.terrainEdits.set(key, next);
+      // (trees go only where the ground really moved: a cutting or a bank, not a few centimetres)
+      if (Math.abs(next - old) > 0.3) moved.push(key);
+      const vi = key % V;
+      const vj = Math.floor(key / V);
+      i0 = Math.min(i0, vi - 1);
+      j0 = Math.min(j0, vj - 1);
+      i1 = Math.max(i1, vi);
+      j1 = Math.max(j1, vj);
+    }
+    if (i1 >= i0) this.afterTerrainChange(i0, j0, i1, j1, moved);
   }
 
   /** Road edges that reach the outside world through the entry road (null: no entry road in this city). */
