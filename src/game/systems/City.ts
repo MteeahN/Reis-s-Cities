@@ -23,6 +23,7 @@ import { footprintCells, frontCells, frontStep, hasRoadAccess, MAX_FOUNDATION_DR
 import { BuildingRegistry, type GroundSeat, type PlacedBuilding } from '../entities/building/BuildingRegistry';
 import { RoadGraph, type RoadEdge } from '../entities/road/RoadGraph';
 import { LandValueMap, waterProximity } from '../simulation/LandValue';
+import { findCourtyards, type Courtyard } from '../simulation/Courtyards';
 import { MAX_LOT_SLOPE, roadFacings, type Lot, type LotWorld } from '../simulation/LotFinder';
 import { Population } from '../simulation/Population';
 import { ATTACH_RADIUS, TrafficModel, type Attach } from '../simulation/traffic/TrafficModel';
@@ -159,6 +160,7 @@ export class City {
     if (cost > 0 && !this.treasury.canAfford(cost)) return { changed: 0, cost, error: tr('Yetersiz bütçe') };
     if (cost > 0) this.treasury.spend(cost, 'infra');
     const changed = this.farms.set(ok, crop);
+    this.yardsDirty = true;
     return { changed, cost, error: blocked && !changed ? tr('Tarla için düz, boş ve bölgesiz arazi gerekir') : null };
   }
 
@@ -387,10 +389,9 @@ export class City {
     });
 
     this.utilities = computeUtilities([], this.powerLines.cells, this.pipes.cells);
-    const dirty = () => (this.utilitiesDirty = true);
-    this.roads.onChange(() => {
-      this.utilitiesDirty = true;
-    });
+    const dirty = () => (this.utilitiesDirty = this.yardsDirty = true);
+    this.roads.onChange(dirty);
+    world.unlock.onChange(() => (this.yardsDirty = true));
     this.powerLines.onChange(dirty);
     this.pipes.onChange(dirty);
     this.buildings.onChange(dirty);
@@ -667,6 +668,7 @@ export class City {
    */
   private afterTerrainChange(i0: number, j0: number, i1: number, j1: number, vertices?: Iterable<number>): void {
     this.world.refreshTerrain(i0, j0, i1, j1);
+    this.yardsDirty = true;
     if (vertices) {
       const V = this.world.field.verts;
       for (const k of vertices) {
@@ -1583,6 +1585,7 @@ export class City {
   spawnGrowable(lot: Lot, tick: number, tint: number): PlacedBuilding | null {
     const along = this.growAlongRoad(lot);
     if (along === 'skip') return null;
+    if (this.closesWay(along ? along.cells : footprintCells(lot.i, lot.j, lot.w, lot.d))) return null;
     const at = along ? this.nominalLot(lot.def.footprint, along.spot) : { ...lot, ox: 0, oz: 0, oyaw: 0 };
     const b = this.buildings.create({
       defId: lot.def.id,
@@ -2375,13 +2378,115 @@ export class City {
 
   /** Does a building reach a road? (Free ones: their front is at a kerb.) */
   roadAccessOf(b: PlacedBuilding): boolean {
-    if (!b.free) return hasRoadAccess(b.i, b.j, b.w, b.d, b.rot, this.placementWorld);
+    if (!b.free) {
+      if (hasRoadAccess(b.i, b.j, b.w, b.d, b.rot, this.placementWorld)) return true;
+      // Drawn up to an angled kerb, over cells it shares with its neighbours.
+      return (!!b.ox || !!b.oz || !!b.oyaw) && this.drawnFrontGap(b) < CELL_SIZE / 2;
+    }
     const [fx, fz] = [Math.sin(b.rot * (Math.PI / 2) + (b.oyaw ?? 0)), Math.cos(b.rot * (Math.PI / 2) + (b.oyaw ?? 0))];
     const depth = (getBuilding(b.defId).footprint[1] * CELL_SIZE) / 2;
     const x = (b.i + b.w / 2) * CELL_SIZE + (b.ox ?? 0) + fx * depth;
     const z = (b.j + b.d / 2) * CELL_SIZE + (b.oz ?? 0) + fz * depth;
     const near = this.roads.nearestEdge(x, z, CELL_SIZE * 2, true, (e) => !this.roads.isElevated(e));
     return !!near && near.dist - getRoadType(near.edge.typeId).width / 2 < 2;
+  }
+
+  /**
+   * Would a building on these cells close another one's way to the street
+   * (one set a cell back from it)? `ignore`: buildings that go anyway.
+   */
+  private closesWay(cells: readonly number[], ignore: ReadonlySet<number> = new Set()): boolean {
+    const taken = new Set(cells);
+    const seen = new Set<number>(ignore);
+    const world: PlacementWorld = { ...this.placementWorld, buildingAt: (i, j) => (taken.has(j * GRID_CELLS + i) ? -1 : this.occupancy.buildingAt(i, j)) };
+    for (const k of cells) {
+      for (const o of [k + 1, k - 1, k + GRID_CELLS, k - GRID_CELLS]) {
+        const id = this.occupancy.building[o] ?? 0;
+        if (id === 0 || seen.has(id)) continue;
+        seen.add(id);
+        const b = this.buildings.items.get(id);
+        if (b && !b.free && hasRoadAccess(b.i, b.j, b.w, b.d, b.rot, this.placementWorld) && !hasRoadAccess(b.i, b.j, b.w, b.d, b.rot, world)) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Homes and shops standing right behind another building, with no way to a
+   * street (older saves allowed it): turned to a street at their side if there
+   * is one, otherwise taken down so the block's inside becomes a shared yard.
+   * Hand-placed ones refund half their price; heritage sites stay.
+   */
+  openBackRows(): { turned: number; removed: number; refund: number } {
+    const out = { turned: 0, removed: 0, refund: 0 };
+    const boxed = (b: PlacedBuilding) => {
+      if (!b.zone || b.free || b.heritage || this.roadAccessOf(b)) return false;
+      const front = frontCells(b.i, b.j, b.w, b.d, b.rot, 1);
+      // Closed off by a building in front. (One whose road was taken away keeps its time to get a new one.)
+      return front.every(([ci, cj]) => this.occupancy.buildingAt(ci, cj) !== 0);
+    };
+    for (const b of [...this.buildings.items.values()].filter(boxed)) {
+      const turns = (b.w === b.d ? [1, 3, 2] : [2]).map((t) => ((b.rot + t) % 4) as Rotation);
+      const rot = turns.find((r) => hasRoadAccess(b.i, b.j, b.w, b.d, r, this.placementWorld));
+      if (rot !== undefined) {
+        this.buildings.move(b.id, { i: b.i, j: b.j, rot, w: b.w, d: b.d, baseY: b.baseY, minY: b.minY });
+        out.turned++;
+        continue;
+      }
+      out.refund += this.demolishBuilding(b.id);
+      out.removed++;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- shared yards
+
+  private yardsDirty = true;
+  private yardList: Courtyard[] = [];
+  private readonly yardOfCell = new Map<number, Courtyard>();
+  private readonly yardOfBuilding = new Map<number, Courtyard>();
+  /** Bumped whenever the yards change. */
+  yardsVersion = 0;
+
+  /**
+   * The shared yards inside the city's blocks: ground no street reaches,
+   * closed in by buildings (see findCourtyards). Nothing is stored: they
+   * follow from what is built, and go when a road or building comes.
+   */
+  courtyards(): readonly Courtyard[] {
+    if (!this.yardsDirty) return this.yardList;
+    this.yardsDirty = false;
+    const grid = this.world.grid;
+    const list = findCourtyards({
+      hasRoad: (i, j) => this.occupancy.hasRoad(i, j),
+      buildingAt: (i, j) => this.occupancy.buildingAt(i, j),
+      isOpenGround: (i, j) => grid.isBuildable(i, j) && this.farms.crop[j * GRID_CELLS + i] === 0 && this.world.isCellUnlocked(i, j),
+      zoneOf: (id) => this.buildings.items.get(id)?.zone ?? 0,
+    });
+    const same = list.length === this.yardList.length && list.every((y, n) => {
+      const o = this.yardList[n];
+      return y.kind === o.kind && y.cells.length === o.cells.length && y.cells.every((k, m) => k === o.cells[m]);
+    });
+    this.yardList = list;
+    this.yardOfCell.clear();
+    this.yardOfBuilding.clear();
+    for (const y of list) {
+      for (const k of y.cells) this.yardOfCell.set(k, y);
+      for (const id of y.buildings) if ((this.yardOfBuilding.get(id)?.cells.length ?? 0) < y.cells.length) this.yardOfBuilding.set(id, y);
+    }
+    if (!same) this.yardsVersion++;
+    return list;
+  }
+
+  yardAt(k: number): Courtyard | undefined {
+    this.courtyards();
+    return this.yardOfCell.get(k);
+  }
+
+  /** The (largest) yard a building shares. */
+  yardOf(buildingId: number): Courtyard | undefined {
+    this.courtyards();
+    return this.yardOfBuilding.get(buildingId);
   }
 
   /** Drawn corners of a footprint with a snap offset (x, z) and extra turn. */
@@ -2696,6 +2801,10 @@ export class City {
       plan.bulldoze = [...ids];
       plan.errors = plan.errors.filter((x) => x !== clash);
       plan.valid = plan.errors.length === 0;
+    }
+    if (plan.valid && this.closesWay(footprintCells(plan.i, plan.j, plan.w, plan.d), new Set(plan.bulldoze))) {
+      plan.errors.push(tr('Arkadaki binanın yola çıkışını kapatır'));
+      plan.valid = false;
     }
     if (def.zone) {
       // Hand-placed growable: the developer's price, and its zone must be open.

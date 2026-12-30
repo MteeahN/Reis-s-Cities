@@ -81,12 +81,13 @@ export function anchorFor(def: BuildingDef, rot: Rotation, x: number, z: number)
 /**
  * A road must run within two cells of the front face. (Diagonal/curved roads
  * rarely line up with whole cells, so one cell of slack keeps placement natural.)
+ * Another building in that slack closes the way: one standing right behind
+ * another does not face the street.
  */
 export function hasRoadAccess(i: number, j: number, w: number, d: number, rot: Rotation, world: PlacementWorld): boolean {
-  for (const depth of [1, 2]) {
-    if (frontCells(i, j, w, d, rot, depth).some(([fi, fj]) => world.hasRoad(fi, fj))) return true;
-  }
-  return false;
+  const near = frontCells(i, j, w, d, rot, 1);
+  if (near.some(([fi, fj]) => world.hasRoad(fi, fj))) return true;
+  return frontCells(i, j, w, d, rot, 2).some(([fi, fj], n) => world.hasRoad(fi, fj) && world.buildingAt(near[n][0], near[n][1]) === 0);
 }
 
 /** A rotation whose front faces a road at this spot, preferring `preferred`. */

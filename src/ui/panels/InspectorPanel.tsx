@@ -1,5 +1,5 @@
 import { ARCH_STYLE_DEFS } from '../../game/data/styles';
-import type { BuildingInfo, FieldInfo, RoadInfo, ShapeOption } from '../../game/core/events';
+import type { BuildingInfo, FieldInfo, RoadInfo, ShapeOption, YardInfo } from '../../game/core/events';
 import { getBuilding, growablePrice } from '../../game/data/buildings';
 import { getRoadType } from '../../game/data/roads';
 import { getBridgeStyle } from '../../game/data/bridges';
@@ -82,9 +82,19 @@ function Errors({ valid, errors, okText }: { valid: boolean; errors: string[]; o
   );
 }
 
-function CellDetails({ cell, zone, landValue, pollution, field }: { cell: CellInfo; zone: number; landValue: number; pollution: number; field?: FieldInfo }) {
+const yardName = (y: YardInfo) => (y.kind === 'garden' ? tr('Site bahçesi') : tr('İç avlu'));
+
+function CellDetails({ cell, zone, landValue, pollution, field, yard }: { cell: CellInfo; zone: number; landValue: number; pollution: number; field?: FieldInfo; yard?: YardInfo }) {
   return (
     <>
+      {yard && (
+        <>
+          <KV k={yardName(yard)} v={tr`${formatNumber(yard.area)} m²`} testId="cell-yard" />
+          <KV k={tr('Paylaşan bina')} v={yard.buildings} />
+          <KV k={tr('Çevreye katkısı')} v={tr`arazi değeri +${yard.worth}`} cls="text-green" />
+          <p className="hint">{tr('Buraya yol ulaşmıyor: çevredeki binaların ortak alanı. Bina isterseniz önce yol çizin.')}</p>
+        </>
+      )}
       {field && (
         <>
           <KV k={tr('Tarla')} v={field.crop} testId="field-crop" />
@@ -196,6 +206,7 @@ function GrowableDetails({ b }: { b: BuildingInfo }) {
       )}
       {b.happiness !== null && <KV k={tr('Mutluluk')} v={tr`%${b.happiness}`} cls={b.happiness >= 50 ? 'text-green' : 'text-yellow'} />}
       <KV k={tr('Yol erişimi')} v={b.roadAccess ? tr('Var') : tr('Yok — terk edilecek')} cls={b.roadAccess ? 'text-green' : 'text-red'} />
+      {b.yard && <KV k={yardName(b.yard)} v={tr`${b.yard.buildings} binayla ortak · arazi değeri +${b.yard.worth}`} cls="text-green" testId="building-yard" />}
       {b.pollution > 0 && <KV k={tr('Kirlilik üretimi')} v={b.pollution} />}
       {b.dailyTax !== null && b.state === 'active' && <KV k={tr('Vergi')} v={tr`${formatMoney(b.dailyTax)}/gün`} cls="text-green" testId="building-tax" />}
       <Utilities b={b} />
@@ -467,7 +478,7 @@ export function InspectorPanel() {
             <Icon name="close" size={14} />
           </button>
         </div>
-        {selection.kind === 'cell' && <CellDetails cell={selection.cell} zone={selection.zone} landValue={selection.landValue} pollution={selection.pollution} field={selection.field} />}
+        {selection.kind === 'cell' && <CellDetails cell={selection.cell} zone={selection.zone} landValue={selection.landValue} pollution={selection.pollution} field={selection.field} yard={selection.yard} />}
         {selection.kind === 'road' && <RoadDetails road={selection.road} />}
         {selection.kind === 'building' && <BuildingDetails b={selection.building} />}
         <button className="btn secondary full" onClick={() => getGame()?.focusSelection()}>

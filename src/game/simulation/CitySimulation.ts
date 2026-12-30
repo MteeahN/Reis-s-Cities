@@ -32,6 +32,7 @@ import type { PlacedBuilding } from '../entities/building/BuildingRegistry';
 import type { City } from '../systems/City';
 import { seededRng, type SeededRng } from '../world/generation/rng';
 import { smoothDemand, targetDemand, type Demand } from './Demand';
+import { yardBonus } from './Courtyards';
 import { findLot } from './LotFinder';
 import { residentsOf } from './Population';
 import type { SimScheduler } from './SimScheduler';
@@ -747,6 +748,12 @@ export class CitySimulation {
         Math.max(education[k], highEducation[k]) * 6 -
         crime[k] * 0.15 -
         (garbageMatters && garbage[k] < 0.3 ? 6 : 0);
+    }
+    // A shared yard behind the house is worth something to those who share it.
+    for (const y of city.courtyards()) {
+      const worth = yardBonus(y.cells.length);
+      for (const k of y.cells) bonus[k] += worth;
+      for (const id of y.buildings) if (city.yardOf(id) === y) for (const k of city.buildings.items.get(id)?.cells ?? []) bonus[k] += worth;
     }
     city.landValue.recompute(city.buildings.items.values(), city.zones.zoneable, bonus, this.roadLoads());
   }

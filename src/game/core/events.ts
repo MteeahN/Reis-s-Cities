@@ -247,6 +247,8 @@ export interface BuildingInfo {
   water: number;
   pollution: number;
   roadAccess: boolean;
+  /** The yard it shares with its block. */
+  yard?: YardInfo;
   centerX: number;
   centerZ: number;
   /** Growables only (zone 0 = player-placed). */
@@ -310,7 +312,7 @@ export interface EconomyStats {
 }
 
 export type Selection =
-  | { kind: 'cell'; cell: CellInfo; zone: number; landValue: number; pollution: number; field?: FieldInfo }
+  | { kind: 'cell'; cell: CellInfo; zone: number; landValue: number; pollution: number; field?: FieldInfo; yard?: YardInfo }
   | { kind: 'road'; road: RoadInfo }
   | { kind: 'building'; building: BuildingInfo };
 
@@ -480,6 +482,17 @@ export interface CareerView {
   title: string;
   next: { min: number; name: string } | null;
   styles: ArchStyle[];
+}
+
+/** A shared yard inside a block, in the cell and building panels. */
+export interface YardInfo {
+  kind: 'garden' | 'plaza';
+  /** m² */
+  area: number;
+  /** Buildings that share it. */
+  buildings: number;
+  /** Land value it adds to them. */
+  worth: number;
 }
 
 /** A field cell in the cell panel. */

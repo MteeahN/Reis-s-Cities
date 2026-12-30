@@ -1,3 +1,4 @@
+import { yardInfo } from '../simulation/Courtyards';
 import { BufferAttribute, BufferGeometry, LineBasicMaterial, LineLoop, type Vector3 } from 'three';
 import { GRID_CELLS } from '../core/config';
 import { getCrop } from '../data/farm';
@@ -133,6 +134,7 @@ export class SelectTool implements Tool {
       zone: city.zones.get(cell.i, cell.j),
       landValue: city.landValue.valueAt(cell.i, cell.j),
       pollution: city.landValue.pollutionAt(cell.i, cell.j),
+      yard: yardInfo(city.yardAt(cell.j * GRID_CELLS + cell.i)),
       field: (() => {
         const k = cell.j * GRID_CELLS + cell.i;
         const id = city.farms.crop[k];

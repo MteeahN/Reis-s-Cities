@@ -1,3 +1,4 @@
+import { yardInfo } from '../simulation/Courtyards';
 import { bezierTangent } from '../entities/road/curve';
 import { DriveController } from '../camera/DriveController';
 import { mayorCar, vehicleMaterial } from '../rendering/VehicleModels';
@@ -289,7 +290,7 @@ export class Game {
           taken: (i, j) => {
             if (i < 0 || j < 0 || i >= N || j >= N) return true;
             const k = j * N + i;
-            return city.occupancy.road[k] > 0 || city.occupancy.building[k] !== 0 || city.farms.crop[k] > 0 || this.world.grid.isWater(i, j);
+            return city.occupancy.road[k] > 0 || city.occupancy.building[k] !== 0 || city.farms.crop[k] > 0 || !!city.yardAt(k) || this.world.grid.isWater(i, j);
           },
         },
         this.world.seed,
@@ -320,7 +321,8 @@ export class Game {
     }
     this.zoneOverlay = new ZoneOverlay(this.city, this.world.terrainMaterial);
     this.scene.add(this.zoneOverlay.mesh);
-    this.decor = new DecorRenderer(this.city, this.world.terrainMaterial, this.world.heightAt);
+    this.decor = new DecorRenderer(this.city, this.world.terrainMaterial, this.world.heightAt, (x, z, r) => this.world.vegetation.countNear(x, z, r) > 0);
+    this.decor.onYardChange = (i0, j0, i1, j1) => this.groundCover.invalidate(i0, j0, i1, j1);
     this.scene.add(this.decor.group);
     this.fields = new FieldRenderer(this.city.farms, this.world.heightAt);
     this.scene.add(this.fields.group);
@@ -624,6 +626,12 @@ export class Game {
     // Houses grown square beside angled roads before they grew along them: turned to the road and moved to the kerb.
     const relaid = this.city.fitGrowablesToRoads();
     if (relaid > 0) setTimeout(() => this.events.emit('toast', { kind: 'info', text: tr`Eğik yol kenarındaki ${relaid} bina yola yaslandı` }), 3000);
+    // Buildings that stood right behind others with no way to a street: the block's inside becomes a shared yard.
+    const back = this.city.openBackRows();
+    if (back.removed > 0) {
+      const refund = back.refund > 0 ? tr` (+₺${back.refund.toLocaleString(LOCALE)} iade)` : '';
+      setTimeout(() => this.events.emit('toast', { kind: 'info', text: tr`Yola çıkışı olmayan ${back.removed} arka bina kalktı${refund}: yerleri ortak bahçe oldu` }), 4500);
+    }
     this.achievements.restore(save.achievements);
     this.history.restore(save.history);
     this.speedBeforePause = c.speed;
@@ -2064,6 +2072,7 @@ export class Game {
       water: def.water,
       pollution: def.pollution,
       roadAccess: this.city.roadAccessOf(b),
+      yard: yardInfo(this.city.yardOf(b.id)),
       centerX: (b.i + b.w / 2) * CELL_SIZE + (b.ox ?? 0),
       centerZ: (b.j + b.d / 2) * CELL_SIZE + (b.oz ?? 0),
       zone: b.zone,
