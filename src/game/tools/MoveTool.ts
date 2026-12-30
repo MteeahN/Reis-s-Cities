@@ -6,6 +6,7 @@ import { type BuildingPlan, type Rotation } from '../entities/building/BuildingP
 import { buildingGeometry } from '../entities/building/BuildingModels';
 import { gridPlanNear } from './placement/nearLot';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 /**
  * Moves hand-placed buildings (landmarks, services, utilities) for free:
@@ -35,7 +36,7 @@ export class MoveTool implements Tool {
 
   activate(): void {
     this.drop();
-    this.ctx.events.emit('toast', { kind: 'info', text: 'Taşımak istediğiniz binaya tıklayın' });
+    this.ctx.events.emit('toast', { kind: 'info', text: tr('Taşımak istediğiniz binaya tıklayın') });
   }
 
   deactivate(): void {
@@ -123,7 +124,7 @@ export class MoveTool implements Tool {
     const name = getBuilding(plan.defId).name;
     if (this.ctx.city.moveBuilding(this.picked, plan.i, plan.j, plan.rot, plan.free)) {
       this.ctx.events.emit('sfx', 'place');
-      this.ctx.events.emit('toast', { kind: 'success', text: `${name} taşındı` });
+      this.ctx.events.emit('toast', { kind: 'success', text: tr`${name} taşındı` });
     }
     this.drop();
   }

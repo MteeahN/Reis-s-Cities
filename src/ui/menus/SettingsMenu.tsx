@@ -8,28 +8,30 @@ import { getGame, stopGame } from '../../store/gameBridge';
 import { exportSave, saveBeforeLeaving, saveCity } from '../../store/saveManager';
 import { useGameStore } from '../../store/gameStore';
 import { Icon } from '../components/Icon';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { LOOKS } from '../../game/rendering/Looks';
+import { LOCALE, tr } from '../../i18n';
 
 const PRESETS: { id: GraphicsSettings['preset']; label: string }[] = [
-  { id: 'auto', label: 'Otomatik' },
-  { id: 'high', label: 'Yüksek' },
-  { id: 'medium', label: 'Orta' },
-  { id: 'low', label: 'Düşük' },
+  { id: 'auto', label: tr('Otomatik') },
+  { id: 'high', label: tr('Yüksek') },
+  { id: 'medium', label: tr('Orta') },
+  { id: 'low', label: tr('Düşük') },
 ];
 
 const SHADOWS: { id: ShadowQuality; label: string }[] = [
-  { id: 'off', label: 'Kapalı' },
-  { id: 'low', label: 'Düşük' },
-  { id: 'medium', label: 'Orta' },
-  { id: 'high', label: 'Yüksek' },
+  { id: 'off', label: tr('Kapalı') },
+  { id: 'low', label: tr('Düşük') },
+  { id: 'medium', label: tr('Orta') },
+  { id: 'high', label: tr('Yüksek') },
 ];
 
 const DAY_NIGHT: { id: DayNightMode; label: string }[] = [
-  { id: 'cycle', label: 'Döngü' },
-  { id: 'morning', label: 'Sabah' },
-  { id: 'day', label: 'Gündüz' },
-  { id: 'evening', label: 'Akşam' },
-  { id: 'night', label: 'Gece' },
+  { id: 'cycle', label: tr('Döngü') },
+  { id: 'morning', label: tr('Sabah') },
+  { id: 'day', label: tr('Gündüz') },
+  { id: 'evening', label: tr('Akşam') },
+  { id: 'night', label: tr('Gece') },
 ];
 
 type Tab = 'graphics' | 'audio' | 'game' | 'keys';
@@ -59,7 +61,7 @@ function GraphicsTab({ g }: { g: GraphicsSettings }) {
   const setG = (patch: Partial<GraphicsSettings>) => getGame()?.setGraphics(patch);
   return (
     <>
-      <div className="section-title">Kalite ön ayarı</div>
+      <div className="section-title">{tr('Kalite ön ayarı')}</div>
       <div className="segmented">
         {PRESETS.map((o) => (
           <button key={o.id} className={g.preset === o.id ? 'active' : ''} onClick={() => setG({ preset: o.id })} data-testid={`quality-${o.id}`}>
@@ -69,12 +71,12 @@ function GraphicsTab({ g }: { g: GraphicsSettings }) {
       </div>
       <p className="hint" data-testid="graphics-preset-hint">
         {g.preset === 'auto'
-          ? 'Otomatik mod kare hızını ölçer ve gerekirse kaliteyi düşürür.'
+          ? tr('Otomatik mod kare hızını ölçer ve gerekirse kaliteyi düşürür.')
           : g.preset === 'custom'
-            ? 'Özel ayarlar kullanılıyor; bir ön ayar seçerek geri dönebilirsiniz.'
-            : 'Sabit ön ayar.'}
+            ? tr('Özel ayarlar kullanılıyor; bir ön ayar seçerek geri dönebilirsiniz.')
+            : tr('Sabit ön ayar.')}
       </p>
-      <div className="section-title">Gölgeler</div>
+      <div className="section-title">{tr('Gölgeler')}</div>
       <div className="segmented">
         {SHADOWS.map((o) => (
           <button key={o.id} className={g.shadows === o.id ? 'active' : ''} onClick={() => setG({ shadows: o.id })} data-testid={`shadows-${o.id}`}>
@@ -82,16 +84,16 @@ function GraphicsTab({ g }: { g: GraphicsSettings }) {
           </button>
         ))}
       </div>
-      <Slider id="gfx-resolution" label="Çözünürlük ölçeği" value={g.resolution} min={0.5} max={2} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setG({ resolution: v })} />
-      <Slider id="gfx-vegetation" label="Ağaç detay mesafesi" value={g.vegetationDistance} min={150} max={1000} step={10} format={(v) => `${v} m`} onChange={(v) => setG({ vegetationDistance: v })} />
-      <Slider id="gfx-detail" label="Bina detay mesafesi" value={g.buildingDetail} min={200} max={1600} step={20} format={(v) => `${v} m`} onChange={(v) => setG({ buildingDetail: v })} />
-      <Slider id="gfx-vehicles" label="En fazla araç / yaya" value={g.vehicles} min={0} max={600} step={10} format={(v) => `${v}`} onChange={(v) => setG({ vehicles: v })} />
-      <Slider id="gfx-streetlights" label="Sokak lambası parlaklığı" value={g.streetLights} min={0} max={1} step={0.05} format={(v) => `%${Math.round(v * 100)}`} onChange={(v) => setG({ streetLights: v })} />
+      <Slider id="gfx-resolution" label={tr('Çözünürlük ölçeği')} value={g.resolution} min={0.5} max={2} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setG({ resolution: v })} />
+      <Slider id="gfx-vegetation" label={tr('Ağaç detay mesafesi')} value={g.vegetationDistance} min={150} max={1000} step={10} format={(v) => `${v} m`} onChange={(v) => setG({ vegetationDistance: v })} />
+      <Slider id="gfx-detail" label={tr('Bina detay mesafesi')} value={g.buildingDetail} min={200} max={1600} step={20} format={(v) => `${v} m`} onChange={(v) => setG({ buildingDetail: v })} />
+      <Slider id="gfx-vehicles" label={tr('En fazla araç / yaya')} value={g.vehicles} min={0} max={600} step={10} format={(v) => `${v}`} onChange={(v) => setG({ vehicles: v })} />
+      <Slider id="gfx-streetlights" label={tr('Sokak lambası parlaklığı')} value={g.streetLights} min={0} max={1} step={0.05} format={(v) => tr`%${Math.round(v * 100)}`} onChange={(v) => setG({ streetLights: v })} />
       <label className="toggle">
         <input type="checkbox" checked={g.bloom} onChange={() => setG({ bloom: !g.bloom })} data-testid="gfx-bloom" />
-        <span>Işık parlaması (bloom)</span>
+        <span>{tr('Işık parlaması (bloom)')}</span>
       </label>
-      <div className="section-title">Görünüm</div>
+      <div className="section-title">{tr('Görünüm')}</div>
       <div className="segmented four">
         {LOOKS.map((l) => (
           <button key={l.id} className={g.look === l.id ? 'active' : ''} onClick={() => setG({ look: l.id })} title={l.description} data-testid={`look-${l.id}`}>
@@ -99,7 +101,7 @@ function GraphicsTab({ g }: { g: GraphicsSettings }) {
           </button>
         ))}
       </div>
-      <div className="section-title">Günün saati</div>
+      <div className="section-title">{tr('Günün saati')}</div>
       <div className="segmented five">
         {DAY_NIGHT.map((o) => (
           <button key={o.id} className={g.dayNight === o.id ? 'active' : ''} onClick={() => setG({ dayNight: o.id })} data-testid={`daynight-${o.id}`}>
@@ -113,17 +115,17 @@ function GraphicsTab({ g }: { g: GraphicsSettings }) {
 
 function AudioTab({ a }: { a: AudioSettings }) {
   const setA = (patch: Partial<AudioSettings>) => getGame()?.setAudio(patch);
-  const pct = (v: number) => `%${Math.round(v * 100)}`;
+  const pct = (v: number) => tr`%${Math.round(v * 100)}`;
   return (
     <>
       <label className="toggle">
         <input type="checkbox" checked={a.muted} onChange={() => setA({ muted: !a.muted })} data-testid="audio-mute" />
-        <span>Sesi kapat</span>
+        <span>{tr('Sesi kapat')}</span>
       </label>
-      <Slider id="audio-master" label="Ana ses" value={a.master} min={0} max={1} step={0.05} format={pct} onChange={(v) => setA({ master: v })} />
-      <Slider id="audio-ambience" label="Ortam sesleri" value={a.ambience} min={0} max={1} step={0.05} format={pct} onChange={(v) => setA({ ambience: v })} />
-      <Slider id="audio-effects" label="Efektler" value={a.effects} min={0} max={1} step={0.05} format={pct} onChange={(v) => setA({ effects: v })} />
-      <p className="hint">Ortam sesi kameranın yakınındaki trafiği, binaları ve ağaçları dinler: yoğun yollar uğuldar, ormanda gündüz kuşlar, gece cırcır böcekleri duyulur.</p>
+      <Slider id="audio-master" label={tr('Ana ses')} value={a.master} min={0} max={1} step={0.05} format={pct} onChange={(v) => setA({ master: v })} />
+      <Slider id="audio-ambience" label={tr('Ortam sesleri')} value={a.ambience} min={0} max={1} step={0.05} format={pct} onChange={(v) => setA({ ambience: v })} />
+      <Slider id="audio-effects" label={tr('Efektler')} value={a.effects} min={0} max={1} step={0.05} format={pct} onChange={(v) => setA({ effects: v })} />
+      <p className="hint">{tr('Ortam sesi kameranın yakınındaki trafiği, binaları ve ağaçları dinler: yoğun yollar uğuldar, ormanda gündüz kuşlar, gece cırcır böcekleri duyulur.')}</p>
     </>
   );
 }
@@ -136,20 +138,23 @@ function GameplayTab({ p }: { p: GameplaySettings }) {
   const setP = (patch: Partial<GameplaySettings>) => getGame()?.setGameplay(patch);
   return (
     <>
-      <div className="section-title">Arayüz</div>
+      <div className="section-title">{tr('Dil')}</div>
+      <LanguagePicker />
+      <p className="hint">{tr('Dil değişince şehir kaydedilir ve sayfa yeniden açılır.')}</p>
+      <div className="section-title">{tr('Arayüz')}</div>
       <div className="kv">
-        <span>Arayüz boyutu</span>
+        <span>{tr('Arayüz boyutu')}</span>
       </div>
       <div className="segmented">
         {UI_SCALES.map((v) => (
           <button key={v} className={p.uiScale === v ? 'active' : ''} onClick={() => setP({ uiScale: v })} data-testid={`ui-scale-${v}`}>
-            %{Math.round(v * 100)}
+            {tr`%${Math.round(v * 100)}`}
           </button>
         ))}
       </div>
-      <div className="section-title">Kamera</div>
+      <div className="section-title">{tr('Kamera')}</div>
       <div className="kv">
-        <span>Kamera hızı</span>
+        <span>{tr('Kamera hızı')}</span>
       </div>
       <div className="segmented">
         {CAMERA_SPEEDS.map((v) => (
@@ -160,49 +165,49 @@ function GameplayTab({ p }: { p: GameplaySettings }) {
       </div>
       <label className="toggle" style={{ marginTop: 8 }}>
         <input type="checkbox" checked={p.slowCamera} onChange={() => setP({ slowCamera: !p.slowCamera })} data-testid="slow-camera" />
-        <span>Yavaş kamera (F2): video çekimi için yavaş ve yumuşak</span>
+        <span>{tr('Yavaş kamera (F2): video çekimi için yavaş ve yumuşak')}</span>
       </label>
-      <div className="section-title">Performans</div>
+      <div className="section-title">{tr('Performans')}</div>
       <div className="kv">
-        <span>Kare hızı sınırı</span>
+        <span>{tr('Kare hızı sınırı')}</span>
       </div>
       <div className="segmented">
         {FPS_CAPS.map((v) => (
-          <button key={v} className={p.fpsCap === v ? 'active' : ''} onClick={() => setP({ fpsCap: v })} title={v === 0 ? 'Ekran ne kadar gösterirse' : `En çok ${v} kare/sn: pil ve ısı tasarrufu`} data-testid={`fps-cap-${v}`}>
-            {v === 0 ? 'Sınırsız' : `${v} FPS`}
+          <button key={v} className={p.fpsCap === v ? 'active' : ''} onClick={() => setP({ fpsCap: v })} title={v === 0 ? tr('Ekran ne kadar gösterirse') : tr`En çok ${v} kare/sn: pil ve ısı tasarrufu`} data-testid={`fps-cap-${v}`}>
+            {v === 0 ? tr('Sınırsız') : `${v} FPS`}
           </button>
         ))}
       </div>
-      <p className="hint">Yavaş bilgisayarda: Grafik sekmesinde Düşük kalite ve 30 FPS sınırı en çok rahatlatır.</p>
+      <p className="hint">{tr('Yavaş bilgisayarda: Grafik sekmesinde Düşük kalite ve 30 FPS sınırı en çok rahatlatır.')}</p>
       <label className="toggle" style={{ marginTop: 8 }}>
         <input type="checkbox" checked={p.tutorial} onChange={() => setP({ tutorial: !p.tutorial })} data-testid="tutorial-toggle" />
-        <span>Öğreticiyi göster</span>
+        <span>{tr('Öğreticiyi göster')}</span>
       </label>
-      <div className="section-title">Kayıt</div>
+      <div className="section-title">{tr('Kayıt')}</div>
       <div className="btn-row">
         <button className="btn primary" onClick={() => void saveCity('manual')} disabled={saving} data-testid="btn-save-city">
-          <Icon name="save" size={15} /> {currentSlot ? 'Kaydet' : 'Kaydet (yeni)'}
+          <Icon name="save" size={15} /> {currentSlot ? tr('Kaydet') : tr('Kaydet (yeni)')}
         </button>
-        <button className="btn" onClick={() => void saveCity('manual', true)} disabled={saving || !currentSlot} data-testid="btn-save-as" title="Mevcut kaydı koruyup yeni bir kayıt oluşturur">
-          Yeni kayıt olarak
+        <button className="btn" onClick={() => void saveCity('manual', true)} disabled={saving || !currentSlot} data-testid="btn-save-as" title={tr('Mevcut kaydı koruyup yeni bir kayıt oluşturur')}>
+          {tr('Yeni kayıt olarak')}
         </button>
       </div>
       <button className="btn full" onClick={() => void exportSave()} data-testid="btn-export-current">
-        <Icon name="download" size={15} /> Dosya olarak indir (.json)
+        <Icon name="download" size={15} />{tr(' Dosya olarak indir (.json)')}
       </button>
       <p className="hint" data-testid="last-saved">
-        {saving ? 'Kaydediliyor…' : lastSavedAt ? `Son kayıt: ${new Date(lastSavedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : 'Bu oturumda henüz kaydedilmedi.'}
-        {!persistent && ' Tarayıcı kalıcı depolama sunmuyor; dosya olarak indirin.'}
+        {saving ? tr('Kaydediliyor…') : lastSavedAt ? tr`Son kayıt: ${new Date(lastSavedAt).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}` : tr('Bu oturumda henüz kaydedilmedi.')}
+        {!persistent && tr(' Tarayıcı kalıcı depolama sunmuyor; dosya olarak indirin.')}
       </p>
       <label className="toggle">
         <input type="checkbox" checked={p.autosave} onChange={() => setP({ autosave: !p.autosave })} data-testid="autosave-toggle" />
-        <span>Otomatik kayıt</span>
+        <span>{tr('Otomatik kayıt')}</span>
       </label>
       {p.autosave && (
         <div className="segmented" style={{ marginTop: 8 }}>
           {AUTOSAVE_MINUTES.map((m) => (
             <button key={m} className={p.autosaveMinutes === m ? 'active' : ''} onClick={() => setP({ autosaveMinutes: m })} data-testid={`autosave-${m}`}>
-              {m} dk
+              {m}{tr(' dk')}
             </button>
           ))}
         </div>
@@ -229,24 +234,24 @@ export function SettingsMenu() {
     <div className="panel popover settings" data-testid="settings">
       <div className="panel-header">
         <h3>
-          <Icon name="settings" size={16} /> Ayarlar
+          <Icon name="settings" size={16} />{tr(' Ayarlar')}
         </h3>
-        <button className="icon-btn small" onClick={() => set({ settingsOpen: false })} title="Kapat">
+        <button className="icon-btn small" onClick={() => set({ settingsOpen: false })} title={tr('Kapat')}>
           <Icon name="close" size={14} />
         </button>
       </div>
       <div className="tabs settings-tabs">
         <button className={tab === 'graphics' ? 'active' : ''} onClick={() => setTab('graphics')} data-testid="settings-tab-graphics">
-          Grafik
+          {tr('Grafik')}
         </button>
         <button className={tab === 'audio' ? 'active' : ''} onClick={() => setTab('audio')} data-testid="settings-tab-audio">
-          Ses
+          {tr('Ses')}
         </button>
         <button className={tab === 'game' ? 'active' : ''} onClick={() => setTab('game')} data-testid="settings-tab-game">
-          Oyun
+          {tr('Oyun')}
         </button>
         <button className={tab === 'keys' ? 'active' : ''} onClick={() => setTab('keys')} data-testid="settings-tab-keys">
-          Tuşlar
+          {tr('Tuşlar')}
         </button>
       </div>
       <div className="settings-body">
@@ -271,14 +276,14 @@ export function SettingsMenu() {
           <>
             <label className="toggle">
               <input type="checkbox" checked={grid} onChange={() => getGame()?.toggleGrid()} />
-              <span>İnşaat ızgarasını göster</span>
+              <span>{tr('İnşaat ızgarasını göster')}</span>
             </label>
             <GameplayTab p={settings.gameplay} />
-            <div className="section-title">Şehir</div>
+            <div className="section-title">{tr('Şehir')}</div>
             <button className="btn full" onClick={() => void backToMenu()} data-testid="btn-main-menu">
-              Ana menüye dön
+              {tr('Ana menüye dön')}
             </button>
-            <p className="hint">{settings.gameplay.autosave ? 'Ana menüye dönerken şehir otomatik kaydedilir.' : 'Otomatik kayıt kapalı: ana menüye dönmeden önce kaydedin.'}</p>
+            <p className="hint">{settings.gameplay.autosave ? tr('Ana menüye dönerken şehir otomatik kaydedilir.') : tr('Otomatik kayıt kapalı: ana menüye dönmeden önce kaydedin.')}</p>
           </>
         )}
       </div>

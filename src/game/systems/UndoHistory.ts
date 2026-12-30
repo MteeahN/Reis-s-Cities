@@ -3,6 +3,7 @@ import type { ArchStyle } from '../data/styles';
 import type { RoadGraphData } from '../entities/road/RoadGraph';
 import type { LineKind } from '../data/infrastructure';
 import type { TransitData } from '../simulation/Transit';
+import { tr } from '../../i18n';
 
 /** A decoration standing in the city. */
 export interface PlacedProp {
@@ -141,11 +142,11 @@ export class UndoHistory {
 export function undoLabel(e: UndoEntry, nameOf: (defId: string) => string): string {
   switch (e.kind) {
     case 'place':
-      return `${nameOf(e.defId)} yerleştirme`;
+      return tr`${nameOf(e.defId)} yerleştirme`;
     case 'demolish':
-      return `${nameOf(e.defId)} yıkımı`;
+      return tr`${nameOf(e.defId)} yıkımı`;
     case 'move':
-      return `${nameOf(e.defId)} taşıma`;
+      return tr`${nameOf(e.defId)} taşıma`;
     default:
       return e.label;
   }

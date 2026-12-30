@@ -9,6 +9,7 @@ import { LINE_TYPES } from '../data/infrastructure';
 import { sampleBezier } from '../entities/road/curve';
 import { RoadPreview } from './placement/RoadPreview';
 import type { Tool, ToolContext } from './Tool';
+import { LOCALE, tr } from '../../i18n';
 
 /**
  * Bulldozer: hover highlights a road segment, building, power line or pipe in
@@ -81,7 +82,7 @@ export class DemolishTool implements Tool {
       // A potted tree (decoration) counts too.
       const prop = city.propAt(ground.x, ground.z);
       if (prop && getProp(prop.defId).id.includes('tree')) return { kind: 'prop', id: prop.id, name: getProp(prop.defId).name, refund: city.propRefund(prop.id) };
-      return n > 0 ? { kind: 'tree', id: Math.round(ground.x) * 100000 + Math.round(ground.z), name: n === 1 ? 'Ağaç' : `${n} ağaç`, refund: 0 } : null;
+      return n > 0 ? { kind: 'tree', id: Math.round(ground.x) * 100000 + Math.round(ground.z), name: n === 1 ? tr('Ağaç') : tr`${n} ağaç`, refund: 0 } : null;
     }
     if (f === 'powerline') return powerTarget(8);
     if (f === 'pipe') return pipeTarget(8);
@@ -178,7 +179,7 @@ export class DemolishTool implements Tool {
     if (!t) {
       const hit = ground ? this.ctx.city.roads.nearestEdge(ground.x, ground.z, 4, true) : null;
       if (hit && getRoadType(hit.edge.typeId).playerBuildable === false) {
-        this.ctx.events.emit('toast', { kind: 'warning', text: 'Şehir girişi yıkılamaz: göçmenler, ziyaretçiler ve yük kamyonları bu yoldan gelir.' });
+        this.ctx.events.emit('toast', { kind: 'warning', text: tr('Şehir girişi yıkılamaz: göçmenler, ziyaretçiler ve yük kamyonları bu yoldan gelir.') });
       }
       return;
     }
@@ -192,7 +193,7 @@ export class DemolishTool implements Tool {
             ? city.removeProp(t.id)
             : city.demolishLine(t.kind === 'powerline' ? 'power' : 'pipe', t.id);
     this.ctx.events.emit('sfx', 'demolish');
-    this.ctx.events.emit('toast', { kind: 'info', text: `${t.name} yıkıldı (+₺${refund.toLocaleString('tr-TR')} iade)` });
+    this.ctx.events.emit('toast', { kind: 'info', text: tr`${t.name} yıkıldı (+₺${refund.toLocaleString(LOCALE)} iade)` });
     this.setTarget(null);
     this.onPointerMove(p, ground);
   }

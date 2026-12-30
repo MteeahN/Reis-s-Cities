@@ -1,3 +1,5 @@
+import { tr } from '../../i18n';
+
 /** Approval the mayor starts with (%). */
 export const APPROVAL_START = 60;
 /** Below this the council starts counting days… */
@@ -73,16 +75,16 @@ export class Approval {
   update(s: ApprovalInput, days: number): boolean {
     const maturity = Math.min(1, s.population / 300);
     const f: ApprovalFactor[] = [
-      { label: 'Başlangıç: halk başkandan daha fazlasını bekler', value: APPROVAL_START },
-      { label: 'Halkın mutluluğu', value: s.population > 0 ? (s.happiness - 55) * 0.5 : 0 },
-      { label: `İşsizlik: %${Math.round(s.unemploymentRate * 100)}`, value: -Math.min(45, Math.max(0, s.unemploymentRate - 0.06) * 120) * maturity },
-      { label: 'Elektriği, suyu ya da kanalizasyonu olmayan evler', value: -Math.min(35, s.homesWithoutUtilities * 60) * maturity },
-      { label: 'Çöpü toplanmayan evler', value: -Math.min(15, s.homesWithoutGarbage * 20) * maturity },
-      { label: 'Vergiler', value: Math.max(-20, Math.min(8, -s.taxPressure * 2.5)) },
-      { label: 'Belediye borcu', value: s.inDebt ? -10 : 0 },
-      { label: 'Trafik sıkışıklığı', value: -Math.min(12, Math.max(0, s.congestion - 0.6) * 25) * maturity },
-      { label: 'Hizmet bütçeleri', value: s.funding ?? 0 },
-      { label: 'Fermanlar', value: s.decrees ?? 0 },
+      { label: tr('Başlangıç: halk başkandan daha fazlasını bekler'), value: APPROVAL_START },
+      { label: tr('Halkın mutluluğu'), value: s.population > 0 ? (s.happiness - 55) * 0.5 : 0 },
+      { label: tr`İşsizlik: %${Math.round(s.unemploymentRate * 100)}`, value: -Math.min(45, Math.max(0, s.unemploymentRate - 0.06) * 120) * maturity },
+      { label: tr('Elektriği, suyu ya da kanalizasyonu olmayan evler'), value: -Math.min(35, s.homesWithoutUtilities * 60) * maturity },
+      { label: tr('Çöpü toplanmayan evler'), value: -Math.min(15, s.homesWithoutGarbage * 20) * maturity },
+      { label: tr('Vergiler'), value: Math.max(-20, Math.min(8, -s.taxPressure * 2.5)) },
+      { label: tr('Belediye borcu'), value: s.inDebt ? -10 : 0 },
+      { label: tr('Trafik sıkışıklığı'), value: -Math.min(12, Math.max(0, s.congestion - 0.6) * 25) * maturity },
+      { label: tr('Hizmet bütçeleri'), value: s.funding ?? 0 },
+      { label: tr('Fermanlar'), value: s.decrees ?? 0 },
     ].map((x) => ({ label: x.label, value: Math.round(x.value * 10) / 10 }));
     this.factors = f.filter((x, i) => i === 0 || Math.abs(x.value) >= 0.5);
     this.target = Math.max(0, Math.min(100, f.reduce((sum, x) => sum + x.value, 0)));

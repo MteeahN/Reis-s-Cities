@@ -43,6 +43,7 @@ import { GarbageModel } from './Garbage';
 import { Decrees } from './Decrees';
 import { UndoHistory, type CellZoning, type PlacedProp, type Spot, type UndoEntry } from './UndoHistory';
 import { getPaint, getProp, isPropId, PAINT_RES, PAINT_STEP } from '../data/decor';
+import { LOCALE, tr } from '../../i18n';
 
 export const DEMOLISH_REFUND = 0.5;
 export const MIN_LINE_LENGTH = 8;
@@ -98,9 +99,9 @@ export class City {
     const pos = stations.map((id) => this.stationPos(id));
     const length = Metro.length(pos);
     const cost = Math.round(length * TUNNEL_COST);
-    if (stations.length < 2 || new Set(stations).size < 2) return { length, cost, error: 'En az iki istasyon seçin' };
-    if (pos.some((p) => !p)) return { length, cost, error: 'Seçilen istasyonlardan biri çalışmıyor' };
-    if (!this.treasury.canAfford(cost)) return { length, cost, error: 'Yetersiz bütçe' };
+    if (stations.length < 2 || new Set(stations).size < 2) return { length, cost, error: tr('En az iki istasyon seçin') };
+    if (pos.some((p) => !p)) return { length, cost, error: tr('Seçilen istasyonlardan biri çalışmıyor') };
+    if (!this.treasury.canAfford(cost)) return { length, cost, error: tr('Yetersiz bütçe') };
     return { length, cost, error: null };
   }
 
@@ -155,10 +156,10 @@ export class City {
       ok.push(k);
     }
     const cost = fresh * PLOW_COST;
-    if (cost > 0 && !this.treasury.canAfford(cost)) return { changed: 0, cost, error: 'Yetersiz bütçe' };
+    if (cost > 0 && !this.treasury.canAfford(cost)) return { changed: 0, cost, error: tr('Yetersiz bütçe') };
     if (cost > 0) this.treasury.spend(cost, 'infra');
     const changed = this.farms.set(ok, crop);
-    return { changed, cost, error: blocked && !changed ? 'Tarla için düz, boş ve bölgesiz arazi gerekir' : null };
+    return { changed, cost, error: blocked && !changed ? tr('Tarla için düz, boş ve bölgesiz arazi gerekir') : null };
   }
 
   /** Can this cell be a field: unlocked, dry, flat, and free of roads, buildings and zoning? */
@@ -496,7 +497,7 @@ export class City {
     const type = LINE_TYPES[kind];
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     const errors: string[] = [];
-    if (length < MIN_LINE_LENGTH) errors.push(`Hat çok kısa (en az ${MIN_LINE_LENGTH} m)`);
+    if (length < MIN_LINE_LENGTH) errors.push(tr`Hat çok kısa (en az ${MIN_LINE_LENGTH} m)`);
     const steps = Math.max(1, Math.ceil(length / 4));
     let outside = false;
     let locked = false;
@@ -506,10 +507,10 @@ export class City {
       if (x < 0 || z < 0 || x > WORLD_SIZE || z > WORLD_SIZE) outside = true;
       else if (!this.world.isCellUnlocked(Math.floor(x / CELL_SIZE), Math.floor(z / CELL_SIZE))) locked = true;
     }
-    if (outside) errors.push('Harita sınırlarının dışında');
-    if (locked) errors.push('Satın alınmamış arazi');
+    if (outside) errors.push(tr('Harita sınırlarının dışında'));
+    if (locked) errors.push(tr('Satın alınmamış arazi'));
     const cost = Math.round(length * type.costPerMeter);
-    if (cost > this.treasury.balance) errors.push('Yetersiz bütçe');
+    if (cost > this.treasury.balance) errors.push(tr('Yetersiz bütçe'));
     return { kind, a: { ...a }, b: { ...b }, length, cost, weeklyMaintenance: Math.round(length * type.maintenancePerMeter), valid: errors.length === 0, errors };
   }
 
@@ -518,7 +519,7 @@ export class City {
     if (!fresh.valid || !this.treasury.spend(fresh.cost, 'infra')) return false;
     const l = this.linesOf(plan.kind).add(fresh.a, fresh.b, fresh.cost);
     if (this.recording) {
-      this.undo.push({ kind: 'line', label: `${LINE_TYPES[plan.kind].name} yapımı`, lineKind: plan.kind, op: 'add', line: { id: l.id, a: l.a, b: l.b, cost: l.cost }, net: -fresh.cost });
+      this.undo.push({ kind: 'line', label: tr`${LINE_TYPES[plan.kind].name} yapımı`, lineKind: plan.kind, op: 'add', line: { id: l.id, a: l.a, b: l.b, cost: l.cost }, net: -fresh.cost });
     }
     return true;
   }
@@ -534,7 +535,7 @@ export class City {
     if (!l) return 0;
     this.treasury.refund(refund, 'infra');
     if (this.recording) {
-      this.undo.push({ kind: 'line', label: `${LINE_TYPES[kind].name} yıkımı`, lineKind: kind, op: 'remove', line: { id: l.id, a: l.a, b: l.b, cost: l.cost }, net: refund });
+      this.undo.push({ kind: 'line', label: tr`${LINE_TYPES[kind].name} yıkımı`, lineKind: kind, op: 'remove', line: { id: l.id, a: l.a, b: l.b, cost: l.cost }, net: refund });
     }
     return refund;
   }
@@ -646,9 +647,9 @@ export class City {
         volume += Math.abs(nh - cur) * CELL_SIZE * CELL_SIZE;
       }
     }
-    if (next.size === 0) return { changed: 0, error: locked ? 'Yol, bina ya da satın alınmamış arazi değiştirilemez' : null };
+    if (next.size === 0) return { changed: 0, error: locked ? tr('Yol, bina ya da satın alınmamış arazi değiştirilemez') : null };
     const cost = Math.round(volume * TERRAIN_PRICE);
-    if (!this.treasury.canAfford(cost)) return { changed: 0, error: 'Yetersiz bütçe' };
+    if (!this.treasury.canAfford(cost)) return { changed: 0, error: tr('Yetersiz bütçe') };
     if (cost > 0) this.treasury.spend(cost, 'infra');
     const stroke = this.terrainStroke;
     for (const [k, nh] of next) {
@@ -730,19 +731,19 @@ export class City {
   busStopError(x: number, z: number): string | null {
     const i = Math.floor(x / CELL_SIZE);
     const j = Math.floor(z / CELL_SIZE);
-    if (!this.world.isCellUnlocked(i, j)) return 'Satın alınmamış arazi';
+    if (!this.world.isCellUnlocked(i, j)) return tr('Satın alınmamış arazi');
     const hit = this.roads.nearestEdge(x, z, 6, true, (e) => !getRoadType(e.typeId).pedestrian);
-    if (!hit) return 'Durak araç geçen bir yolun üzerine konur';
-    if (getRoadType(hit.edge.typeId).category === 'highway') return 'Otoyola durak konamaz';
-    if (this.transit.stopAt(hit.point.x, hit.point.z, 24)) return 'Yakında başka bir durak var';
-    if (STOP_COST > this.treasury.balance) return 'Yetersiz bütçe';
+    if (!hit) return tr('Durak araç geçen bir yolun üzerine konur');
+    if (getRoadType(hit.edge.typeId).category === 'highway') return tr('Otoyola durak konamaz');
+    if (this.transit.stopAt(hit.point.x, hit.point.z, 24)) return tr('Yakında başka bir durak var');
+    if (STOP_COST > this.treasury.balance) return tr('Yetersiz bütçe');
     return null;
   }
 
   addBusStop(x: number, z: number): number | null {
     if (this.busStopError(x, z)) return null;
     const hit = this.roads.nearestEdge(x, z, 6, true, (e) => !getRoadType(e.typeId).pedestrian)!;
-    return this.editTransit('Otobüs durağı', () => {
+    return this.editTransit(tr('Otobüs durağı'), () => {
       this.treasury.spend(STOP_COST, 'infra');
       return this.transit.addStop(hit.point.x, hit.point.z).id;
     });
@@ -751,7 +752,7 @@ export class City {
   /** Removes a stop (half its price back); lines left with fewer than two stops are closed and their buses sold. */
   removeBusStop(id: number): number {
     if (!this.transit.stops.has(id)) return 0;
-    return this.editTransit('Otobüs durağı kaldırma', () => {
+    return this.editTransit(tr('Otobüs durağı kaldırma'), () => {
       const before = new Set(this.transit.lines.keys());
       const buses = new Map([...this.transit.lines.values()].map((l) => [l.id, l.buses]));
       this.transit.removeStop(id);
@@ -772,9 +773,9 @@ export class City {
   /** Why `extra` more buses can't be bought, or null. */
   busFleetError(extra: number): string | null {
     const cap = this.busDepotCapacity();
-    if (cap === 0) return 'Önce bir otobüs garajı kurun (Hizmetler)';
-    if (this.transit.busCount + extra > cap) return `Garajlar dolu (${cap} otobüs): yeni garaj kurun`;
-    if (!this.treasury.canAfford(extra * BUS_PRICE)) return 'Yetersiz bütçe';
+    if (cap === 0) return tr('Önce bir otobüs garajı kurun (Hizmetler)');
+    if (this.transit.busCount + extra > cap) return tr`Garajlar dolu (${cap} otobüs): yeni garaj kurun`;
+    if (!this.treasury.canAfford(extra * BUS_PRICE)) return tr('Yetersiz bütçe');
     return null;
   }
 
@@ -782,7 +783,7 @@ export class City {
   createBusLine(stops: number[]): number | null {
     if (stops.length < 2 || stops.some((s) => !this.transit.stops.has(s))) return null;
     if (this.busFleetError(1)) return null;
-    return this.editTransit('Otobüs hattı', () => {
+    return this.editTransit(tr('Otobüs hattı'), () => {
       this.treasury.spend(BUS_PRICE, 'infra');
       return this.transit.addLine(stops).id;
     });
@@ -796,7 +797,7 @@ export class City {
     const diff = next - l.buses;
     if (diff === 0) return false;
     if (diff > 0 && this.busFleetError(diff)) return false;
-    this.editTransit(diff > 0 ? 'Otobüs alma' : 'Otobüs satma', () => {
+    this.editTransit(diff > 0 ? tr('Otobüs alma') : tr('Otobüs satma'), () => {
       if (diff > 0) this.treasury.spend(diff * BUS_PRICE, 'infra');
       else this.treasury.refund(Math.round(-diff * BUS_PRICE * DEMOLISH_REFUND), 'infra');
       this.transit.setBuses(id, next);
@@ -813,28 +814,28 @@ export class City {
     if (at >= 0) {
       if (l.stops.length <= 2) return null;
       const next = l.stops.filter((_, k) => k !== at);
-      this.editTransit('Hattan durak çıkarma', () => this.transit.setLineStops(id, next));
+      this.editTransit(tr('Hattan durak çıkarma'), () => this.transit.setLineStops(id, next));
       return 'removed';
     }
     const next = [...l.stops];
     next.splice(this.transit.insertIndex(l, s), 0, stop);
-    this.editTransit('Hatta durak ekleme', () => this.transit.setLineStops(id, next));
+    this.editTransit(tr('Hatta durak ekleme'), () => this.transit.setLineStops(id, next));
     return 'added';
   }
 
   renameBusLine(id: number, name: string): void {
-    this.editTransit('Hat adı', () => this.transit.renameLine(id, name));
+    this.editTransit(tr('Hat adı'), () => this.transit.renameLine(id, name));
   }
 
   recolorBusLine(id: number, color: string): void {
-    this.editTransit('Hat rengi', () => this.transit.setLineColor(id, color));
+    this.editTransit(tr('Hat rengi'), () => this.transit.setLineColor(id, color));
   }
 
   /** Closes a line and sells its buses (half back). */
   removeBusLine(id: number): void {
     const l = this.transit.lines.get(id);
     if (!l) return;
-    this.editTransit('Otobüs hattını kapatma', () => {
+    this.editTransit(tr('Otobüs hattını kapatma'), () => {
       this.treasury.refund(Math.round(l.buses * BUS_PRICE * DEMOLISH_REFUND), 'infra');
       this.transit.removeLine(id);
     });
@@ -861,7 +862,7 @@ export class City {
    */
   paintGround(paint: number, x: number, z: number, radius: number): { changed: number; error: string | null } {
     const def = paint ? getPaint(paint) : undefined;
-    if (paint && !def) return { changed: 0, error: 'Bilinmeyen kaplama' };
+    if (paint && !def) return { changed: 0, error: tr('Bilinmeyen kaplama') };
     const r = radius / PAINT_STEP;
     const cx = x / PAINT_STEP;
     const cz = z / PAINT_STEP;
@@ -881,9 +882,9 @@ export class City {
         todo.push(k);
       }
     }
-    if (todo.length === 0) return { changed: 0, error: blocked ? 'Yalnızca şehre ait kuru arazi boyanabilir' : null };
+    if (todo.length === 0) return { changed: 0, error: blocked ? tr('Yalnızca şehre ait kuru arazi boyanabilir') : null };
     const cost = def ? Math.round(todo.length * PAINT_STEP * PAINT_STEP * def.price) : 0;
-    if (!this.treasury.canAfford(cost)) return { changed: 0, error: 'Yetersiz bütçe' };
+    if (!this.treasury.canAfford(cost)) return { changed: 0, error: tr('Yetersiz bütçe') };
     if (cost > 0) this.treasury.spend(cost, 'buildings');
     const s = this.paintStroke;
     for (const k of todo) {
@@ -910,21 +911,21 @@ export class City {
     const def = getProp(defId);
     const i = Math.floor(x / CELL_SIZE);
     const j = Math.floor(z / CELL_SIZE);
-    if (i < 0 || j < 0 || i >= GRID_CELLS || j >= GRID_CELLS) return 'Harita sınırlarının dışında';
-    if (!this.world.isCellUnlocked(i, j)) return 'Satın alınmamış arazi';
-    if (this.world.grid.isWater(i, j)) return 'Su üzerine konamaz';
+    if (i < 0 || j < 0 || i >= GRID_CELLS || j >= GRID_CELLS) return tr('Harita sınırlarının dışında');
+    if (!this.world.isCellUnlocked(i, j)) return tr('Satın alınmamış arazi');
+    if (this.world.grid.isWater(i, j)) return tr('Su üzerine konamaz');
     for (const [di, dj] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const px = x + di * def.radius;
       const pz = z + dj * def.radius;
-      if (this.occupancy.buildingAt(Math.floor(px / CELL_SIZE), Math.floor(pz / CELL_SIZE)) !== 0) return 'Bir binanın üzerinde';
+      if (this.occupancy.buildingAt(Math.floor(px / CELL_SIZE), Math.floor(pz / CELL_SIZE)) !== 0) return tr('Bir binanın üzerinde');
     }
     const road = this.roads.nearestEdge(x, z, def.radius, true);
-    if (road) return 'Yolun üzerinde';
+    if (road) return tr('Yolun üzerinde');
     for (const p of this.props.values()) {
       if (p.id === ignore) continue;
-      if (Math.hypot(p.x - x, p.z - z) < (getProp(p.defId).radius + def.radius) * 0.85) return 'Başka bir süsle çakışıyor';
+      if (Math.hypot(p.x - x, p.z - z) < (getProp(p.defId).radius + def.radius) * 0.85) return tr('Başka bir süsle çakışıyor');
     }
-    if (def.cost > this.treasury.balance) return 'Yetersiz bütçe';
+    if (def.cost > this.treasury.balance) return tr('Yetersiz bütçe');
     return null;
   }
 
@@ -934,7 +935,7 @@ export class City {
     this.treasury.spend(def.cost, 'buildings');
     const p: PlacedProp = { id: this.nextPropId++, defId, x, z, rot };
     this.props.set(p.id, p);
-    if (this.recording) this.undo.push({ kind: 'prop', label: `${def.name} yerleştirme`, op: 'place', prop: { ...p }, net: -def.cost });
+    if (this.recording) this.undo.push({ kind: 'prop', label: tr`${def.name} yerleştirme`, op: 'place', prop: { ...p }, net: -def.cost });
     this.propsChanged();
     return p;
   }
@@ -960,8 +961,8 @@ export class City {
     }
     if (laid.length) {
       if (this.recording) {
-        if (laid.length === 1) this.undo.push({ kind: 'prop', label: `${def.name} yerleştirme`, op: 'place', prop: laid[0], net: -def.cost });
-        else this.undo.push({ kind: 'props', label: `${laid.length} ${def.name.toLocaleLowerCase('tr-TR')}`, props: laid, net: -def.cost * laid.length });
+        if (laid.length === 1) this.undo.push({ kind: 'prop', label: tr`${def.name} yerleştirme`, op: 'place', prop: laid[0], net: -def.cost });
+        else this.undo.push({ kind: 'props', label: `${laid.length} ${def.name.toLocaleLowerCase(LOCALE)}`, props: laid, net: -def.cost * laid.length });
       }
       this.propsChanged();
     }
@@ -980,7 +981,7 @@ export class City {
     const refund = this.propRefund(id);
     this.props.delete(id);
     this.treasury.refund(refund, 'buildings');
-    if (this.recording) this.undo.push({ kind: 'prop', label: `${getProp(p.defId).name} yıkımı`, op: 'remove', prop: { ...p }, net: refund });
+    if (this.recording) this.undo.push({ kind: 'prop', label: tr`${getProp(p.defId).name} yıkımı`, op: 'remove', prop: { ...p }, net: refund });
     this.propsChanged();
     return refund;
   }
@@ -1049,12 +1050,12 @@ export class City {
    * if any piece cannot be built, nothing is built and nothing is paid.
    */
   buildRoadPath(type: RoadTypeDef, pieces: RoutePiece[], start: Anchor, end: Anchor | null, surface: RoadSurface, elev: number, bridge?: BridgeStyle): { endNode: number | null; error: string | null } {
-    if (pieces.length === 0) return { endNode: null, error: 'Yol çok kısa' };
+    if (pieces.length === 0) return { endNode: null, error: tr('Yol çok kısa') };
     const before = this.roads.serialize();
     const balance = this.treasury.balance;
     let error: string | null = null;
     let endNode: number | null = null;
-    this.editRoads(`${type.name} yapımı`, () => {
+    this.editRoads(tr`${type.name} yapımı`, () => {
       let anchor = start;
       for (let k = 0; k < pieces.length && !error; k++) {
         const to: Anchor = k === pieces.length - 1 && end ? end : { kind: 'free', point: pieces[k].b, elev };
@@ -1085,7 +1086,7 @@ export class City {
   /** Builds a validated plan; returns the end node id (for chaining) or null. */
   buildRoad(plan: RoadPlan): number | null {
     if (!plan.valid || !this.treasury.canAfford(plan.cost)) return null;
-    return this.editRoads(`${getRoadType(plan.typeId).name} yapımı`, () => {
+    return this.editRoads(tr`${getRoadType(plan.typeId).name} yapımı`, () => {
       this.treasury.spend(plan.cost, 'roads');
       // Buildings where the road goes are pulled down (player buildings refunded as usual).
       this.bulldoze(plan.buildings);
@@ -1101,7 +1102,7 @@ export class City {
   buildRoundabout(plan: RoundaboutPlan): boolean {
     const fresh = this.planRoundabout(plan.nodeId);
     if (!fresh.valid || !this.treasury.canAfford(fresh.cost)) return false;
-    return this.editRoads('Döner kavşak', () => {
+    return this.editRoads(tr('Döner kavşak'), () => {
       this.treasury.spend(fresh.cost, 'roads');
       commitRoundabout(this.roads, fresh);
       return true;
@@ -1112,7 +1113,7 @@ export class City {
     const e = this.roads.edges.get(edgeId);
     if (!e) return null;
     const plan = planUpgrade(this.roads, e, type, this.plannerWorld, this.treasury.balance, surface, bridge);
-    const blocked = 'Yol bir binanın üzerinden geçiyor';
+    const blocked = tr('Yol bir binanın üzerinden geçiyor');
     if (plan.errors.includes(blocked)) {
       // A wider road pushes the buildings in its way back, or demolishes those that can't move.
       plan.displaced = this.roadDisplacement(edgeId, type);
@@ -1125,7 +1126,7 @@ export class City {
   upgradeRoad(plan: UpgradePlan): boolean {
     if (!plan.valid || !this.roads.edges.has(plan.edgeId)) return false;
     if (!this.treasury.canAfford(plan.netCost)) return false;
-    const label = plan.fromTypeId === plan.toTypeId ? (plan.toBridge && plan.toBridge !== this.roads.edges.get(plan.edgeId)?.bridge ? 'Köprüyü yeniden yapma' : 'Yolu yeniden kaplama') : `${getRoadType(plan.toTypeId).name} olarak yenileme`;
+    const label = plan.fromTypeId === plan.toTypeId ? (plan.toBridge && plan.toBridge !== this.roads.edges.get(plan.edgeId)?.bridge ? tr('Köprüyü yeniden yapma') : tr('Yolu yeniden kaplama')) : tr`${getRoadType(plan.toTypeId).name} olarak yenileme`;
     // Make room first (fresh: the buildings may have changed since the plan).
     if (plan.displaced?.length) {
       const now = this.roadDisplacement(plan.edgeId, getRoadType(plan.toTypeId));
@@ -1157,7 +1158,7 @@ export class City {
     const refund = this.roadRefund(edgeId);
     const e = this.roads.edges.get(edgeId);
     if (!e) return 0;
-    return this.editRoads(`${getRoadType(e.typeId).name} yıkımı`, () => {
+    return this.editRoads(tr`${getRoadType(e.typeId).name} yıkımı`, () => {
       this.roads.removeEdge(edgeId);
       this.treasury.refund(refund, 'roads');
       return refund;
@@ -1453,7 +1454,7 @@ export class City {
       return a.zone !== b.zone || a.style !== b.style || a.wealth !== b.wealth || a.height !== b.height;
     });
     if (changed.length) {
-      const label = type === ZoneType.None ? 'Bölge kaldırma' : `${getZone(type).name} bölgeleme`;
+      const label = type === ZoneType.None ? tr('Bölge kaldırma') : tr`${getZone(type).name} bölgeleme`;
       this.undo.push({ kind: 'zone', label, before: changed, after: changed.map((b) => snap(b.k)) });
     }
     return n;
@@ -1880,7 +1881,7 @@ export class City {
         const s = at(t);
         if (!s) break;
         if (!fits(s)) {
-          hit = this.freeGeometryErrors(footprint, s).includes('Başka bir binayla çakışıyor');
+          hit = this.freeGeometryErrors(footprint, s).includes(tr('Başka bir binayla çakışıyor'));
           stop = t;
           break;
         }
@@ -2280,20 +2281,20 @@ export class City {
         ];
         if (!quadsOverlap(cell, quad)) continue;
         if (i < 0 || j < 0 || i >= GRID_CELLS || j >= GRID_CELLS) {
-          errors.add('Harita sınırlarının dışında');
+          errors.add(tr('Harita sınırlarının dışında'));
           continue;
         }
         // Road cells are shared with the road (the surface itself is checked apart).
         if (this.occupancy.hasRoad(i, j)) continue;
-        if (!this.world.isCellUnlocked(i, j)) errors.add('Satın alınmamış arazi');
-        if (this.world.grid.isWater(i, j)) errors.add('Su üzerine inşa edilemez');
+        if (!this.world.isCellUnlocked(i, j)) errors.add(tr('Satın alınmamış arazi'));
+        if (this.world.grid.isWater(i, j)) errors.add(tr('Su üzerine inşa edilemez'));
         // A cell another building turned to the road also stands on is shared (their
         // drawn lots are checked apart); a building square on the grid owns its cells.
-        if (this.occupancy.ownersAt(j * GRID_CELLS + i).some((id) => !this.buildings.items.get(id)?.free)) errors.add('Başka bir binayla çakışıyor');
+        if (this.occupancy.ownersAt(j * GRID_CELLS + i).some((id) => !this.buildings.items.get(id)?.free)) errors.add(tr('Başka bir binayla çakışıyor'));
         cells.push(j * GRID_CELLS + i);
       }
     }
-    if (cells.length === 0) errors.add('Yolun üzerine inşa edilemez');
+    if (cells.length === 0) errors.add(tr('Yolun üzerine inşa edilemez'));
     return { cells, errors: [...errors] };
   }
 
@@ -2321,14 +2322,14 @@ export class City {
       }
     }
     const out = new Set(errors);
-    if (clash) out.add('Başka bir binayla çakışıyor');
+    if (clash) out.add(tr('Başka bir binayla çakışıyor'));
     const accept = (e: RoadEdge) => !this.roads.isElevated(e);
     for (let k = 0; k < 4; k++) {
       const a = mine[k];
       const b = mine[(k + 1) % 4];
       for (const p of [a, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }]) {
         const near = this.roads.nearestEdge(p.x, p.z, CELL_SIZE, true, accept);
-        if (near && near.dist < getRoadType(near.edge.typeId).width / 2 - 0.2) out.add('Yolun üzerine inşa edilemez');
+        if (near && near.dist < getRoadType(near.edge.typeId).width / 2 - 0.2) out.add(tr('Yolun üzerine inşa edilemez'));
       }
     }
     return [...out];
@@ -2340,14 +2341,14 @@ export class City {
     const lot = this.nominalLot(def.footprint, spot);
     // Price, budget, unlocks and one-of-a-kind rules come from the ordinary plan.
     const base = this.planBuilding(defId, lot.i, lot.j, lot.rot);
-    const errors = base.errors.filter((e) => e === 'Yetersiz bütçe' || e.startsWith('Kilitli') || e.endsWith('zaten inşa edildi'));
+    const errors = base.errors.filter((e) => e === tr('Yetersiz bütçe') || e.startsWith(tr('Kilitli')) || e.endsWith(tr('zaten inşa edildi')));
     const geo = this.freeGeometryErrors(def.footprint, spot);
     const { cells } = this.freeCells(def.footprint, spot);
     const quad = this.freeQuad(def.footprint, spot);
     const heights = [...quad, spot].map((p) => this.world.heightAt(p.x, p.z));
     const baseY = Math.max(...heights);
     const minY = Math.min(...heights);
-    if (baseY - minY > MAX_FOUNDATION_DROP) geo.push('Arazi çok eğimli');
+    if (baseY - minY > MAX_FOUNDATION_DROP) geo.push(tr('Arazi çok eğimli'));
     errors.unshift(...geo);
     return {
       ...base,
@@ -2688,7 +2689,7 @@ export class City {
   planBuilding(defId: string, i: number, j: number, rot: Rotation, bulldoze = false): BuildingPlan {
     const def = getBuilding(defId);
     const plan = planBuilding(def, i, j, rot, this.placementWorld, this.treasury.balance, this.buildings.countOf(defId));
-    const clash = 'Başka bir binayla çakışıyor';
+    const clash = tr('Başka bir binayla çakışıyor');
     if (bulldoze && plan.errors.includes(clash)) {
       const ids = new Set<number>();
       for (const k of footprintCells(plan.i, plan.j, plan.w, plan.d)) if (this.occupancy.building[k]) ids.add(this.occupancy.building[k]);
@@ -2699,14 +2700,14 @@ export class City {
     if (def.zone) {
       // Hand-placed growable: the developer's price, and its zone must be open.
       plan.cost = growablePrice(def);
-      plan.errors = plan.errors.filter((e) => e !== 'Yetersiz bütçe');
-      if (!this.treasury.canAfford(plan.cost)) plan.errors.push('Yetersiz bütçe');
+      plan.errors = plan.errors.filter((e) => e !== tr('Yetersiz bütçe'));
+      if (!this.treasury.canAfford(plan.cost)) plan.errors.push(tr('Yetersiz bütçe'));
       const zoneDef = getZone(def.zone as ZoneKind);
-      if (zoneDef.unlockPopulation > this.unlockLevel) plan.errors.unshift(`Kilitli: ${zoneDef.name} ${zoneDef.unlockPopulation.toLocaleString('tr-TR')} nüfusta açılır`);
+      if (zoneDef.unlockPopulation > this.unlockLevel) plan.errors.unshift(tr`Kilitli: ${zoneDef.name} ${zoneDef.unlockPopulation.toLocaleString(LOCALE)} nüfusta açılır`);
       plan.valid = plan.errors.length === 0;
     }
     if (def.unlockPopulation > this.unlockLevel) {
-      plan.errors.unshift(`Kilitli: ${def.unlockPopulation.toLocaleString('tr-TR')} nüfusta açılır`);
+      plan.errors.unshift(tr`Kilitli: ${def.unlockPopulation.toLocaleString(LOCALE)} nüfusta açılır`);
       plan.valid = false;
     }
     return plan;
@@ -2837,7 +2838,7 @@ export class City {
   /** A placement plan as a move: free of charge, and the building may be one of a kind (it is itself). */
   private asMove(plan: BuildingPlan): BuildingPlan {
     plan.cost = 0;
-    plan.errors = plan.errors.filter((e) => e !== 'Yetersiz bütçe' && !e.startsWith('Bu binadan') && !e.endsWith('zaten inşa edildi'));
+    plan.errors = plan.errors.filter((e) => e !== tr('Yetersiz bütçe') && !e.startsWith(tr('Bu binadan')) && !e.endsWith(tr('zaten inşa edildi')));
     plan.valid = plan.errors.length === 0;
     return plan;
   }
@@ -2886,39 +2887,39 @@ export class City {
     const { base, shape } = parseShaped(b.defId);
     const t = getBuilding(base);
     const out = (error: string | null, defId = b.defId, at: BuildingPlan | null = null, price = 0, capacity = buildingCapacity(def)) => ({ defId, at, price, capacity, error });
-    if (!b.zone || !t.spec) return out('Yalnızca bölge binaları biçimlendirilebilir');
-    if (b.state !== 'active') return out('Bina şu an kullanımda değil');
-    if (b.heritage) return out('Sit alanı: bina olduğu gibi korunuyor');
+    if (!b.zone || !t.spec) return out(tr('Yalnızca bölge binaları biçimlendirilebilir'));
+    if (b.state !== 'active') return out(tr('Bina şu an kullanımda değil'));
+    if (b.heritage) return out(tr('Sit alanı: bina olduğu gibi korunuyor'));
     const next: BuildingShape = { ...shape, ...change };
     const floors = next.floors ?? t.spec.floors;
     const [lo, hi] = FLOOR_RANGE[t.spec.style];
-    if (floors < lo || floors > hi) return out(floors < lo ? 'Daha alçak olamaz' : 'Bu tür bina daha yükseğe çıkamaz');
+    if (floors < lo || floors > hi) return out(floors < lo ? tr('Daha alçak olamaz') : tr('Bu tür bina daha yükseğe çıkamaz'));
     if (next.floors === t.spec.floors) delete next.floors;
     if (next.variant === 0) delete next.variant;
     if (next.size && next.size[0] === t.footprint[0] && next.size[1] === t.footprint[1]) delete next.size;
     if (!next.wings) delete next.wings;
     const size = next.size ?? t.footprint;
-    if (size[0] < 1 || size[1] < 1) return out('Daha küçük olamaz');
-    if (size[0] > MAX_LOT || size[1] > MAX_LOT) return out(`Parsel en çok ${MAX_LOT}×${MAX_LOT} kare olabilir`);
+    if (size[0] < 1 || size[1] < 1) return out(tr('Daha küçük olamaz'));
+    if (size[0] > MAX_LOT || size[1] > MAX_LOT) return out(tr`Parsel en çok ${MAX_LOT}×${MAX_LOT} kare olabilir`);
     let defId = shapedId(base, next);
     // New wings with no room behind the block: the lot gets one cell deeper for them.
     if (change.wings && !shape.wings) {
       const plainCap = buildingCapacity(getBuilding(shapedId(base, { ...next, wings: undefined })));
       if (buildingCapacity(getBuilding(defId)) <= plainCap) {
-        if (size[1] + 1 > MAX_LOT) return out('Arkada kanat için yer yok');
+        if (size[1] + 1 > MAX_LOT) return out(tr('Arkada kanat için yer yok'));
         next.size = [size[0], size[1] + 1];
         defId = shapedId(base, next);
-        if (buildingCapacity(getBuilding(defId)) <= plainCap) return out('Arkada kanat için yer yok');
+        if (buildingCapacity(getBuilding(defId)) <= plainCap) return out(tr('Arkada kanat için yer yok'));
       }
     }
-    if (defId === b.defId) return out('Değişiklik yok');
+    if (defId === b.defId) return out(tr('Değişiklik yok'));
     const nd = getBuilding(defId);
     const cap = HEIGHT_LIMITS[this.rulesAt(b.i, b.j).height ?? 0] ?? Infinity;
-    if (storeysOfSpec(nd.spec!) > cap && storeysOfSpec(nd.spec!) > storeysOfSpec(def.spec!)) return out('Semtin kat sınırı aşılıyor');
+    if (storeysOfSpec(nd.spec!) > cap && storeysOfSpec(nd.spec!) > storeysOfSpec(def.spec!)) return out(tr('Semtin kat sınırı aşılıyor'));
     // A bigger or smaller lot: the new lot must hold (or lie in) the old one and face the road.
     let at: BuildingPlan | null = null;
     if (nd.footprint[0] !== def.footprint[0] || nd.footprint[1] !== def.footprint[1]) {
-      if (b.free) return out('Yola dönük (eğik) binanın parseli değiştirilemez');
+      if (b.free) return out(tr('Yola dönük (eğik) binanın parseli değiştirilemez'));
       const [w, d] = b.rot % 2 === 0 ? nd.footprint : [nd.footprint[1], nd.footprint[0]];
       const grow = w * d > b.w * b.d;
       const candidates: [number, number][] = [];
@@ -2934,14 +2935,14 @@ export class City {
         }
         return null;
       });
-      if (!found) return out(grow ? 'Yanında ya da arkasında boş, yapılabilir arsa yok' : 'Küçülen bina yola bakamıyor');
+      if (!found) return out(grow ? tr('Yanında ya da arkasında boş, yapılabilir arsa yok') : tr('Küçülen bina yola bakamıyor'));
       at = found;
     }
     const before = buildingCapacity(def);
     const after = buildingCapacity(nd);
     const perPlace = growablePrice(t) / Math.max(1, buildingCapacity(t));
     const price = Math.round((Math.max(0, after - before) * perPlace * 0.8) / 10) * 10;
-    if (!this.treasury.canAfford(price)) return out('Yetersiz bütçe', defId, at, price, after);
+    if (!this.treasury.canAfford(price)) return out(tr('Yetersiz bütçe'), defId, at, price, after);
     return out(null, defId, at, price, after);
   }
 
@@ -2952,7 +2953,7 @@ export class City {
    */
   reshapeBuilding(id: number, change: BuildingShape): string | null {
     const plan = this.planReshape(id, change);
-    if (!plan) return 'Bina yok';
+    if (!plan) return tr('Bina yok');
     if (plan.error) return plan.error;
     const b = this.buildings.items.get(id)!;
     const from = { defId: b.defId, level: b.level };
@@ -2978,7 +2979,7 @@ export class City {
       const n = hh.ages[0] + hh.ages[1] + hh.ages[2] + hh.ages[3];
       if (n > def.residents) this.population.moveOut(id, n - def.residents);
     }
-    if (this.recording && !at) this.undo.push({ kind: 'upgrade', label: `${def.name} biçimi`, id, from, to: { defId: plan.defId, level: b.level }, net: -plan.price });
+    if (this.recording && !at) this.undo.push({ kind: 'upgrade', label: tr`${def.name} biçimi`, id, from, to: { defId: plan.defId, level: b.level }, net: -plan.price });
     return null;
   }
 
@@ -2987,7 +2988,7 @@ export class City {
   /** Undoes the last building action. Returns a player-facing error, or null on success. */
   undoLast(): string | null {
     const e = this.undo.peekUndo();
-    if (!e) return 'Geri alınacak işlem yok';
+    if (!e) return tr('Geri alınacak işlem yok');
     const err = this.replay(e, 'undo');
     if (err) this.undo.dropUndo();
     else this.undo.markUndone();
@@ -2996,7 +2997,7 @@ export class City {
 
   redoLast(): string | null {
     const e = this.undo.peekRedo();
-    if (!e) return 'Yinelenecek işlem yok';
+    if (!e) return tr('Yinelenecek işlem yok');
     const err = this.replay(e, 'redo');
     if (err) this.undo.dropRedo();
     else this.undo.markRedone();
@@ -3021,21 +3022,21 @@ export class City {
           for (const p of sampleBezier(curve, 4).points) {
             const i = Math.floor(p.x / CELL_SIZE);
             const j = Math.floor(p.z / CELL_SIZE);
-            if (i >= 0 && j >= 0 && i < GRID_CELLS && j < GRID_CELLS && this.occupancy.building[j * GRID_CELLS + i] !== 0) return 'Yolun yerinde artık bir bina var';
+            if (i >= 0 && j >= 0 && i < GRID_CELLS && j < GRID_CELLS && this.occupancy.building[j * GRID_CELLS + i] !== 0) return tr('Yolun yerinde artık bir bina var');
           }
         }
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         this.settle(e.net, dir, 'roads');
         this.roads.applySnapshot(target);
         return null;
       }
       if (e.kind === 'terrain') {
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         const h = this.world.field.heights;
         const V = this.world.field.verts;
         const values = dir === 'undo' ? e.before : e.after;
         // Ground under a road or building put up since stays as it is now.
-        for (const k of e.vertices) if (this.terrainVertexLocked(k % V, Math.floor(k / V))) return 'Bu arazinin üzerine artık yol ya da bina yapıldı';
+        for (const k of e.vertices) if (this.terrainVertexLocked(k % V, Math.floor(k / V))) return tr('Bu arazinin üzerine artık yol ya da bina yapıldı');
         let i0 = Infinity;
         let j0 = Infinity;
         let i1 = -Infinity;
@@ -3056,20 +3057,20 @@ export class City {
         const b = this.buildings.items.get(e.id);
         const at = dir === 'undo' ? e.to : e.from;
         const goal = dir === 'undo' ? e.from : e.to;
-        if (!b || b.defId !== at.defId) return 'Bina değişti';
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!b || b.defId !== at.defId) return tr('Bina değişti');
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         this.buildings.replace(b.id, { defId: goal.defId, level: goal.level });
         this.settle(e.net, dir, 'buildings');
         return null;
       }
       if (e.kind === 'transit') {
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         this.transit.restore(dir === 'undo' ? e.before : e.after);
         this.settle(e.net, dir, 'infra');
         return null;
       }
       if (e.kind === 'paint') {
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         const values = dir === 'undo' ? e.before : e.after;
         e.texels.forEach((k, n) => (this.paint[k] = values[n]));
         this.paintVersion++;
@@ -3077,12 +3078,12 @@ export class City {
         return null;
       }
       if (e.kind === 'props') {
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         if (dir === 'redo') {
-          for (const p of e.props) if (this.props.has(p.id)) return 'Süs zaten var';
+          for (const p of e.props) if (this.props.has(p.id)) return tr('Süs zaten var');
           for (const p of e.props) this.props.set(p.id, { ...p });
         } else {
-          if (e.props.some((p) => !this.props.has(p.id))) return 'Süslerin bir kısmı artık yok';
+          if (e.props.some((p) => !this.props.has(p.id))) return tr('Süslerin bir kısmı artık yok');
           for (const p of e.props) this.props.delete(p.id);
         }
         this.settle(e.net, dir, 'buildings');
@@ -3091,13 +3092,13 @@ export class City {
       }
       if (e.kind === 'prop') {
         const add = (e.op === 'place') === (dir === 'redo');
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         if (add) {
-          if (this.props.has(e.prop.id)) return 'Süs zaten var';
+          if (this.props.has(e.prop.id)) return tr('Süs zaten var');
           const err = this.propError(e.prop.defId, e.prop.x, e.prop.z);
-          if (err && err !== 'Yetersiz bütçe') return err;
+          if (err && err !== tr('Yetersiz bütçe')) return err;
           this.props.set(e.prop.id, { ...e.prop });
-        } else if (!this.props.delete(e.prop.id)) return 'Süs artık yok';
+        } else if (!this.props.delete(e.prop.id)) return tr('Süs artık yok');
         this.settle(e.net, dir, 'buildings');
         this.propsChanged();
         return null;
@@ -3109,25 +3110,25 @@ export class City {
       if (e.kind === 'line') {
         const lines = this.linesOf(e.lineKind);
         const add = (e.op === 'add') === (dir === 'redo');
-        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return 'Yetersiz bütçe';
+        if (!this.treasury.canAfford(Math.max(0, dir === 'undo' ? e.net : -e.net))) return tr('Yetersiz bütçe');
         if (add) {
-          if (lines.lines.has(e.line.id)) return 'Hat zaten var';
+          if (lines.lines.has(e.line.id)) return tr('Hat zaten var');
           lines.add(e.line.a, e.line.b, e.line.cost, e.line.id);
-        } else if (!lines.remove(e.line.id)) return 'Hat artık yok';
+        } else if (!lines.remove(e.line.id)) return tr('Hat artık yok');
         this.settle(e.net, dir, 'infra');
         return null;
       }
       if (e.kind === 'move') {
         const to = dir === 'undo' ? e.from : e.to;
         const moved = this.buildings.items.has(e.id) ? this.moveBuilding(e.id, to.i, to.j, to.rot, to.free) : null;
-        if (!moved) return 'Bina eski yerine sığmıyor';
+        if (!moved) return tr('Bina eski yerine sığmıyor');
         e.id = moved.id;
         return null;
       }
       const remove = (e.kind === 'place') === (dir === 'undo');
       if (remove) {
         const b = this.buildings.items.get(e.id);
-        if (!b) return 'Bina artık yok';
+        if (!b) return tr('Bina artık yok');
         if (e.kind === 'place') {
           // Undoing a placement gives the whole price back.
           if (b.zone) this.removeGrowable(e.id);
@@ -3142,9 +3143,9 @@ export class City {
       // Rebuild: a placement pays its price again, an undone demolition pays back the refund.
       const price = e.kind === 'place' ? e.cost : e.refund;
       const plan = this.planAt(e.defId, e.at);
-      const blocking = plan.errors.filter((x) => x !== 'Yetersiz bütçe' && !x.startsWith('Kilitli'));
+      const blocking = plan.errors.filter((x) => x !== tr('Yetersiz bütçe') && !x.startsWith(tr('Kilitli')));
       if (blocking.length > 0) return blocking[0];
-      if (!this.treasury.canAfford(price)) return 'Yetersiz bütçe';
+      if (!this.treasury.canAfford(price)) return tr('Yetersiz bütçe');
       let b: PlacedBuilding | null;
       if (e.kind === 'place' && e.style) {
         b = this.placeGrowable(plan, e.style, e.tint, 0);
@@ -3156,7 +3157,7 @@ export class City {
         this.zones.set(b.cells, ZoneType.None, () => false);
         this.clearVegetationOf(b);
       }
-      if (!b) return 'Bina yeniden kurulamadı';
+      if (!b) return tr('Bina yeniden kurulamadı');
       e.id = b.id;
       return null;
     } finally {

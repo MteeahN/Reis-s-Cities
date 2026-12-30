@@ -1,5 +1,6 @@
 import { MAPS, type CoverKind, type MapKind } from './maps';
 import { ZoneType } from './zones';
+import { LOCALE, tr } from '../../i18n';
 
 /** Special rules a challenge plays under (each changes a real part of the game). */
 export interface ChallengeRules {
@@ -29,35 +30,35 @@ export interface ChallengeDef {
   days: number;
 }
 
-export const METRIC_LABEL: Record<GoalMetric, string> = { population: 'Nüfus', jobs: 'İş', approval: 'Onay', happiness: 'Mutluluk', balance: 'Kasa' };
-export const METRIC_UNIT: Record<GoalMetric, string> = { population: 'kişi', jobs: 'iş', approval: '%', happiness: '%', balance: '₺' };
+export const METRIC_LABEL: Record<GoalMetric, string> = { population: tr('Nüfus'), jobs: tr('İş'), approval: tr('Onay'), happiness: tr('Mutluluk'), balance: tr('Kasa') };
+export const METRIC_UNIT: Record<GoalMetric, string> = { population: tr('kişi'), jobs: tr('iş'), approval: '%', happiness: '%', balance: tr('₺') };
 
 /** A goal value as shown: %60, ₺25.000 or 300 kişi. */
-export const metricValue = (m: GoalMetric, v: number): string => (m === 'approval' || m === 'happiness' ? `%${v}` : m === 'balance' ? `₺${v.toLocaleString('tr-TR')}` : `${v.toLocaleString('tr-TR')} ${METRIC_UNIT[m]}`);
+export const metricValue = (m: GoalMetric, v: number): string => (m === 'approval' || m === 'happiness' ? tr`%${v}` : m === 'balance' ? tr`₺${v.toLocaleString(LOCALE)}` : `${v.toLocaleString(LOCALE)} ${METRIC_UNIT[m]}`);
 
 /** The rules in words (cards, the in-game goal panel). */
 export function ruleLines(r: ChallengeRules): string[] {
   const out: string[] = [];
-  if (r.budget !== undefined) out.push(`Başlangıç parası ₺${r.budget.toLocaleString('tr-TR')}`);
-  if (r.noLoans) out.push('Kredi yok');
-  if (r.banZones?.length) out.push(`Yasak bölge: ${r.banZones.map((z) => ({ [ZoneType.Residential]: 'konut', [ZoneType.Commercial]: 'ticaret', [ZoneType.Industrial]: 'sanayi', [ZoneType.Office]: 'ofis' })[z as 1 | 2 | 3 | 4]).join(', ')}`);
-  if (r.approval !== undefined) out.push(`Onay %${r.approval} ile başlar`);
+  if (r.budget !== undefined) out.push(tr`Başlangıç parası ₺${r.budget.toLocaleString(LOCALE)}`);
+  if (r.noLoans) out.push(tr('Kredi yok'));
+  if (r.banZones?.length) out.push(tr`Yasak bölge: ${r.banZones.map((z) => ({ [ZoneType.Residential]: tr('konut'), [ZoneType.Commercial]: tr('ticaret'), [ZoneType.Industrial]: tr('sanayi'), [ZoneType.Office]: tr('ofis') })[z as 1 | 2 | 3 | 4]).join(', ')}`);
+  if (r.approval !== undefined) out.push(tr`Onay %${r.approval} ile başlar`);
   return out;
 }
 
 export const goalLine = (g: ChallengeDef['goal'], days: number) => {
   const v = (x: number) => metricValue(g.metric, x);
-  return `${days} günde ${METRIC_LABEL[g.metric].toLocaleLowerCase('tr-TR')}: ★ ${v(g.tiers[0])} · ★★ ${v(g.tiers[1])} · ★★★ ${v(g.tiers[2])}`;
+  return tr`${days} günde ${METRIC_LABEL[g.metric].toLocaleLowerCase(LOCALE)}: ★ ${v(g.tiers[0])} · ★★ ${v(g.tiers[1])} · ★★★ ${v(g.tiers[2])}`;
 };
 
 /** Ready-made crises. */
 export const CHALLENGES: readonly ChallengeDef[] = [
-  { id: 'empty_coffers', name: 'Kasa boş', description: 'Önceki yönetim kasayı boşaltmış, banka da kapıyı kapattı. Az parayla büyü.', map: 'river', cover: 'natural', seed: 1101, rules: { budget: 18000, noLoans: true }, goal: { metric: 'population', tiers: [250, 500, 900] }, days: 25 },
-  { id: 'trust_crisis', name: 'Güven bunalımı', description: 'Halk belediyeye küsmüş. Onayı yeniden kazan; %20’nin altında kalırsan görevden alınırsın.', map: 'plains', cover: 'natural', seed: 2202, rules: { approval: 32 }, goal: { metric: 'approval', tiers: [50, 62, 75] }, days: 20 },
-  { id: 'no_smoke', name: 'Bacasız şehir', description: 'Sanayi bölgesi yasak. İşleri ticaret ve ofislerle yarat.', map: 'lakes', cover: 'natural', seed: 3303, rules: { banZones: [ZoneType.Industrial] }, goal: { metric: 'jobs', tiers: [120, 300, 600] }, days: 30 },
-  { id: 'deep_woods', name: 'Ormanın ortasında', description: 'Sık ormanın içinde, kısıtlı bütçeyle bir kasaba kur.', map: 'highlands', cover: 'forest', seed: 4404, rules: { budget: 40000 }, goal: { metric: 'population', tiers: [200, 450, 800] }, days: 25 },
-  { id: 'bay_boom', name: 'Körfez patlaması', description: 'Körfez kıyısında hızlı büyüme: ama halk mutlu kalmalı.', map: 'bay', cover: 'clear', seed: 5505, rules: {}, goal: { metric: 'happiness', tiers: [60, 70, 80] }, days: 20 },
-  { id: 'delta_jobs', name: 'Delta limanı', description: 'İki kolun arasında iş merkezi kur; kredi alma, kendi paranla yap.', map: 'delta', cover: 'natural', seed: 6606, rules: { noLoans: true, budget: 50000 }, goal: { metric: 'jobs', tiers: [150, 350, 700] }, days: 30 },
+  { id: 'empty_coffers', name: tr('Kasa boş'), description: tr('Önceki yönetim kasayı boşaltmış, banka da kapıyı kapattı. Az parayla büyü.'), map: 'river', cover: 'natural', seed: 1101, rules: { budget: 18000, noLoans: true }, goal: { metric: 'population', tiers: [250, 500, 900] }, days: 25 },
+  { id: 'trust_crisis', name: tr('Güven bunalımı'), description: tr('Halk belediyeye küsmüş. Onayı yeniden kazan; %20’nin altında kalırsan görevden alınırsın.'), map: 'plains', cover: 'natural', seed: 2202, rules: { approval: 32 }, goal: { metric: 'approval', tiers: [50, 62, 75] }, days: 20 },
+  { id: 'no_smoke', name: tr('Bacasız şehir'), description: tr('Sanayi bölgesi yasak. İşleri ticaret ve ofislerle yarat.'), map: 'lakes', cover: 'natural', seed: 3303, rules: { banZones: [ZoneType.Industrial] }, goal: { metric: 'jobs', tiers: [120, 300, 600] }, days: 30 },
+  { id: 'deep_woods', name: tr('Ormanın ortasında'), description: tr('Sık ormanın içinde, kısıtlı bütçeyle bir kasaba kur.'), map: 'highlands', cover: 'forest', seed: 4404, rules: { budget: 40000 }, goal: { metric: 'population', tiers: [200, 450, 800] }, days: 25 },
+  { id: 'bay_boom', name: tr('Körfez patlaması'), description: tr('Körfez kıyısında hızlı büyüme: ama halk mutlu kalmalı.'), map: 'bay', cover: 'clear', seed: 5505, rules: {}, goal: { metric: 'happiness', tiers: [60, 70, 80] }, days: 20 },
+  { id: 'delta_jobs', name: tr('Delta limanı'), description: tr('İki kolun arasında iş merkezi kur; kredi alma, kendi paranla yap.'), map: 'delta', cover: 'natural', seed: 6606, rules: { noLoans: true, budget: 50000 }, goal: { metric: 'jobs', tiers: [150, 350, 700] }, days: 30 },
 ];
 
 function hashText(s: string): number {
@@ -88,7 +89,7 @@ export function dailyChallenge(key = dayKey()): ChallengeDef {
     { metric: 'happiness', tiers: [60, 70, 80] },
   ], 4);
   const days = pick([20, 25, 30], 5);
-  return { id: `daily-${key}`, name: `Günün meydan okuması (${key.split('-').reverse().join('.')})`, description: 'Bugün herkes aynı harita ve kurallarla oynuyor. Gece yarısı yenilenir.', map, cover, seed: h % 999_999_999, rules, goal, days };
+  return { id: `daily-${key}`, name: tr`Günün meydan okuması (${key.split('-').reverse().join('.')})`, description: tr('Bugün herkes aynı harita ve kurallarla oynuyor. Gece yarısı yenilenir.'), map, cover, seed: h % 999_999_999, rules, goal, days };
 }
 
 /** Stars for a value: how many tiers it reaches. */

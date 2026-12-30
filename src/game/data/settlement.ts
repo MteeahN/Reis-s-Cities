@@ -1,11 +1,13 @@
+import { tr } from '../../i18n';
+
 /** What a place is called by its population (shown next to the city name). */
 export const SETTLEMENT_TIERS: { min: number; name: string }[] = [
-  { min: 0, name: 'Köy' },
-  { min: 500, name: 'Belde' },
-  { min: 2000, name: 'Kasaba' },
-  { min: 10000, name: 'Şehir' },
-  { min: 50000, name: 'Büyükşehir' },
-  { min: 200000, name: 'Metropol' },
+  { min: 0, name: tr('Köy') },
+  { min: 500, name: tr('Belde') },
+  { min: 2000, name: tr('Kasaba') },
+  { min: 10000, name: tr('Şehir') },
+  { min: 50000, name: tr('Büyükşehir') },
+  { min: 200000, name: tr('Metropol') },
 ];
 
 export function settlementOf(population: number): { name: string; next: { min: number; name: string } | null } {

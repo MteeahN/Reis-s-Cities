@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { stopGame } from '../store/gameBridge';
 import { useGameStore } from '../store/gameStore';
 import { saveCity } from '../store/saveManager';
+import { tr } from '../i18n';
 
 interface State {
   error: Error | null;
@@ -35,13 +36,13 @@ export class HudErrorBoundary extends Component<{ children: ReactNode }, State> 
     return (
       <div className="loading-screen" data-testid="hud-error">
         <div className="panel menu-card">
-          <h2>Arayüzde bir hata oluştu</h2>
+          <h2>{tr('Arayüzde bir hata oluştu')}</h2>
           <p className="hint">{this.state.error.message}</p>
           <p className="hint">
-            {saved === null ? 'Şehir kaydediliyor…' : saved ? 'Şehriniz otomatik kayda yazıldı; ana menüden devam edebilirsiniz.' : 'Şehir kaydedilemedi.'}
+            {saved === null ? tr('Şehir kaydediliyor…') : saved ? tr('Şehriniz otomatik kayda yazıldı; ana menüden devam edebilirsiniz.') : tr('Şehir kaydedilemedi.')}
           </p>
           <button className="btn primary full" onClick={this.toMenu} disabled={saved === null}>
-            Ana menüye dön
+            {tr('Ana menüye dön')}
           </button>
         </div>
       </div>

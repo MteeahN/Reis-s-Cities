@@ -3,11 +3,12 @@ import type { DayLedger } from '../../game/systems/Economy';
 import { getGame } from '../../store/gameBridge';
 import { useGameStore } from '../../store/gameStore';
 import { formatMoney } from '../../utils/format';
+import { LOCALE, tr } from '../../i18n';
 
 const TAX_ROWS: { kind: TaxKind; label: string; rate: 'taxResidential' | 'taxCommercial' | 'taxIndustrial'; effect: string }[] = [
-  { kind: 'residential', label: 'Konut', rate: 'taxResidential', effect: 'mutluluk ve göç' },
-  { kind: 'commercial', label: 'Ticaret ve ofis', rate: 'taxCommercial', effect: 'ticaret ve ofis talebi' },
-  { kind: 'industrial', label: 'Sanayi', rate: 'taxIndustrial', effect: 'sanayi talebi' },
+  { kind: 'residential', label: tr('Konut'), rate: 'taxResidential', effect: tr('mutluluk ve göç') },
+  { kind: 'commercial', label: tr('Ticaret ve ofis'), rate: 'taxCommercial', effect: tr('ticaret ve ofis talebi') },
+  { kind: 'industrial', label: tr('Sanayi'), rate: 'taxIndustrial', effect: tr('sanayi talebi') },
 ];
 
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${formatMoney(Math.abs(v))}`;
@@ -28,20 +29,20 @@ function Line({ k, v, note, testId }: { k: string; v: number | null; note?: stri
 
 /** Net per day for the last days, green above zero and red below. */
 function History({ days }: { days: DayLedger[] }) {
-  if (days.length === 0) return <p className="hint">Geçmiş, ilk gün tamamlanınca görünür.</p>;
+  if (days.length === 0) return <p className="hint">{tr('Geçmiş, ilk gün tamamlanınca görünür.')}</p>;
   const max = Math.max(1, ...days.map((d) => Math.abs(d.net)));
   const W = 272;
   const H = 60;
   const bw = W / 14;
   return (
-    <svg className="history" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Son günlerin net bakiyesi">
+    <svg className="history" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr('Son günlerin net bakiyesi')}>
       <line x1={0} x2={W} y1={H / 2} y2={H / 2} className="axis" />
       {days.map((d, i) => {
         const h = (Math.abs(d.net) / max) * (H / 2 - 3);
         const x = W - (days.length - i) * bw + 2;
         return (
           <rect key={d.day} x={x} width={bw - 4} y={d.net >= 0 ? H / 2 - h : H / 2} height={Math.max(1, h)} rx={2} className={d.net >= 0 ? 'pos' : 'neg'}>
-            <title>{`Gün ${d.day}: ${signed(d.net)} (gelir ${formatMoney(d.income)}, gider ${formatMoney(d.expenses)})`}</title>
+            <title>{tr`Gün ${d.day}: ${signed(d.net)} (gelir ${formatMoney(d.income)}, gider ${formatMoney(d.expenses)})`}</title>
           </rect>
         );
       })}
@@ -49,7 +50,7 @@ function History({ days }: { days: DayLedger[] }) {
   );
 }
 
-const num = (v: number) => Math.round(v).toLocaleString('tr-TR');
+const num = (v: number) => Math.round(v).toLocaleString(LOCALE);
 
 /** Offer surplus utilities to the neighbouring towns: only real surplus is sold. */
 function ExportsSection() {
@@ -57,20 +58,20 @@ function ExportsSection() {
   if (!rows.length) return null;
   return (
     <>
-      <div className="section-title">Komşu kasabalara satış</div>
-      <p className="hint small">Şehrin kullanmadığı üretim satılır; talep artarsa önce satış azalır, şehir hizmetsiz kalmaz.</p>
+      <div className="section-title">{tr('Komşu kasabalara satış')}</div>
+      <p className="hint small">{tr('Şehrin kullanmadığı üretim satılır; talep artarsa önce satış azalır, şehir hizmetsiz kalmaz.')}</p>
       {rows.map((x) => (
         <div className="export-row" key={x.kind} data-testid={`export-${x.kind}`}>
           <div className="export-head">
             <span>{x.name}</span>
-            <span className="muted small">fazla {num(x.surplus)} {x.unit}</span>
+            <span className="muted small">{tr('fazla ')}{num(x.surplus)} {x.unit}</span>
           </div>
           <div className="export-ctl">
-            <button className="mode-btn" onClick={() => getGame()?.setExport(x.kind, x.offered - x.step)} disabled={x.offered <= 0} aria-label={`${x.name} satışını azalt`}>−</button>
+            <button className="mode-btn" onClick={() => getGame()?.setExport(x.kind, x.offered - x.step)} disabled={x.offered <= 0} aria-label={tr`${x.name} satışını azalt`}>−</button>
             <span className="export-amount">{num(x.offered)} {x.unit}</span>
-            <button className="mode-btn" onClick={() => getGame()?.setExport(x.kind, x.offered + x.step)} disabled={x.offered >= x.max} aria-label={`${x.name} satışını artır`} data-testid={`export-${x.kind}-add`}>+</button>
+            <button className="mode-btn" onClick={() => getGame()?.setExport(x.kind, x.offered + x.step)} disabled={x.offered >= x.max} aria-label={tr`${x.name} satışını artır`} data-testid={`export-${x.kind}-add`}>+</button>
             <span className={x.sold < x.offered ? 'text-yellow small' : 'small'}>
-              satılan {num(x.sold)} · {signed(x.income)}/gün
+              {tr('satılan ')}{num(x.sold)} · {signed(x.income)}{tr('/gün')}
             </span>
           </div>
         </div>
@@ -85,7 +86,7 @@ function DecreesSection() {
   if (!eco?.decrees) return null;
   return (
     <>
-      <div className="section-title">Fermanlar</div>
+      <div className="section-title">{tr('Fermanlar')}</div>
       {eco.decrees.map((d) => (
         <div className="decree-row" key={d.id} data-testid={`decree-${d.id}`}>
           <div className="decree-text">
@@ -96,10 +97,10 @@ function DecreesSection() {
             className="btn small"
             disabled={d.activeDays > 0 || d.readyIn > 0}
             onClick={() => getGame()?.issueDecree(d.id)}
-            title={d.cost > 0 ? `Bedeli ${formatMoney(d.cost)}` : 'Ücretsiz'}
+            title={d.cost > 0 ? tr`Bedeli ${formatMoney(d.cost)}` : tr('Ücretsiz')}
             data-testid={`decree-${d.id}-issue`}
           >
-            {d.activeDays > 0 ? 'Yürürlükte' : d.readyIn > 0 ? `${Math.ceil(d.readyIn)} gün sonra` : d.cost > 0 ? `İlan et · ${formatMoney(d.cost)}` : 'İlan et'}
+            {d.activeDays > 0 ? tr('Yürürlükte') : d.readyIn > 0 ? tr`${Math.ceil(d.readyIn)} gün sonra` : d.cost > 0 ? tr`İlan et · ${formatMoney(d.cost)}` : tr('İlan et')}
           </button>
         </div>
       ))}
@@ -113,12 +114,12 @@ function FundingSection() {
   if (!eco?.funding) return null;
   return (
     <>
-      <div className="section-title">Hizmet bütçeleri</div>
+      <div className="section-title">{tr('Hizmet bütçeleri')}</div>
       {eco.funding.map((f) => (
         <div className="tax-row" key={f.kind}>
           <div className="tax-head">
             <span>{f.name}</span>
-            <strong data-testid={`funding-${f.kind}-value`}>%{f.percent}</strong>
+            <strong data-testid={`funding-${f.kind}-value`}>{tr`%${f.percent}`}</strong>
           </div>
           <input
             type="range"
@@ -127,12 +128,12 @@ function FundingSection() {
             step={5}
             value={f.percent}
             onChange={(e) => getGame()?.setFunding(f.kind, Number(e.target.value))}
-            aria-label={`${f.name} bütçesi`}
+            aria-label={tr`${f.name} bütçesi`}
             data-testid={`funding-${f.kind}`}
           />
           <div className="tax-foot">
             <span className={f.percent < 100 ? 'text-yellow' : f.percent > 100 ? 'text-green' : 'muted'}>
-              {f.percent === 100 ? 'Olağan' : f.percent < 100 ? 'Kısıldı: daha az kişiye yeter, onay düşer' : 'Artırıldı: daha çok kişiye yeter, gider artar'}
+              {f.percent === 100 ? tr('Olağan') : f.percent < 100 ? tr('Kısıldı: daha az kişiye yeter, onay düşer') : tr('Artırıldı: daha çok kişiye yeter, gider artar')}
             </span>
           </div>
         </div>
@@ -157,18 +158,18 @@ export function EconomyTab() {
         {formatMoney(Math.abs(eco.balance))}
       </div>
       <div className="kv">
-        <span>Tahmini net</span>
+        <span>{tr('Tahmini net')}</span>
         <strong className={eco.projectedDaily >= 0 ? 'text-green' : 'text-red'} data-testid="eco-net">
-          {signed(eco.projectedDaily)}/gün · {signed(eco.projectedDaily * 7)}/hafta
+          {signed(eco.projectedDaily)}{tr('/gün · ')}{signed(eco.projectedDaily * 7)}{tr('/hafta')}
         </strong>
       </div>
       {eco.inDebt && (
         <div className="notice bad">
-          Bütçe açığı{eco.daysInDebt > 0 ? ` (${eco.daysInDebt} gün)` : ''}: inşaat yapılamaz, vatandaş mutluluğu düşer.
+          {tr('Bütçe açığı')}{eco.daysInDebt > 0 ? tr` (${eco.daysInDebt} gün)` : ''}{tr(': inşaat yapılamaz, vatandaş mutluluğu düşer.')}
         </div>
       )}
 
-      <div className="section-title">Vergiler</div>
+      <div className="section-title">{tr('Vergiler')}</div>
       {TAX_ROWS.map((row) => {
         const rate = eco.taxRates[row.kind];
         const diff = rate - TAX.neutral;
@@ -176,7 +177,7 @@ export function EconomyTab() {
           <div className="tax-row" key={row.kind}>
             <div className="tax-head">
               <span>{row.label}</span>
-              <strong data-testid={`tax-${row.kind}-value`}>%{rate}</strong>
+              <strong data-testid={`tax-${row.kind}-value`}>{tr`%${rate}`}</strong>
             </div>
             <input
               type="range"
@@ -185,14 +186,14 @@ export function EconomyTab() {
               step={1}
               value={rate}
               onChange={(e) => getGame()?.setTaxRate(row.kind, Number(e.target.value))}
-              aria-label={`${row.label} vergisi`}
+              aria-label={tr`${row.label} vergisi`}
               data-testid={`tax-${row.kind}`}
             />
             <div className="tax-foot">
               <span className={diff > 0 ? 'text-yellow' : diff < 0 ? 'text-green' : 'muted'}>
-                {diff === 0 ? 'Nötr' : diff > 0 ? `Yüksek: ${row.effect} düşer` : `Düşük: ${row.effect} artar`}
+                {diff === 0 ? tr('Nötr') : diff > 0 ? tr`Yüksek: ${row.effect} düşer` : tr`Düşük: ${row.effect} artar`}
               </span>
-              <span>{signed(r[row.rate])}/gün</span>
+              <span>{signed(r[row.rate])}{tr('/gün')}</span>
             </div>
           </div>
         );
@@ -200,55 +201,55 @@ export function EconomyTab() {
 
       <DecreesSection />
       <FundingSection />
-      <div className="section-title">Günlük gelir</div>
-      <Line k="Konut vergisi" v={r.taxResidential} testId="eco-tax-r" />
-      <Line k="Ticaret vergisi" v={r.taxCommercial} />
-      <Line k="Sanayi vergisi" v={r.taxIndustrial} />
-      {(r.transitFares ?? 0) > 0 && <Line k="Otobüs biletleri" v={r.transitFares} testId="eco-transit-fares" />}
-      {(r.parkingFines ?? 0) > 0 && <Line k="Park cezaları" v={r.parkingFines} note="kaçak park, polis kapsamasına göre" testId="eco-parking-fines" />}
-      {(r.airportFees ?? 0) > 0 && <Line k="Havalimanı harçları" v={r.airportFees!} note="yolcu başı ₺6" testId="eco-airport" />}
-      {(r.farmSales ?? 0) > 0 && <Line k="Tarım ürünleri" v={r.farmSales!} note="tarlaların hasadı" testId="eco-farms" />}
-      {(r.exportSales ?? 0) > 0 && <Line k="Komşulara satış" v={r.exportSales} note="fazla elektrik, su, arıtma" testId="eco-exports" />}
-      <div className="section-title">Günlük gider</div>
-      <Line k="Yol bakımı" v={-r.upkeepRoads} testId="eco-upkeep-roads" />
-      <Line k="Bina bakımı" v={-r.upkeepBuildings} />
-      {r.loanPayments > 0 && <Line k="Kredi ödemeleri" v={-r.loanPayments} />}
-      <Line k="Elektrik" v={-r.upkeepPower} note="santraller, hatlar" testId="eco-upkeep-power" />
-      <Line k="Su ve kanalizasyon" v={-r.upkeepWater} note="tesisler, borular" />
-      <Line k="Kamu hizmetleri" v={-r.upkeepServices} note="polis, itfaiye, sağlık, eğitim, çöp, park" />
-      {(r.upkeepTransit ?? 0) > 0 && <Line k="Otobüs işletmesi" v={-r.upkeepTransit} note="otobüs başına günlük bakım" />}
+      <div className="section-title">{tr('Günlük gelir')}</div>
+      <Line k={tr('Konut vergisi')} v={r.taxResidential} testId="eco-tax-r" />
+      <Line k={tr('Ticaret vergisi')} v={r.taxCommercial} />
+      <Line k={tr('Sanayi vergisi')} v={r.taxIndustrial} />
+      {(r.transitFares ?? 0) > 0 && <Line k={tr('Otobüs biletleri')} v={r.transitFares} testId="eco-transit-fares" />}
+      {(r.parkingFines ?? 0) > 0 && <Line k={tr('Park cezaları')} v={r.parkingFines} note={tr('kaçak park, polis kapsamasına göre')} testId="eco-parking-fines" />}
+      {(r.airportFees ?? 0) > 0 && <Line k={tr('Havalimanı harçları')} v={r.airportFees!} note={tr('yolcu başı ₺6')} testId="eco-airport" />}
+      {(r.farmSales ?? 0) > 0 && <Line k={tr('Tarım ürünleri')} v={r.farmSales!} note={tr('tarlaların hasadı')} testId="eco-farms" />}
+      {(r.exportSales ?? 0) > 0 && <Line k={tr('Komşulara satış')} v={r.exportSales} note={tr('fazla elektrik, su, arıtma')} testId="eco-exports" />}
+      <div className="section-title">{tr('Günlük gider')}</div>
+      <Line k={tr('Yol bakımı')} v={-r.upkeepRoads} testId="eco-upkeep-roads" />
+      <Line k={tr('Bina bakımı')} v={-r.upkeepBuildings} />
+      {r.loanPayments > 0 && <Line k={tr('Kredi ödemeleri')} v={-r.loanPayments} />}
+      <Line k={tr('Elektrik')} v={-r.upkeepPower} note={tr('santraller, hatlar')} testId="eco-upkeep-power" />
+      <Line k={tr('Su ve kanalizasyon')} v={-r.upkeepWater} note={tr('tesisler, borular')} />
+      <Line k={tr('Kamu hizmetleri')} v={-r.upkeepServices} note={tr('polis, itfaiye, sağlık, eğitim, çöp, park')} />
+      {(r.upkeepTransit ?? 0) > 0 && <Line k={tr('Otobüs işletmesi')} v={-r.upkeepTransit} note={tr('otobüs başına günlük bakım')} />}
       <div className="kv total">
-        <span>Toplam</span>
-        <strong className={income - expenses >= 0 ? 'text-green' : 'text-red'}>{signed(income - expenses)}/gün</strong>
+        <span>{tr('Toplam')}</span>
+        <strong className={income - expenses >= 0 ? 'text-green' : 'text-red'}>{signed(income - expenses)}{tr('/gün')}</strong>
       </div>
 
       <ExportsSection />
 
-      <div className="section-title">Bugün (gerçekleşen)</div>
-      <Line k="Gelir" v={eco.today.income - (t.loan ?? 0) - (t.refunds ?? 0) - (t.reward ?? 0)} />
-      {(t.reward ?? 0) > 0 && <Line k="Görev ödülleri" v={t.reward ?? 0} />}
-      <Line k="İşletme giderleri" v={-(eco.today.expenses + construction)} />
-      {construction < 0 && <Line k="İnşaat" v={construction} />}
+      <div className="section-title">{tr('Bugün (gerçekleşen)')}</div>
+      <Line k={tr('Gelir')} v={eco.today.income - (t.loan ?? 0) - (t.refunds ?? 0) - (t.reward ?? 0)} />
+      {(t.reward ?? 0) > 0 && <Line k={tr('Görev ödülleri')} v={t.reward ?? 0} />}
+      <Line k={tr('İşletme giderleri')} v={-(eco.today.expenses + construction)} />
+      {construction < 0 && <Line k={tr('İnşaat')} v={construction} />}
 
-      <div className="section-title">Son 14 gün (net)</div>
+      <div className="section-title">{tr('Son 14 gün (net)')}</div>
       <History days={eco.history} />
 
-      <div className="section-title">Krediler</div>
-      {!Number.isFinite(eco.balance) && <p className="hint">Yaratıcı modda para sınırsız; kredi gerekmez.</p>}
+      <div className="section-title">{tr('Krediler')}</div>
+      {!Number.isFinite(eco.balance) && <p className="hint">{tr('Yaratıcı modda para sınırsız; kredi gerekmez.')}</p>}
       {Number.isFinite(eco.balance) && eco.loans.map((l) => (
         <div className="loan" key={l.id} data-testid="loan-active">
           <div>
             <strong>{formatMoney(l.amount)}</strong>
-            <span className="muted small"> · kalan {formatMoney(l.remaining)} · {formatMoney(l.dailyPayment)}/gün · {l.daysLeft} gün</span>
+            <span className="muted small">{tr(' · kalan ')}{formatMoney(l.remaining)} · {formatMoney(l.dailyPayment)}{tr('/gün · ')}{l.daysLeft}{tr(' gün')}</span>
           </div>
-          <button className="btn secondary small-btn" onClick={() => getGame()?.repayLoan(l.id)}>Kapat</button>
+          <button className="btn secondary small-btn" onClick={() => getGame()?.repayLoan(l.id)}>{tr('Kapat')}</button>
         </div>
       ))}
       {Number.isFinite(eco.balance) && LOAN_OFFERS.map((o) => (
         <div className="loan offer" key={o.id}>
           <div>
             <strong>{formatMoney(o.amount)}</strong>
-            <span className="muted small"> · %{Math.round(o.interest * 100)} faiz · {o.days} gün</span>
+            <span className="muted small">{tr` · %${Math.round(o.interest * 100)} faiz · ${o.days} gün`}</span>
           </div>
           <button
             className="btn secondary small-btn"
@@ -256,7 +257,7 @@ export function EconomyTab() {
             onClick={() => getGame()?.takeLoan(o.id)}
             data-testid={`loan-take-${o.id}`}
           >
-            Al
+            {tr('Al')}
           </button>
         </div>
       ))}

@@ -3,6 +3,7 @@ import type { StatsMetric, StatsSample } from '../../game/systems/StatsHistory';
 import { useGameStore } from '../../store/gameStore';
 import { formatGameDate, formatMoney, formatNumber } from '../../utils/format';
 import { Icon } from '../components/Icon';
+import { tr } from '../../i18n';
 
 interface Series {
   key: StatsMetric;
@@ -21,38 +22,38 @@ interface MetricDef {
 
 // Colours validated for the dark panel surface (dataviz validator: lightness band, CVD, contrast).
 const LINE = '#1fa67a';
-const pct = (v: number) => `%${Math.round(v)}`;
+const pct = (v: number) => tr`%${Math.round(v)}`;
 const money = (v: number) => (v < 0 ? '−' : '') + formatMoney(Math.abs(v));
 
 const METRICS: MetricDef[] = [
-  { id: 'population', label: 'Nüfus', series: [{ key: 'population', label: 'Nüfus', color: LINE }], format: (v) => formatNumber(Math.round(v)) },
-  { id: 'happiness', label: 'Mutluluk', series: [{ key: 'happiness', label: 'Mutluluk', color: LINE }], format: pct, domain: [0, 100] },
-  { id: 'balance', label: 'Bütçe', series: [{ key: 'balance', label: 'Bütçe', color: LINE }], format: money },
-  { id: 'income', label: 'Günlük gelir', series: [{ key: 'income', label: 'Gelir', color: LINE }], format: money },
-  { id: 'expenses', label: 'Günlük gider', series: [{ key: 'expenses', label: 'Gider', color: LINE }], format: money },
-  { id: 'unemployment', label: 'İşsizlik', series: [{ key: 'unemployment', label: 'İşsizlik', color: LINE }], format: (v) => `%${(v * 100).toFixed(1)}`, domain: [0, 1] },
-  { id: 'jobs', label: 'İş yeri', series: [{ key: 'jobs', label: 'İş yeri', color: LINE }], format: (v) => formatNumber(Math.round(v)) },
-  { id: 'congestion', label: 'Trafik yoğunluğu', series: [{ key: 'congestion', label: 'Yoğunluk', color: LINE }], format: (v) => `%${Math.round(v * 100)}` },
-  { id: 'commute', label: 'İşe ulaşım', series: [{ key: 'commuteMinutes', label: 'Ortalama süre', color: LINE }], format: (v) => `${v.toFixed(1)} dk` },
-  { id: 'health', label: 'Sağlık', series: [{ key: 'health', label: 'Sağlık', color: LINE }], format: pct, domain: [0, 100] },
-  { id: 'crime', label: 'Suç', series: [{ key: 'crime', label: 'Suç', color: LINE }], format: pct, domain: [0, 100] },
+  { id: 'population', label: tr('Nüfus'), series: [{ key: 'population', label: tr('Nüfus'), color: LINE }], format: (v) => formatNumber(Math.round(v)) },
+  { id: 'happiness', label: tr('Mutluluk'), series: [{ key: 'happiness', label: tr('Mutluluk'), color: LINE }], format: pct, domain: [0, 100] },
+  { id: 'balance', label: tr('Bütçe'), series: [{ key: 'balance', label: tr('Bütçe'), color: LINE }], format: money },
+  { id: 'income', label: tr('Günlük gelir'), series: [{ key: 'income', label: tr('Gelir'), color: LINE }], format: money },
+  { id: 'expenses', label: tr('Günlük gider'), series: [{ key: 'expenses', label: tr('Gider'), color: LINE }], format: money },
+  { id: 'unemployment', label: tr('İşsizlik'), series: [{ key: 'unemployment', label: tr('İşsizlik'), color: LINE }], format: (v) => tr`%${(v * 100).toFixed(1)}`, domain: [0, 1] },
+  { id: 'jobs', label: tr('İş yeri'), series: [{ key: 'jobs', label: tr('İş yeri'), color: LINE }], format: (v) => formatNumber(Math.round(v)) },
+  { id: 'congestion', label: tr('Trafik yoğunluğu'), series: [{ key: 'congestion', label: tr('Yoğunluk'), color: LINE }], format: (v) => tr`%${Math.round(v * 100)}` },
+  { id: 'commute', label: tr('İşe ulaşım'), series: [{ key: 'commuteMinutes', label: tr('Ortalama süre'), color: LINE }], format: (v) => tr`${v.toFixed(1)} dk` },
+  { id: 'health', label: tr('Sağlık'), series: [{ key: 'health', label: tr('Sağlık'), color: LINE }], format: pct, domain: [0, 100] },
+  { id: 'crime', label: tr('Suç'), series: [{ key: 'crime', label: tr('Suç'), color: LINE }], format: pct, domain: [0, 100] },
   {
     id: 'buildings',
-    label: 'Binalar',
+    label: tr('Binalar'),
     series: [
-      { key: 'residential', label: 'Konut', color: '#22a855' },
-      { key: 'commercial', label: 'Ticaret', color: '#3b82f6' },
-      { key: 'industrial', label: 'Sanayi', color: '#b8860b' },
+      { key: 'residential', label: tr('Konut'), color: '#22a855' },
+      { key: 'commercial', label: tr('Ticaret'), color: '#3b82f6' },
+      { key: 'industrial', label: tr('Sanayi'), color: '#b8860b' },
     ],
     format: (v) => formatNumber(Math.round(v)),
   },
 ];
 
 const RANGES: { label: string; minutes: number | null }[] = [
-  { label: '1 gün', minutes: 1440 },
-  { label: '7 gün', minutes: 7 * 1440 },
-  { label: '30 gün', minutes: 30 * 1440 },
-  { label: 'Tümü', minutes: null },
+  { label: tr('1 gün'), minutes: 1440 },
+  { label: tr('7 gün'), minutes: 7 * 1440 },
+  { label: tr('30 gün'), minutes: 30 * 1440 },
+  { label: tr('Tümü'), minutes: null },
 ];
 
 const W = 560;
@@ -89,7 +90,7 @@ function Chart({ metric, samples }: { metric: MetricDef; samples: StatsSample[] 
   const dayStep = days <= 1.5 ? 0.25 : niceStep(days, 5);
   const xTicks: number[] = [];
   for (let d = Math.ceil(t0 / 1440 / dayStep) * dayStep; d * 1440 <= t1; d += dayStep) xTicks.push(d * 1440);
-  const dayOf = (t: number) => `${Math.floor(t / 1440) + 1}. gün`;
+  const dayOf = (t: number) => tr`${Math.floor(t / 1440) + 1}. gün`;
   const xLabel = (t: number) => (dayStep >= 1 ? dayOf(t) : days > 1 ? `${dayOf(t)} ${formatGameDate(t).time}` : formatGameDate(t).time);
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -106,7 +107,7 @@ function Chart({ metric, samples }: { metric: MetricDef; samples: StatsSample[] 
 
   return (
     <div className="chart-wrap">
-      <svg viewBox={`0 0 ${W} ${H}`} className="chart" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`${metric.label} grafiği`} data-testid="stats-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={tr`${metric.label} grafiği`} data-testid="stats-chart">
         {ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className={v === lo ? 'chart-base' : 'chart-grid'} />
@@ -176,7 +177,7 @@ function DataTable({ metric, samples }: { metric: MetricDef; samples: StatsSampl
       <table className="chart-table" data-testid="stats-table">
         <thead>
           <tr>
-            <th>Zaman</th>
+            <th>{tr('Zaman')}</th>
             {metric.series.map((s) => (
               <th key={s.key}>{s.label}</th>
             ))}
@@ -220,14 +221,14 @@ export function StatsPanel() {
     <div className="panel popover stats-panel" data-testid="stats-panel">
       <div className="panel-header">
         <h3>
-          <Icon name="chart" size={16} /> İstatistikler
+          <Icon name="chart" size={16} />{tr(' İstatistikler')}
         </h3>
-        <button className="icon-btn small" onClick={() => set({ popup: null })} title="Kapat">
+        <button className="icon-btn small" onClick={() => set({ popup: null })} title={tr('Kapat')}>
           <Icon name="close" size={14} />
         </button>
       </div>
       <div className="stats-layout">
-        <div className="metric-list" role="tablist" aria-label="Gösterge">
+        <div className="metric-list" role="tablist" aria-label={tr('Gösterge')}>
           {METRICS.map((m) => (
             <button key={m.id} role="tab" aria-selected={m.id === metricId} className={m.id === metricId ? 'active' : ''} onClick={() => setMetricId(m.id)} data-testid={`metric-${m.id}`}>
               {m.label}
@@ -245,12 +246,12 @@ export function StatsPanel() {
             </div>
             <label className="toggle compact">
               <input type="checkbox" checked={table} onChange={() => setTable(!table)} data-testid="stats-table-toggle" />
-              <span>Tablo</span>
+              <span>{tr('Tablo')}</span>
             </label>
           </div>
           {samples.length < 2 ? (
             <p className="hint" data-testid="stats-empty">
-              Geçmiş her oyun saatinde bir kaydedilir. Grafik için en az iki kayıt gerekiyor — biraz bekleyin.
+              {tr('Geçmiş her oyun saatinde bir kaydedilir. Grafik için en az iki kayıt gerekiyor — biraz bekleyin.')}
             </p>
           ) : (
             <>
@@ -260,7 +261,7 @@ export function StatsPanel() {
                   <>
                     <strong className="stats-hero">{metric.format(last[metric.series[0].key])}</strong>
                     <span className="muted small">
-                      dönem başı {metric.format(first[metric.series[0].key])}
+                      {tr('dönem başı ')}{metric.format(first[metric.series[0].key])}
                     </span>
                   </>
                 )}
@@ -275,7 +276,7 @@ export function StatsPanel() {
                 </div>
               )}
               {table ? <DataTable metric={metric} samples={samples} /> : <Chart metric={metric} samples={samples} />}
-              <p className="hint">{samples.length} kayıt · her oyun saatinde bir ölçülür; eski kayıtlar seyreltilerek saklanır.</p>
+              <p className="hint">{samples.length}{tr(' kayıt · her oyun saatinde bir ölçülür; eski kayıtlar seyreltilerek saklanır.')}</p>
             </>
           )}
         </div>

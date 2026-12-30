@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { LANG, tr } from '../../i18n';
 
 /** Deterministic random numbers (the drawing is the same on every visit). */
 function rng(seed: number): () => number {
@@ -135,7 +136,7 @@ export const MenuPlan = memo(function MenuPlan() {
       <g transform="translate(1480 110)" stroke="#1f2a3c" fill="none" strokeWidth="1.6" opacity="0.55">
         <circle r="34" />
         <path d="M0 -30 L9 8 L0 2 L-9 8 Z" fill="#1f2a3c" />
-        <text y="-40" textAnchor="middle" className="plan-text" fill="#1f2a3c" stroke="none">K</text>
+        <text y="-40" textAnchor="middle" className="plan-text" fill="#1f2a3c" stroke="none">{LANG === 'en' ? 'N' : 'K'}</text>
       </g>
       {/* Scale bar. */}
       <g transform="translate(70 940)" opacity="0.55" stroke="#1f2a3c" strokeWidth="1.5">
@@ -147,20 +148,20 @@ export const MenuPlan = memo(function MenuPlan() {
       </g>
       {/* Notes in the margin. */}
       <g className="plan-text" fill="#2a63b8" opacity="0.6">
-        <text x="1010" y="520" transform="rotate(-8 1010 520)">yeni köprü?</text>
-        <text x="180" y="600">park alanı</text>
-        <text x="1240" y="640" fill="#c8452f">çevre yolu — 2. etap</text>
+        <text x="1010" y="520" transform="rotate(-8 1010 520)">{tr('yeni köprü?')}</text>
+        <text x="180" y="600">{tr('park alanı')}</text>
+        <text x="1240" y="640" fill="#c8452f">{tr('çevre yolu — 2. etap')}</text>
       </g>
       {/* Title block. */}
       <g transform="translate(1250 870)" stroke="#1f2a3c" strokeWidth="1.5" opacity="0.6">
         <rect width="320" height="100" fill="#fbf7ec" />
         <line x1="0" y1="34" x2="320" y2="34" />
         <line x1="190" y1="34" x2="190" y2="100" />
-        <text x="12" y="24" className="plan-text plan-title" fill="#1f2a3c" stroke="none">İMAR PLANI · REİS'S CITIES</text>
-        <text x="12" y="58" className="plan-text" fill="#1f2a3c" stroke="none">Pafta 1 / 1</text>
-        <text x="12" y="84" className="plan-text" fill="#1f2a3c" stroke="none">Çizen: Başkan</text>
-        <text x="202" y="58" className="plan-text" fill="#1f2a3c" stroke="none">Ölçek 1:5000</text>
-        <text x="202" y="84" className="plan-text" fill="#c8452f" stroke="none">TASLAK</text>
+        <text x="12" y="24" className="plan-text plan-title" fill="#1f2a3c" stroke="none">{tr("İMAR PLANI · REİS'S CITIES")}</text>
+        <text x="12" y="58" className="plan-text" fill="#1f2a3c" stroke="none">{tr('Pafta 1 / 1')}</text>
+        <text x="12" y="84" className="plan-text" fill="#1f2a3c" stroke="none">{tr('Çizen: Başkan')}</text>
+        <text x="202" y="58" className="plan-text" fill="#1f2a3c" stroke="none">{tr('Ölçek 1:5000')}</text>
+        <text x="202" y="84" className="plan-text" fill="#c8452f" stroke="none">{tr('TASLAK')}</text>
       </g>
     </svg>
   );

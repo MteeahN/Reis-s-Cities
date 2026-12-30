@@ -1,4 +1,5 @@
 import type { UtilityStats } from '../simulation/Utilities';
+import { tr } from '../../i18n';
 
 /**
  * Sales to the neighbouring towns: electricity, clean water and sewage
@@ -25,9 +26,9 @@ export interface ExportDef {
 }
 
 export const EXPORTS: readonly ExportDef[] = [
-  { kind: 'power', name: 'Elektrik', unit: 'kW', pricePerThousand: 8, max: 20000, step: 500 },
-  { kind: 'water', name: 'Temiz su', unit: 'm³', pricePerThousand: 20, max: 3000, step: 100 },
-  { kind: 'sewage', name: 'Atık su arıtma', unit: 'm³', pricePerThousand: 15, max: 3000, step: 100 },
+  { kind: 'power', name: tr('Elektrik'), unit: 'kW', pricePerThousand: 8, max: 20000, step: 500 },
+  { kind: 'water', name: tr('Temiz su'), unit: 'm³', pricePerThousand: 20, max: 3000, step: 100 },
+  { kind: 'sewage', name: tr('Atık su arıtma'), unit: 'm³', pricePerThousand: 15, max: 3000, step: 100 },
 ];
 
 export const exportDef = (k: ExportKind): ExportDef => EXPORTS.find((d) => d.kind === k)!;

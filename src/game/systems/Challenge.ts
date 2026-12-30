@@ -1,4 +1,5 @@
 import { starsFor, type ChallengeDef } from '../data/challenges';
+import { retranslateAll } from '../../i18n';
 
 const DAY = 1440;
 
@@ -60,7 +61,7 @@ export class ChallengeRun {
   }
 
   static restore(s: ChallengeSave): ChallengeRun {
-    const r = new ChallengeRun(s.def, s.startMinute);
+    const r = new ChallengeRun(retranslateAll(s.def), s.startMinute);
     r.best = s.best;
     r.value = s.value;
     r.finished = s.finished;

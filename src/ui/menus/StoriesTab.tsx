@@ -6,6 +6,7 @@ import { ARCH_STYLE_DEFS, ARCH_STYLES, type ArchStyle } from '../../game/data/st
 import { useGameStore } from '../../store/gameStore';
 import { storiesDone } from '../hud/StoryHud';
 import { MapThumb } from './MainMenu';
+import { LOCALE, tr } from '../../i18n';
 
 /** Stories (staged goals with a crossroads) and the career (titles that open styles). */
 export function StoriesTab() {
@@ -14,23 +15,23 @@ export function StoriesTab() {
   const [hard, setHard] = useState(false);
   const [style, setStyle] = useState<ArchStyle>('ottoman');
   const [map, setMap] = useState<MapKind>('river');
-  const [name, setName] = useState('Kariyer Şehri');
+  const [name, setName] = useState(tr('Kariyer Şehri'));
 
-  const base = { pendingLoad: null, currentSlot: null, screen: 'loading' as const, loading: { fraction: 0, label: 'Hazırlanıyor' }, error: null, newSandbox: false, newChallenge: null };
+  const base = { pendingLoad: null, currentSlot: null, screen: 'loading' as const, loading: { fraction: 0, label: tr('Hazırlanıyor') }, error: null, newSandbox: false, newChallenge: null };
   const startStory = (s: StoryDef) => set({ ...base, cityName: s.name, seedText: String(s.seed), newMap: s.map, newCover: s.cover, newStory: { def: s, hard }, newCareer: null });
-  const startCareer = () => set({ ...base, cityName: name.trim() || 'Kariyer Şehri', seedText: String(Math.floor(Math.random() * 999_999_999)), newMap: map, newCover: 'natural', newStory: null, newCareer: { mainStyle: style } });
+  const startCareer = () => set({ ...base, cityName: name.trim() || tr('Kariyer Şehri'), seedText: String(Math.floor(Math.random() * 999_999_999)), newMap: map, newCover: 'natural', newStory: null, newCareer: { mainStyle: style } });
 
   return (
     <div className="challenges-tab" data-testid="stories-tab">
-      <div className="story-level" role="group" aria-label="Zorluk">
+      <div className="story-level" role="group" aria-label={tr('Zorluk')}>
         <button type="button" className={`style-btn ${!hard ? 'active' : ''}`} onClick={() => setHard(false)} data-testid="story-easy">
-          Kolay
+          {tr('Kolay')}
         </button>
-        <button type="button" className={`style-btn ${hard ? 'active' : ''}`} onClick={() => setHard(true)} title={`Süreler %${Math.round(HARD.days * 100)}, ödenekler %${Math.round(HARD.reward * 100)}`} data-testid="story-hard">
-          Zor
+        <button type="button" className={`style-btn ${hard ? 'active' : ''}`} onClick={() => setHard(true)} title={tr`Süreler %${Math.round(HARD.days * 100)}, ödenekler %${Math.round(HARD.reward * 100)}`} data-testid="story-hard">
+          {tr('Zor')}
         </button>
       </div>
-      <h3>Hikâyeler</h3>
+      <h3>{tr('Hikâyeler')}</h3>
       <ul className="challenge-list">
         {STORIES.map((s) => (
           <li key={s.id} className="challenge-card" data-testid={`story-${s.id}`}>
@@ -38,7 +39,7 @@ export function StoriesTab() {
             <div className="challenge-text">
               <div className="challenge-title">
                 <strong>{s.name}</strong>
-                {done[s.id] && <span className="story-done">✓ {done[s.id] === 'hard' ? 'Zor' : 'Kolay'}</span>}
+                {done[s.id] && <span className="story-done">✓ {done[s.id] === 'hard' ? tr('Zor') : tr('Kolay')}</span>}
               </div>
               <p>{s.intro}</p>
               <small>
@@ -46,26 +47,26 @@ export function StoriesTab() {
                 {ruleLines(s.rules).map((r) => ` · ${r}`)}
               </small>
               <small className="challenge-goal-line">
-                {s.steps.map((st) => (isFork(st) ? `Yol ayrımı (${st.options.map((o) => o.label).join(' / ')})` : `${st.title}: ${metricValue(st.goal.metric, st.goal.target)}`)).join(' → ')}
+                {s.steps.map((st) => (isFork(st) ? tr`Yol ayrımı (${st.options.map((o) => o.label).join(' / ')})` : `${st.title}: ${metricValue(st.goal.metric, st.goal.target)}`)).join(' → ')}
               </small>
             </div>
             <button type="button" className="btn small primary" onClick={() => startStory(s)} data-testid={`story-${s.id}-start`}>
-              Başla
+              {tr('Başla')}
             </button>
           </li>
         ))}
       </ul>
-      <h3>Kariyer</h3>
+      <h3>{tr('Kariyer')}</h3>
       <div className="custom-challenge" data-testid="career-setup">
         <small>
-          Muhtarlıktan büyükşehir başkanlığına: {CAREER_TITLES.map((t) => `${t.name} (${t.min.toLocaleString('tr-TR')})`).join(' → ')}. Ana stilinizle başlarsınız; her terfide yeni stiller açılır.
+          {tr('Muhtarlıktan büyükşehir başkanlığına: ')}{CAREER_TITLES.map((t) => `${t.name} (${t.min.toLocaleString(LOCALE)})`).join(' → ')}{tr('. Ana stilinizle başlarsınız; her terfide yeni stiller açılır.')}
         </small>
         <label>
-          Şehir adı
+          {tr('Şehir adı')}
           <input value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
-          Harita
+          {tr('Harita')}
           <select value={map} onChange={(e) => setMap(e.target.value as MapKind)}>
             {MAPS.map((m) => (
               <option key={m.id} value={m.id}>{m.name}</option>
@@ -73,7 +74,7 @@ export function StoriesTab() {
           </select>
         </label>
         <label>
-          Ana stil
+          {tr('Ana stil')}
           <select value={style} onChange={(e) => setStyle(e.target.value as ArchStyle)} data-testid="career-style">
             {ARCH_STYLES.map((id) => (
               <option key={id} value={id}>{ARCH_STYLE_DEFS[id].name}</option>
@@ -81,7 +82,7 @@ export function StoriesTab() {
           </select>
         </label>
         <button type="button" className="btn full primary" onClick={startCareer} data-testid="career-start">
-          Kariyere başla
+          {tr('Kariyere başla')}
         </button>
       </div>
     </div>

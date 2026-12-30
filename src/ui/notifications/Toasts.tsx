@@ -1,4 +1,5 @@
 import { useGameStore } from '../../store/gameStore';
+import { tr } from '../../i18n';
 
 /** In-game toasts (with the pause banner); `menu` shows them above the menu screens. */
 export function Toasts({ menu = false }: { menu?: boolean }) {
@@ -9,7 +10,7 @@ export function Toasts({ menu = false }: { menu?: boolean }) {
     <div className={menu ? 'toasts menu-toasts' : 'toasts'} aria-live="polite">
       {paused && !menu && (
         <div className="pause-banner" data-testid="pause-banner">
-          DURAKLATILDI <span>Space ile devam</span>
+          {tr('DURAKLATILDI ')}<span>{tr('Space ile devam')}</span>
         </div>
       )}
       {toasts.map((t) => (

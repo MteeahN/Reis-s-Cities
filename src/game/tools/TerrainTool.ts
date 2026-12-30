@@ -4,6 +4,7 @@ import { MouseButton, type PointerInfo } from '../core/Input';
 import { TERRAIN_PRICE, type TerrainOp } from '../systems/City';
 import { RoadPreview } from './placement/RoadPreview';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 /** Brush radius (m) per size. */
 export const TERRAIN_BRUSH: Record<TerrainToolState['size'], number> = { XS: 6, S: 12, M: 24, L: 40, XL: 64 };
@@ -13,16 +14,16 @@ const RATE = 3;
 const TICKS = 8;
 
 const LABEL: Record<TerrainOp, string> = {
-  raise: 'Araziyi yükseltme',
-  lower: 'Araziyi alçaltma',
-  flatten: 'Araziyi düzleme',
-  smooth: 'Araziyi yumuşatma',
-  pond: 'Gölet kazma',
-  canal: 'Kanal kazma',
-  beach: 'Plaj yapma',
-  hill: 'Tepe yapma',
-  mountain: 'Dağ yapma',
-  erode: 'Erozyon',
+  raise: tr('Araziyi yükseltme'),
+  lower: tr('Araziyi alçaltma'),
+  flatten: tr('Araziyi düzleme'),
+  smooth: tr('Araziyi yumuşatma'),
+  pond: tr('Gölet kazma'),
+  canal: tr('Kanal kazma'),
+  beach: tr('Plaj yapma'),
+  hill: tr('Tepe yapma'),
+  mountain: tr('Dağ yapma'),
+  erode: tr('Erozyon'),
 };
 
 /**
@@ -77,7 +78,7 @@ export class TerrainTool implements Tool {
     const res = this.ctx.city.editTerrain(this.state.op, this.ground.x, this.ground.z, TERRAIN_BRUSH[this.state.size], amount, this.target);
     if (res.error && !this.warned) {
       this.warned = true;
-      this.ctx.events.emit('toast', { kind: res.error === 'Yetersiz bütçe' ? 'error' : 'warning', text: res.error });
+      this.ctx.events.emit('toast', { kind: res.error === tr('Yetersiz bütçe') ? 'error' : 'warning', text: res.error });
     }
   }
 

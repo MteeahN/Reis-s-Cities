@@ -2,6 +2,7 @@ import { getRoadType } from '../../data/roads';
 import { bezierLength, bezierPoint, polylineIntersections, sampleBezier, type P2, type QuadBezier } from '../../entities/road/curve';
 import type { RoadGraph } from '../../entities/road/RoadGraph';
 import { evaluatePath, MIN_EDGE_LENGTH, roadCost, weeklyMaintenance, type PlannerWorld } from './RoadPlanner';
+import { tr } from '../../../i18n';
 
 /** Road type of the ring: a two-lane one-way road. */
 export const ROUNDABOUT_TYPE = 'oneway2';
@@ -66,21 +67,21 @@ export function planRoundabout(graph: RoadGraph, nodeId: number, world: PlannerW
   const centre = node ? { x: node.x, z: node.z } : { x: 0, z: 0 };
   const empty: RoundaboutPlan = { nodeId, centre, radius: 0, arms: [], ring: [], outline: [], cost: 0, weeklyMaintenance: 0, valid: false, errors };
   if (!node) {
-    errors.push('Kavşak bulunamadı');
+    errors.push(tr('Kavşak bulunamadı'));
     return empty;
   }
   if (node.edges.length < 3) {
-    errors.push('Döner kavşak için en az 3 yol birleşmeli');
+    errors.push(tr('Döner kavşak için en az 3 yol birleşmeli'));
     return empty;
   }
   if (node.edges.length > 6) {
-    errors.push('Döner kavşağa en fazla 6 yol bağlanabilir');
+    errors.push(tr('Döner kavşağa en fazla 6 yol bağlanabilir'));
     return empty;
   }
   let widest = 0;
   for (const id of node.edges) {
     const t = getRoadType(graph.edges.get(id)!.typeId);
-    if (t.playerBuildable === false) errors.push('Şehir girişi değiştirilemez');
+    if (t.playerBuildable === false) errors.push(tr('Şehir girişi değiştirilemez'));
     widest = Math.max(widest, t.width);
   }
   const radius = Math.max(18, widest * 0.6 + type.width / 2 + 6);
@@ -98,7 +99,7 @@ export function planRoundabout(graph: RoadGraph, nodeId: number, world: PlannerW
     const p = bezierPoint(graph.curveOf(e), t);
     arms.push({ edgeId: id, t, fromA, point: p, angle: Math.atan2(p.z - centre.z, p.x - centre.x) });
   }
-  if (short) errors.push(`Kavşağa bağlanan yollar döner kavşak için çok kısa (en az ${Math.ceil(radius + MIN_EDGE_LENGTH)} m)`);
+  if (short) errors.push(tr`Kavşağa bağlanan yollar döner kavşak için çok kısa (en az ${Math.ceil(radius + MIN_EDGE_LENGTH)} m)`);
   if (errors.length) return { ...empty, radius, errors: [...new Set(errors)] };
 
   arms.sort((a, b) => a.angle - b.angle);
@@ -108,7 +109,7 @@ export function planRoundabout(graph: RoadGraph, nodeId: number, world: PlannerW
     const a = arms[i];
     const next = arms[(i + 1) % arms.length];
     const gap = (next.angle - a.angle + Math.PI * 2) % (Math.PI * 2) || Math.PI * 2;
-    if (gap < MIN_ARM_GAP) errors.push('Yollar kavşağa çok dar açıyla giriyor');
+    if (gap < MIN_ARM_GAP) errors.push(tr('Yollar kavşağa çok dar açıyla giriyor'));
     stops.push({ angle: a.angle, point: a.point });
     const extra = Math.ceil(gap / MAX_ARC) - 1;
     for (let k = 1; k <= extra; k++) {
@@ -150,10 +151,10 @@ export function planRoundabout(graph: RoadGraph, nodeId: number, world: PlannerW
       if (armIds.has(e.id)) continue;
       if (polylineIntersections(pts, sampleBezier(graph.curveOf(e), 2).points).length) crossing = true;
     }
-    if (bezierLength(q) < MIN_EDGE_LENGTH) errors.push('Yollar kavşağa çok dar açıyla giriyor');
+    if (bezierLength(q) < MIN_EDGE_LENGTH) errors.push(tr('Yollar kavşağa çok dar açıyla giriyor'));
   }
-  if (crossing) errors.push('Döner kavşak başka bir yolla kesişiyor');
-  if (cost > budget) errors.push('Yetersiz bütçe');
+  if (crossing) errors.push(tr('Döner kavşak başka bir yolla kesişiyor'));
+  if (cost > budget) errors.push(tr('Yetersiz bütçe'));
   const uniq = [...new Set(errors)];
   return { nodeId, centre, radius, arms, ring, outline, cost, weeklyMaintenance: maintenance, valid: uniq.length === 0, errors: uniq };
 }

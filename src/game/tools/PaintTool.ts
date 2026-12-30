@@ -4,6 +4,7 @@ import { MouseButton, type PointerInfo } from '../core/Input';
 import { getPaint } from '../data/decor';
 import { RoadPreview } from './placement/RoadPreview';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 /**
  * Ground paint: hold the left button and move to paint the ground with
@@ -49,7 +50,7 @@ export class PaintTool implements Tool {
     const res = this.ctx.city.paintGround(this.state.paint, this.ground.x, this.ground.z, this.state.radius);
     if (res.error && !this.warned) {
       this.warned = true;
-      this.ctx.events.emit('toast', { kind: res.error === 'Yetersiz bütçe' ? 'error' : 'warning', text: res.error });
+      this.ctx.events.emit('toast', { kind: res.error === tr('Yetersiz bütçe') ? 'error' : 'warning', text: res.error });
     }
   }
 
@@ -64,8 +65,8 @@ export class PaintTool implements Tool {
     this.ground = ground.clone();
     this.pressed = true;
     this.warned = false;
-    const name = this.state.paint ? (getPaint(this.state.paint)?.name ?? 'Kaplama') : 'Kaplama';
-    this.ctx.city.beginPaintStroke(this.state.paint ? `${name} döşeme` : 'Kaplamayı silme');
+    const name = this.state.paint ? (getPaint(this.state.paint)?.name ?? tr('Kaplama')) : tr('Kaplama');
+    this.ctx.city.beginPaintStroke(this.state.paint ? tr`${name} döşeme` : tr('Kaplamayı silme'));
     this.apply();
   }
 

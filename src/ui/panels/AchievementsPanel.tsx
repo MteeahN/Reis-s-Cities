@@ -1,6 +1,7 @@
 import { useGameStore } from '../../store/gameStore';
 import { formatGameDate, formatMoney } from '../../utils/format';
 import { Icon } from '../components/Icon';
+import { tr } from '../../i18n';
 
 export function AchievementsPanel() {
   const sandbox = useGameStore((s) => s.sandbox);
@@ -19,16 +20,16 @@ export function AchievementsPanel() {
     <div className="panel popover achievements-panel" data-testid="achievements-panel">
       <div className="panel-header">
         <h3>
-          <Icon name="trophy" size={16} /> Görevler
+          <Icon name="trophy" size={16} />{tr(' Görevler')}
         </h3>
         <span className="muted small" data-testid="achievements-count">
           {earned} / {list.length}
         </span>
-        <button className="icon-btn small" onClick={() => set({ popup: null })} title="Kapat">
+        <button className="icon-btn small" onClick={() => set({ popup: null })} title={tr('Kapat')}>
           <Icon name="close" size={14} />
         </button>
       </div>
-      {sandbox && <p className="hint" data-testid="achievements-sandbox">Yaratıcı modda görevler tamamlanmaz ve ödül verilmez; ilerleme yalnızca gösterilir.</p>}
+      {sandbox && <p className="hint" data-testid="achievements-sandbox">{tr('Yaratıcı modda görevler tamamlanmaz ve ödül verilmez; ilerleme yalnızca gösterilir.')}</p>}
       <div className="bar">
         <span className="fill-green" style={{ width: `${list.length ? (earned / list.length) * 100 : 0}%` }} />
       </div>
@@ -43,15 +44,15 @@ export function AchievementsPanel() {
               <div className="achievement-text">
                 <div className="achievement-title">{a.title}</div>
                 <div className="achievement-desc">{a.description}</div>
-                <div className="achievement-reward">Ödül: {formatMoney(a.reward)} · +{a.xp} XP</div>
+                <div className="achievement-reward">{tr('Ödül: ')}{formatMoney(a.reward)} · +{a.xp} XP</div>
                 {done ? (
-                  <div className="achievement-when">Kazanıldı: {formatGameDate(a.earnedAt!).date}</div>
+                  <div className="achievement-when">{tr('Kazanıldı: ')}{formatGameDate(a.earnedAt!).date}</div>
                 ) : (
                   <div className="achievement-progress">
                     <div className="bar thin">
                       <span className="fill-blue" style={{ width: `${a.progress * 100}%` }} />
                     </div>
-                    <span>%{Math.floor(a.progress * 100)}</span>
+                    <span>{tr`%${Math.floor(a.progress * 100)}`}</span>
                   </div>
                 )}
               </div>

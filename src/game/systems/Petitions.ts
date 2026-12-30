@@ -8,6 +8,8 @@
  * happiness factor for every household ("Belediyeye güven").
  */
 
+import { retranslate, tr } from '../../i18n';
+
 export type PetitionNeed = 'police' | 'fire' | 'health' | 'education' | 'bus';
 export type PetitionState = 'open' | 'promised' | 'kept' | 'broken' | 'refused' | 'expired';
 
@@ -71,14 +73,14 @@ export const TRUST_HAPPINESS = 0.3;
 const KEEP_HISTORY = 12;
 
 const NAMES = ['Ayşe', 'Mehmet', 'Fatma', 'Ali', 'Zeynep', 'Mustafa', 'Elif', 'Hasan', 'Emine', 'Hüseyin', 'Selin', 'Burak', 'Derya', 'Kemal', 'Hatice', 'Murat'];
-const ROLES = ['Komşu', 'Esnaf', 'Öğretmen', 'Emekli', 'Muhtar', 'Öğrenci', 'Hemşire', 'Şoför'];
+const ROLES = [tr('Komşu'), tr('Esnaf'), tr('Öğretmen'), tr('Emekli'), tr('Muhtar'), tr('Öğrenci'), tr('Hemşire'), tr('Şoför')];
 
 export const NEED_TEXT: Record<PetitionNeed, { ask: string; texts: string[] }> = {
-  police: { ask: 'evimizin yakınında polis karakolu', texts: ['Gece sokağımızda kimse yok, polis çağırınca çok geç geliyor. Yakına bir karakol istiyoruz.', 'Mahallede hırsızlık arttı. Bir karakol olsa içimiz rahat eder.'] },
-  fire: { ask: 'evimizin yakınında itfaiye', texts: ['Yangın çıksa itfaiye bize yetişemez. Yakına bir istasyon şart.', 'Geçen hafta bacadan duman çıktı, itfaiyenin buraya ulaşması uzun sürüyor.'] },
-  health: { ask: 'evimizin yakınında sağlık ocağı ya da hastane', texts: ['Çocuk hastalanınca şehrin öbür ucuna gidiyoruz. Yakına bir sağlık ocağı lazım.', 'Yaşlılarımız doktora ulaşamıyor. Mahalleye bir klinik açılsın.'] },
-  education: { ask: 'evimizin yakınında okul', texts: ['Çocuklar okula çok uzak, sabahları yollardalar. Mahalleye bir okul istiyoruz.', 'Okul yakında olsa çocuklar yürüyerek gider. Lütfen bir okul açın.'] },
-  bus: { ask: 'evimize yürüme mesafesinde otobüs durağı ve hat', texts: ['Arabası olmayan komşular işe gidemiyor. Sokağımıza bir otobüs hattı gelsin.', 'En yakın otobüs durağı çok uzak. Yakına durak ve hat istiyoruz.'] },
+  police: { ask: tr('evimizin yakınında polis karakolu'), texts: [tr('Gece sokağımızda kimse yok, polis çağırınca çok geç geliyor. Yakına bir karakol istiyoruz.'), tr('Mahallede hırsızlık arttı. Bir karakol olsa içimiz rahat eder.')] },
+  fire: { ask: tr('evimizin yakınında itfaiye'), texts: [tr('Yangın çıksa itfaiye bize yetişemez. Yakına bir istasyon şart.'), tr('Geçen hafta bacadan duman çıktı, itfaiyenin buraya ulaşması uzun sürüyor.')] },
+  health: { ask: tr('evimizin yakınında sağlık ocağı ya da hastane'), texts: [tr('Çocuk hastalanınca şehrin öbür ucuna gidiyoruz. Yakına bir sağlık ocağı lazım.'), tr('Yaşlılarımız doktora ulaşamıyor. Mahalleye bir klinik açılsın.')] },
+  education: { ask: tr('evimizin yakınında okul'), texts: [tr('Çocuklar okula çok uzak, sabahları yollardalar. Mahalleye bir okul istiyoruz.'), tr('Okul yakında olsa çocuklar yürüyerek gider. Lütfen bir okul açın.')] },
+  bus: { ask: tr('evimize yürüme mesafesinde otobüs durağı ve hat'), texts: [tr('Arabası olmayan komşular işe gidemiyor. Sokağımıza bir otobüs hattı gelsin.'), tr('En yakın otobüs durağı çok uzak. Yakına durak ve hat istiyoruz.')] },
 };
 
 /** Small deterministic hash → [0, 1). */
@@ -229,7 +231,9 @@ export class Petitions {
       const states: PetitionState[] = ['open', 'promised', 'kept', 'broken', 'refused', 'expired'];
       for (const p of Array.isArray(d.list) ? d.list : []) {
         if (!p || !(p.need in NEED_TEXT) || !states.includes(p.state) || !Number.isFinite(p.deadline)) continue;
-        this.list.push({ ...p });
+        // ("Emekli Emine": the role is translated, the name is not)
+        const at = String(p.author).lastIndexOf(' ');
+        this.list.push({ ...p, text: retranslate(p.text), author: retranslate(p.author.slice(0, at)) + p.author.slice(at) });
       }
       this.trust = Math.max(-TRUST_LIMIT, Math.min(TRUST_LIMIT, Number(d.trust) || 0));
       this.nextId = Math.max(Number(d.nextId) || 1, ...this.list.map((p) => p.id + 1), 1);

@@ -3,10 +3,11 @@ import { getGame } from '../../store/gameBridge';
 import { useGameStore } from '../../store/gameStore';
 import { Icon } from '../components/Icon';
 import { PetitionSummary } from './PetitionCard';
+import { tr } from '../../i18n';
 
-const LEVEL: Record<AdviceLevel, string> = { high: 'Acil', medium: 'Önemli', low: 'Öneri' };
+const LEVEL: Record<AdviceLevel, string> = { high: tr('Acil'), medium: tr('Önemli'), low: tr('Öneri') };
 const TOOL_LABEL: Record<string, string> = {
-  power: 'Elektrik', water: 'Su', services: 'Hizmetler', zone: 'Bölgeleme', traffic: 'Trafik', select: 'Seç',
+  power: tr('Elektrik'), water: tr('Su'), services: tr('Hizmetler'), zone: tr('Bölgeleme'), traffic: tr('Trafik'), select: tr('Seç'),
 };
 
 /** Advisors: what the city needs, from the simulation's own numbers, with the tool that fixes it. */
@@ -19,16 +20,16 @@ export function AdvisorsPanel() {
     <div className="panel popover advisors-panel" data-testid="advisors-panel">
       <div className="panel-header">
         <h3>
-          <Icon name="advisor" size={16} /> Danışmanlar
+          <Icon name="advisor" size={16} />{tr(' Danışmanlar')}
         </h3>
-        <span className="muted small">{advice.length} konu</span>
-        <button className="icon-btn small" onClick={() => set({ popup: null })} title="Kapat">
+        <span className="muted small">{advice.length}{tr(' konu')}</span>
+        <button className="icon-btn small" onClick={() => set({ popup: null })} title={tr('Kapat')}>
           <Icon name="close" size={14} />
         </button>
       </div>
       <PetitionSummary />
       {advice.length === 0 ? (
-        <p className="hint" data-testid="advisors-empty">Danışmanların şu an bir uyarısı yok: altyapı, hizmetler, iş, bütçe ve trafik yolunda.</p>
+        <p className="hint" data-testid="advisors-empty">{tr('Danışmanların şu an bir uyarısı yok: altyapı, hizmetler, iş, bütçe ve trafik yolunda.')}</p>
       ) : (
         <ul className="advice-list">
           {advice.map((a) => (
@@ -50,7 +51,7 @@ export function AdvisorsPanel() {
                     }}
                     data-testid="advice-tool"
                   >
-                    {TOOL_LABEL[a.tool] ?? 'Aracı aç'} aracını aç
+                    {TOOL_LABEL[a.tool] ? tr`${TOOL_LABEL[a.tool]} aracını aç` : tr('Aracı aç')}
                   </button>
                 )}
               </div>

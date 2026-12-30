@@ -1,3 +1,5 @@
+import { tr } from '../../i18n';
+
 /**
  * Ready-made maps for a new city: each is a way of shaping the land (rivers,
  * lakes, sea, hills) that the terrain generator follows; the seed still varies
@@ -24,19 +26,19 @@ export interface MapDef {
 }
 
 export const MAPS: readonly MapDef[] = [
-  { id: 'river', name: 'Nehir vadisi', description: 'Ortadan kıvrılarak geçen bir nehir, kıyısında bir göl, kenarlarda tepeler.', tags: ['Nehir', 'Göl', 'Dengeli'], river: 'normal', lakes: 1, sea: 'none', hills: 1, plains: 1 },
-  { id: 'plains', name: 'Geniş ova', description: 'Düz ve geniş bir ova, tek bir göl. Büyük şehir için en kolay arazi.', tags: ['Düz', 'Göl', 'Kolay'], river: 'none', lakes: 1, sea: 'none', hills: 0.35, plains: 1.6 },
-  { id: 'lakes', name: 'Göller diyarı', description: 'Nehir yok; ova boyunca serpilmiş dört göl. Kıyılar değerli, yollar dolambaçlı.', tags: ['Göller', 'Orta'], river: 'none', lakes: 4, sea: 'none', hills: 0.8, plains: 1.1 },
-  { id: 'coast', name: 'Sahil', description: 'Bir yanı deniz: uzun bir kıyı şeridi ve denize dökülen nehir.', tags: ['Deniz', 'Nehir', 'Kıyı'], river: 'normal', lakes: 0, sea: 'coast', hills: 0.9, plains: 1 },
-  { id: 'bay', name: 'Körfez', description: 'Denizin karaya sokulduğu derin bir körfez; şehir onun çevresinde kurulur.', tags: ['Deniz', 'Körfez', 'Zor'], river: 'normal', lakes: 0, sea: 'bay', hills: 1, plains: 1 },
-  { id: 'delta', name: 'Delta', description: 'Denize varmadan ikiye ayrılan nehir; kollarının arasında alçak bir ada.', tags: ['Deniz', 'İki kol', 'Köprü'], river: 'delta', lakes: 0, sea: 'coast', hills: 0.6, plains: 1.2 },
-  { id: 'highlands', name: 'Yayla', description: 'Yüksek tepelerle çevrili bir düzlük ve ince bir dere. Eğimli, zorlu arazi.', tags: ['Tepeler', 'Dere', 'Zor'], river: 'narrow', lakes: 1, sea: 'none', hills: 1.25, plains: 1 },
+  { id: 'river', name: tr('Nehir vadisi'), description: tr('Ortadan kıvrılarak geçen bir nehir, kıyısında bir göl, kenarlarda tepeler.'), tags: [tr('Nehir'), tr('Göl'), tr('Dengeli')], river: 'normal', lakes: 1, sea: 'none', hills: 1, plains: 1 },
+  { id: 'plains', name: tr('Geniş ova'), description: tr('Düz ve geniş bir ova, tek bir göl. Büyük şehir için en kolay arazi.'), tags: [tr('Düz'), tr('Göl'), tr('Kolay')], river: 'none', lakes: 1, sea: 'none', hills: 0.35, plains: 1.6 },
+  { id: 'lakes', name: tr('Göller diyarı'), description: tr('Nehir yok; ova boyunca serpilmiş dört göl. Kıyılar değerli, yollar dolambaçlı.'), tags: [tr('Göller'), tr('Orta')], river: 'none', lakes: 4, sea: 'none', hills: 0.8, plains: 1.1 },
+  { id: 'coast', name: tr('Sahil'), description: tr('Bir yanı deniz: uzun bir kıyı şeridi ve denize dökülen nehir.'), tags: [tr('Deniz'), tr('Nehir'), tr('Kıyı')], river: 'normal', lakes: 0, sea: 'coast', hills: 0.9, plains: 1 },
+  { id: 'bay', name: tr('Körfez'), description: tr('Denizin karaya sokulduğu derin bir körfez; şehir onun çevresinde kurulur.'), tags: [tr('Deniz'), tr('Körfez'), tr('Zor')], river: 'normal', lakes: 0, sea: 'bay', hills: 1, plains: 1 },
+  { id: 'delta', name: 'Delta', description: tr('Denize varmadan ikiye ayrılan nehir; kollarının arasında alçak bir ada.'), tags: [tr('Deniz'), tr('İki kol'), tr('Köprü')], river: 'delta', lakes: 0, sea: 'coast', hills: 0.6, plains: 1.2 },
+  { id: 'highlands', name: tr('Yayla'), description: tr('Yüksek tepelerle çevrili bir düzlük ve ince bir dere. Eğimli, zorlu arazi.'), tags: [tr('Tepeler'), tr('Dere'), tr('Zor')], river: 'narrow', lakes: 1, sea: 'none', hills: 1.25, plains: 1 },
 ];
 
 export const COVERS: readonly { id: CoverKind; name: string; description: string }[] = [
-  { id: 'natural', name: 'doğal çayır ve korular', description: 'Çayırlar, kenarlarda ormanlar, tek tük ağaçlar' },
-  { id: 'clear', name: 'boş tarla', description: 'Harita içinde ağaç yok: hemen kurmaya hazır' },
-  { id: 'forest', name: 'sık orman', description: 'Her yer ağaçlık; yol ve bina açtıkça temizlenir' },
+  { id: 'natural', name: tr('doğal çayır ve korular'), description: tr('Çayırlar, kenarlarda ormanlar, tek tük ağaçlar') },
+  { id: 'clear', name: tr('boş tarla'), description: tr('Harita içinde ağaç yok: hemen kurmaya hazır') },
+  { id: 'forest', name: tr('sık orman'), description: tr('Her yer ağaçlık; yol ve bina açtıkça temizlenir') },
 ];
 
 export const getMap = (id: string | undefined): MapDef => MAPS.find((m) => m.id === id) ?? MAPS[0];

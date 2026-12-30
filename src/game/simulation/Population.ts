@@ -4,8 +4,10 @@
  * education cohorts (fractional counts). City statistics are aggregates.
  */
 
-export const AGE_GROUPS = ['Çocuk', 'Genç', 'Yetişkin', 'Yaşlı'] as const;
-export const EDUCATION_LEVELS = ['Eğitimsiz', 'Temel', 'Yüksek'] as const;
+import { tr } from '../../i18n';
+
+export const AGE_GROUPS = [tr('Çocuk'), tr('Genç'), tr('Yetişkin'), tr('Yaşlı')] as const;
+export const EDUCATION_LEVELS = [tr('Eğitimsiz'), tr('Temel'), tr('Yüksek')] as const;
 
 export interface Household {
   buildingId: number;

@@ -5,6 +5,7 @@ import { getProp, PROPS } from '../data/decor';
 import { partsGeometry } from '../entities/building/BuildingModels';
 import { rowSpots, scatterSpots, withMirror, type Spot } from './placement/propLayout';
 import type { Tool, ToolContext } from './Tool';
+import { LOCALE, tr } from '../../i18n';
 
 /** Rotation step (degrees) for R. */
 const ROT_STEP = 45;
@@ -112,7 +113,7 @@ export class DecorTool implements Tool {
     });
     for (let n = spots.length; n < this.ghosts.length; n++) this.ghosts[n].visible = false;
     this.drawAxis();
-    this.state = { ...this.state, error: awaitingLine ? 'Ayna çizgisini koymak için tıklayın' : error };
+    this.state = { ...this.state, error: awaitingLine ? tr('Ayna çizgisini koymak için tıklayın') : error };
     this.ctx.events.emit('decorTool', { ...this.state });
   }
 
@@ -153,7 +154,7 @@ export class DecorTool implements Tool {
     // Shift+click, or the first click with the mirror on: put the mirror line here.
     if (this.state.mirror !== 'none' && (this.state.mirrorAt === null || p.shift)) {
       this.state = { ...this.state, mirrorAt: this.state.mirror === 'x' ? ground.z : ground.x };
-      this.ctx.events.emit('toast', { kind: 'info', text: 'Ayna çizgisi kondu (Shift+tık ile taşıyın)' });
+      this.ctx.events.emit('toast', { kind: 'info', text: tr('Ayna çizgisi kondu (Shift+tık ile taşıyın)') });
       this.refresh();
       return;
     }
@@ -164,8 +165,8 @@ export class DecorTool implements Tool {
     const def = getProp(this.state.defId);
     const res = this.ctx.city.placeProps(def.id, spots);
     if (res.placed > 0) this.ctx.events.emit('sfx', 'place');
-    if (res.placed === 0) this.ctx.events.emit('toast', { kind: 'error', text: res.error ?? 'Buraya konamaz' });
-    else if (res.skipped > 0) this.ctx.events.emit('toast', { kind: 'info', text: `${res.placed} ${def.name.toLocaleLowerCase('tr-TR')} kondu, ${res.skipped} yer uygun değildi` });
+    if (res.placed === 0) this.ctx.events.emit('toast', { kind: 'error', text: res.error ?? tr('Buraya konamaz') });
+    else if (res.skipped > 0) this.ctx.events.emit('toast', { kind: 'info', text: tr`${res.placed} ${def.name.toLocaleLowerCase(LOCALE)} kondu, ${res.skipped} yer uygun değildi` });
     this.refresh();
   }
 

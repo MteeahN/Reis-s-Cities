@@ -1,3 +1,5 @@
+import { tr } from '../../i18n';
+
 /**
  * Data-driven road catalogue. Adding a road type means adding an entry here —
  * the road tool, planner, renderer (lane markings) and UI all read this table.
@@ -51,27 +53,27 @@ export interface RoadTypeDef {
 /** What a road is paved with (chosen in the road tool; each road keeps its own). */
 export type RoadSurface = 'asphalt' | 'cobble' | 'brick' | 'concrete';
 export const ROAD_SURFACES: { id: RoadSurface; name: string }[] = [
-  { id: 'asphalt', name: 'Asfalt' },
-  { id: 'cobble', name: 'Parke taşı' },
-  { id: 'brick', name: 'Tuğla' },
-  { id: 'concrete', name: 'Beton' },
+  { id: 'asphalt', name: tr('Asfalt') },
+  { id: 'cobble', name: tr('Parke taşı') },
+  { id: 'brick', name: tr('Tuğla') },
+  { id: 'concrete', name: tr('Beton') },
 ];
 export const isRoadSurface = (v: unknown): v is RoadSurface => ROAD_SURFACES.some((s) => s.id === v);
 
 export type RoadCategory = 'street' | 'curbside' | 'wide' | 'highway';
 
 export const ROAD_CATEGORIES: { id: RoadCategory; name: string }[] = [
-  { id: 'street', name: 'Sokaklar' },
-  { id: 'curbside', name: 'Cadde kenarı' },
-  { id: 'wide', name: 'Geniş yollar' },
-  { id: 'highway', name: 'Otoyol' },
+  { id: 'street', name: tr('Sokaklar') },
+  { id: 'curbside', name: tr('Cadde kenarı') },
+  { id: 'wide', name: tr('Geniş yollar') },
+  { id: 'highway', name: tr('Otoyol') },
 ];
 
 export const ROAD_TYPES: readonly RoadTypeDef[] = [
   {
     id: 'street',
-    name: 'Mahalle Yolu',
-    description: 'İki şeritli dar konut sokağı. Düşük kapasite, ucuz bakım.',
+    name: tr('Mahalle Yolu'),
+    description: tr('İki şeritli dar konut sokağı. Düşük kapasite, ucuz bakım.'),
     lanes: 2,
     oneWay: false,
     width: 8,
@@ -93,8 +95,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'city',
-    name: 'Şehir Yolu',
-    description: 'Çift yönlü, kaldırımlı şehir yolu. Köprü olarak suyu geçebilir.',
+    name: tr('Şehir Yolu'),
+    description: tr('Çift yönlü, kaldırımlı şehir yolu. Köprü olarak suyu geçebilir.'),
     lanes: 2,
     oneWay: false,
     width: 12,
@@ -116,8 +118,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'avenue',
-    name: 'Ana Cadde',
-    description: 'Dört şeritli geniş cadde. Yüksek kapasiteli ana arter.',
+    name: tr('Ana Cadde'),
+    description: tr('Dört şeritli geniş cadde. Yüksek kapasiteli ana arter.'),
     lanes: 4,
     oneWay: false,
     width: 16,
@@ -139,8 +141,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'boulevard',
-    name: 'Bulvar',
-    description: 'Orta refüjlü altı şeritli bulvar. Arazi değerini artırır.',
+    name: tr('Bulvar'),
+    description: tr('Orta refüjlü altı şeritli bulvar. Arazi değerini artırır.'),
     lanes: 6,
     oneWay: false,
     width: 24,
@@ -162,8 +164,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'highway',
-    name: 'Otoyol',
-    description: 'Tek yönlü, hızlı yol. Bölgeleme yapılamaz.',
+    name: tr('Otoyol'),
+    description: tr('Tek yönlü, hızlı yol. Bölgeleme yapılamaz.'),
     lanes: 3,
     oneWay: true,
     width: 16,
@@ -186,8 +188,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   // New types go at the end: the list order sets each type's small render lift.
   {
     id: 'oneway1',
-    name: 'Tek Yön Sokak',
-    description: 'Tek şeritli, tek yönlü dar sokak. Kavşaklarda daha az çakışma; çift yöne çevrilemez.',
+    name: tr('Tek Yön Sokak'),
+    description: tr('Tek şeritli, tek yönlü dar sokak. Kavşaklarda daha az çakışma; çift yöne çevrilemez.'),
     lanes: 1,
     oneWay: true,
     width: 7,
@@ -209,8 +211,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'oneway2',
-    name: 'Tek Yön Cadde',
-    description: 'İki şeritli, tek yönlü cadde. Aynı genişlikte çift yönlü yoldan daha yüksek akış.',
+    name: tr('Tek Yön Cadde'),
+    description: tr('İki şeritli, tek yönlü cadde. Aynı genişlikte çift yönlü yoldan daha yüksek akış.'),
     lanes: 2,
     oneWay: true,
     width: 10,
@@ -232,8 +234,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'parking_street',
-    name: 'Otoparklı Sokak',
-    description: 'İki şeritli sokak; iki yanında araç park şeridi. Park eden araçlar kaldırım boyunca dizilir.',
+    name: tr('Otoparklı Sokak'),
+    description: tr('İki şeritli sokak; iki yanında araç park şeridi. Park eden araçlar kaldırım boyunca dizilir.'),
     lanes: 2,
     oneWay: false,
     width: 14,
@@ -256,8 +258,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'tree_street',
-    name: 'Ağaçlı Sokak',
-    description: 'Geniş kaldırımlarında ağaç dizileri olan sakin konut sokağı. Gölgeli, yürünebilir.',
+    name: tr('Ağaçlı Sokak'),
+    description: tr('Geniş kaldırımlarında ağaç dizileri olan sakin konut sokağı. Gölgeli, yürünebilir.'),
     lanes: 2,
     oneWay: false,
     width: 12,
@@ -280,8 +282,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'wide_walk',
-    name: 'Geniş Kaldırımlı Sokak',
-    description: 'Her iki yanında 4 m kaldırım; yayalara bol yer, dükkân önleri için uygun.',
+    name: tr('Geniş Kaldırımlı Sokak'),
+    description: tr('Her iki yanında 4 m kaldırım; yayalara bol yer, dükkân önleri için uygun.'),
     lanes: 2,
     oneWay: false,
     width: 14,
@@ -303,8 +305,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'main_street',
-    name: 'Çarşı Caddesi',
-    description: 'Park şeritli, ağaçlı ve geniş kaldırımlı çarşı caddesi. Mahallenin kalbi.',
+    name: tr('Çarşı Caddesi'),
+    description: tr('Park şeritli, ağaçlı ve geniş kaldırımlı çarşı caddesi. Mahallenin kalbi.'),
     lanes: 2,
     oneWay: false,
     width: 18,
@@ -328,8 +330,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'parking_avenue',
-    name: 'Otoparklı Cadde',
-    description: 'Dört şeritli cadde; iki yanında park şeridi.',
+    name: tr('Otoparklı Cadde'),
+    description: tr('Dört şeritli cadde; iki yanında park şeridi.'),
     lanes: 4,
     oneWay: false,
     width: 22,
@@ -352,8 +354,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'tree_avenue',
-    name: 'Ağaçlı Bulvar',
-    description: 'Ortası ağaçlı refüjlü, kaldırımları ağaç dizili dört şeritli bulvar.',
+    name: tr('Ağaçlı Bulvar'),
+    description: tr('Ortası ağaçlı refüjlü, kaldırımları ağaç dizili dört şeritli bulvar.'),
     lanes: 4,
     oneWay: false,
     width: 26,
@@ -376,8 +378,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'pedestrian',
-    name: 'Yaya Yolu',
-    description: 'Baştan başa taş döşeli, araç girmeyen yol. İnsanlar yürür; araçlar bu yoldan geçmez, binalar araç için yakındaki başka bir yola bağlanır.',
+    name: tr('Yaya Yolu'),
+    description: tr('Baştan başa taş döşeli, araç girmeyen yol. İnsanlar yürür; araçlar bu yoldan geçmez, binalar araç için yakındaki başka bir yola bağlanır.'),
     lanes: 1,
     oneWay: false,
     width: 5,
@@ -400,8 +402,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'footpath',
-    name: 'Patika',
-    description: 'Üç metrelik dar yaya yolu: bina aralarından, parklardan geçen kestirme. Araç girmez, yanında imar açılmaz; insanlar üzerinden yürür.',
+    name: tr('Patika'),
+    description: tr('Üç metrelik dar yaya yolu: bina aralarından, parklardan geçen kestirme. Araç girmez, yanında imar açılmaz; insanlar üzerinden yürür.'),
     lanes: 1,
     oneWay: false,
     width: 3,
@@ -424,8 +426,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'tree_lane',
-    name: 'Ağaçlı Refüjlü Sokak',
-    description: 'Ortasında ağaçlı dar bir refüj olan çift yönlü sokak: her yönde bir şerit, sakin ve yeşil.',
+    name: tr('Ağaçlı Refüjlü Sokak'),
+    description: tr('Ortasında ağaçlı dar bir refüj olan çift yönlü sokak: her yönde bir şerit, sakin ve yeşil.'),
     lanes: 2,
     oneWay: false,
     width: 13,
@@ -447,8 +449,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'green_avenue',
-    name: 'Çimli Refüjlü Cadde',
-    description: 'Dört şeritli, ortası çimli refüjle ayrılmış cadde: karşı yönler birbirine karışmaz, karşıya geçen yaya refüjde bekleyebilir.',
+    name: tr('Çimli Refüjlü Cadde'),
+    description: tr('Dört şeritli, ortası çimli refüjle ayrılmış cadde: karşı yönler birbirine karışmaz, karşıya geçen yaya refüjde bekleyebilir.'),
     lanes: 4,
     oneWay: false,
     width: 20,
@@ -471,8 +473,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'ramp',
-    name: 'Rampa',
-    description: 'Otoyola giriş ve çıkış için tek şeritli tek yön bağlantı. Kavşak kurmadan otoyolu şehir yollarına bağlar.',
+    name: tr('Rampa'),
+    description: tr('Otoyola giriş ve çıkış için tek şeritli tek yön bağlantı. Kavşak kurmadan otoyolu şehir yollarına bağlar.'),
     lanes: 1,
     oneWay: true,
     width: 7,
@@ -494,8 +496,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'intercity',
-    name: 'Şehirlerarası Yol',
-    description: 'Haritanın kenarından şehre gelen giriş yolu. Göçmenler, ziyaretçiler ve yük kamyonları bu yoldan gelir.',
+    name: tr('Şehirlerarası Yol'),
+    description: tr('Haritanın kenarından şehre gelen giriş yolu. Göçmenler, ziyaretçiler ve yük kamyonları bu yoldan gelir.'),
     lanes: 4,
     oneWay: false,
     width: 18,
@@ -518,8 +520,8 @@ export const ROAD_TYPES: readonly RoadTypeDef[] = [
   },
   {
     id: 'citylink',
-    name: 'Şehir Giriş Bulvarı',
-    description: 'Şehirlerarası yolun kavşağından şehre giren, şehrin en geniş yolu: altı şerit, ortası ağaçlı refüj, geniş kaldırımlar. Oyunla birlikte gelir; ilk sokaklar buradan başlar.',
+    name: tr('Şehir Giriş Bulvarı'),
+    description: tr('Şehirlerarası yolun kavşağından şehre giren, şehrin en geniş yolu: altı şerit, ortası ağaçlı refüj, geniş kaldırımlar. Oyunla birlikte gelir; ilk sokaklar buradan başlar.'),
     lanes: 6,
     oneWay: false,
     width: 32,

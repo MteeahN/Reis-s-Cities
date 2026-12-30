@@ -1,5 +1,6 @@
 import { CELL_SIZE, GRID_CELLS } from '../../core/config';
 import type { BuildingDef } from '../../data/buildings';
+import { tr } from '../../../i18n';
 
 /** Rotation in quarter turns. 0 → front faces +z, 1 → +x, 2 → −z, 3 → −x. */
 export type Rotation = 0 | 1 | 2 | 3;
@@ -157,16 +158,16 @@ export function planBuilding(
   }
   const roadAccess = !outOfBounds && hasRoadAccess(i, j, w, d, rot, world);
 
-  if (outOfBounds) errors.push('Harita sınırlarının dışında');
-  if (locked) errors.push('Satın alınmamış arazi');
-  if (water) errors.push('Su üzerine inşa edilemez');
-  if (road) errors.push('Yolun üzerine inşa edilemez');
-  if (building) errors.push('Başka bir binayla çakışıyor');
-  if (baseY - minY > MAX_FOUNDATION_DROP) errors.push('Arazi çok eğimli');
-  if (!roadAccess) errors.push('Ön cephe bir yola bakmalı (R ile döndürün)');
-  if (def.utility?.requiresShore && !outOfBounds && !touchesWater(i, j, w, d, world)) errors.push('Nehir veya göl kıyısına kurulmalı');
-  if (def.unique && existingOfType > 0) errors.push(`${def.name} zaten inşa edildi`);
-  if (def.cost > budget) errors.push('Yetersiz bütçe');
+  if (outOfBounds) errors.push(tr('Harita sınırlarının dışında'));
+  if (locked) errors.push(tr('Satın alınmamış arazi'));
+  if (water) errors.push(tr('Su üzerine inşa edilemez'));
+  if (road) errors.push(tr('Yolun üzerine inşa edilemez'));
+  if (building) errors.push(tr('Başka bir binayla çakışıyor'));
+  if (baseY - minY > MAX_FOUNDATION_DROP) errors.push(tr('Arazi çok eğimli'));
+  if (!roadAccess) errors.push(tr('Ön cephe bir yola bakmalı (R ile döndürün)'));
+  if (def.utility?.requiresShore && !outOfBounds && !touchesWater(i, j, w, d, world)) errors.push(tr('Nehir veya göl kıyısına kurulmalı'));
+  if (def.unique && existingOfType > 0) errors.push(tr`${def.name} zaten inşa edildi`);
+  if (def.cost > budget) errors.push(tr('Yetersiz bütçe'));
 
   return {
     defId: def.id,

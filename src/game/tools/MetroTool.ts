@@ -3,6 +3,7 @@ import type { MetroToolState } from '../core/events';
 import { MouseButton, type PointerInfo } from '../core/Input';
 import { METRO_STATION_ID } from '../simulation/Metro';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 /**
  * Metro lines: click metro stations in the order the trains should run, then
@@ -68,7 +69,7 @@ export class MetroTool implements Tool {
       this.ctx.events.emit('toast', { kind: 'error', text: res.error });
       return;
     }
-    this.ctx.events.emit('toast', { kind: 'success', text: `Metro hattı açıldı (${this.state.picked.length} istasyon)` });
+    this.ctx.events.emit('toast', { kind: 'success', text: tr`Metro hattı açıldı (${this.state.picked.length} istasyon)` });
     this.ctx.events.emit('sfx', 'place');
     this.state = { ...this.state, picked: [] };
     this.ctx.onMetroChange?.();
@@ -95,11 +96,11 @@ export class MetroTool implements Tool {
     const id = this.ctx.city.buildingAtWorld(ground.x, ground.z);
     const b = id ? this.ctx.city.buildings.items.get(id) : undefined;
     if (!b || b.defId !== METRO_STATION_ID) {
-      this.ctx.events.emit('toast', { kind: 'warning', text: 'Bir metro istasyonuna tıklayın (Hizmetler → Ulaşım)' });
+      this.ctx.events.emit('toast', { kind: 'warning', text: tr('Bir metro istasyonuna tıklayın (Hizmetler → Ulaşım)') });
       return;
     }
     if (b.state !== 'active') {
-      this.ctx.events.emit('toast', { kind: 'warning', text: 'Bu istasyon henüz çalışmıyor' });
+      this.ctx.events.emit('toast', { kind: 'warning', text: tr('Bu istasyon henüz çalışmıyor') });
       return;
     }
     if (this.state.picked[this.state.picked.length - 1] === b.id) return;

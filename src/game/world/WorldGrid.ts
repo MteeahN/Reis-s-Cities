@@ -1,15 +1,16 @@
 import { CELL_SIZE, CHUNK_CELLS, GRID_CELLS, MAX_BUILDABLE_SLOPE, WATER_LEVEL } from '../core/config';
 import type { Heightfield } from './Heightfield';
 import type { UnlockMap } from './UnlockMap';
+import { tr } from '../../i18n';
 
 export const TerrainType = { Grass: 0, Shore: 1, Rocky: 2, Water: 3 } as const;
 export type TerrainType = (typeof TerrainType)[keyof typeof TerrainType];
 
 export const TERRAIN_TYPE_LABEL: Record<TerrainType, string> = {
-  0: 'Çayır',
-  1: 'Kıyı',
-  2: 'Engebeli arazi',
-  3: 'Su',
+  0: tr('Çayır'),
+  1: tr('Kıyı'),
+  2: tr('Engebeli arazi'),
+  3: tr('Su'),
 };
 
 export interface CellInfo {

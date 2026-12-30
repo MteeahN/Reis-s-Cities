@@ -7,6 +7,7 @@ import { CELL_SIZE, GRID_CELLS, START_MINUTE_OFFSET } from '../core/config';
 import { buildingCapacity, getBuilding, zonedTemplates , growablePrice } from '../data/buildings';
 import { BUS_DAILY_UPKEEP, FARE } from './Transit';
 import { METRO_FARE } from './Metro';
+import { retranslateAll, tr } from '../../i18n';
 
 /** Airport: passengers a day at most, and the fee each pays. */
 export const AIRPORT_ID = 'airport';
@@ -65,12 +66,12 @@ export const LEVEL_REQUIREMENTS: Record<2 | 3, { landValue: number; happiness: n
 };
 
 export const MILESTONES: { population: number; title: string; unlocks: string }[] = [
-  { population: 100, title: 'Kasaba', unlocks: 'Ticaret bölgeleri açıldı' },
-  { population: 250, title: 'Büyüyen kasaba', unlocks: 'Sanayi bölgeleri açıldı' },
-  { population: 500, title: 'Küçük şehir', unlocks: 'Polis merkezi ve itfaiye açıldı' },
-  { population: 1000, title: 'Şehir', unlocks: 'Hastane, ilkokul, lise ve atık su arıtma tesisi açıldı' },
-  { population: 2500, title: 'Büyük şehir', unlocks: 'Ana Cadde ve Bulvar açıldı' },
-  { population: 5000, title: 'Metropol adayı', unlocks: 'Otoyol açıldı' },
+  { population: 100, title: tr('Kasaba'), unlocks: tr('Ticaret bölgeleri açıldı') },
+  { population: 250, title: tr('Büyüyen kasaba'), unlocks: tr('Sanayi bölgeleri açıldı') },
+  { population: 500, title: tr('Küçük şehir'), unlocks: tr('Polis merkezi ve itfaiye açıldı') },
+  { population: 1000, title: tr('Şehir'), unlocks: tr('Hastane, ilkokul, lise ve atık su arıtma tesisi açıldı') },
+  { population: 2500, title: tr('Büyük şehir'), unlocks: tr('Ana Cadde ve Bulvar açıldı') },
+  { population: 5000, title: tr('Metropol adayı'), unlocks: tr('Otoyol açıldı') },
 ];
 
 export interface PopulationStats {
@@ -187,7 +188,7 @@ export class CitySimulation {
     this.maxPopulation = s.maxPopulation;
     this.city.maxPopulation = s.maxPopulation;
     this.lastDay = s.lastDay;
-    this.stats = s.stats;
+    this.stats = retranslateAll(s.stats);
     if (s.employment) this.employment = { ...s.employment };
     this.approval.restore(s.approval);
     this.rand.state = typeof s.rngState === 'number' ? s.rngState >>> 0 : (this.seed ^ 0xc17c ^ Math.imul(tick, 0x9e3779b1)) >>> 0;
@@ -490,9 +491,9 @@ export class CitySimulation {
     const petitionChanges = city.petitions.update(gameMinutes, days, t0.total, this.petitionWorld(homes));
     for (const p of petitionChanges) {
       const ask = NEED_TEXT[p.need].ask;
-      if (p.state === 'kept') this.cb.onNotice?.({ kind: 'success', text: `Söz tutuldu: ${ask}. Halkın güveni arttı.` });
-      else if (p.state === 'broken') this.cb.onNotice?.({ kind: 'error', text: `Söz tutulmadı: ${ask}. Halkın güveni azaldı.` });
-      else if (p.state === 'expired') this.cb.onNotice?.({ kind: 'warning', text: `Bir dilekçe yanıtsız kaldı (${p.author}).` });
+      if (p.state === 'kept') this.cb.onNotice?.({ kind: 'success', text: tr`Söz tutuldu: ${ask}. Halkın güveni arttı.` });
+      else if (p.state === 'broken') this.cb.onNotice?.({ kind: 'error', text: tr`Söz tutulmadı: ${ask}. Halkın güveni azaldı.` });
+      else if (p.state === 'expired') this.cb.onNotice?.({ kind: 'warning', text: tr`Bir dilekçe yanıtsız kaldı (${p.author}).` });
     }
     const trustTerm = city.petitions.happinessTerm();
     const factorSum = new Map<string, number>();
@@ -525,21 +526,21 @@ export class CitySimulation {
             : -8;
       const noiseTerm = -noise * 0.15;
       const terms: [string, number][] = [
-        ['Temel', 45],
-        ['Arazi değeri', lv * 0.35],
-        ['Kirlilik', -pol * 0.6],
-        ['Gürültü', noiseTerm],
-        ['İş imkânı', jobsTerm],
-        ['Alışveriş', shopsTerm],
-        ['Vergiler', taxTerm],
-        ['Bütçe açığı', debtTerm],
-        ['Yol erişimi', access],
-        ['Elektrik, su, kanalizasyon', utilityTerm],
-        ['Sağlık', healthTerm],
-        ['Suç', crimeTerm],
-        ['Çöp', garbageTerm],
-        ['İşe ulaşım', commuteTerm],
-        ['Belediyeye güven', trustTerm],
+        [tr('Temel'), 45],
+        [tr('Arazi değeri'), lv * 0.35],
+        [tr('Kirlilik'), -pol * 0.6],
+        [tr('Gürültü'), noiseTerm],
+        [tr('İş imkânı'), jobsTerm],
+        [tr('Alışveriş'), shopsTerm],
+        [tr('Vergiler'), taxTerm],
+        [tr('Bütçe açığı'), debtTerm],
+        [tr('Yol erişimi'), access],
+        [tr('Elektrik, su, kanalizasyon'), utilityTerm],
+        [tr('Sağlık'), healthTerm],
+        [tr('Suç'), crimeTerm],
+        [tr('Çöp'), garbageTerm],
+        [tr('İşe ulaşım'), commuteTerm],
+        [tr('Belediyeye güven'), trustTerm],
       ];
       let target = 0;
       const n = residentsOf(hh);
@@ -820,34 +821,34 @@ export class CitySimulation {
     if (b.burnTicks >= BURN_DOWN_TICKS) {
       const name = getBuilding(b.defId).name;
       city.removeGrowable(b.id);
-      this.cb.onNotice?.({ kind: 'error', text: `Yangın: bir ${name} yanarak yıkıldı. İtfaiye kapsamı yok.` });
+      this.cb.onNotice?.({ kind: 'error', text: tr`Yangın: bir ${name} yanarak yıkıldı. İtfaiye kapsamı yok.` });
     }
   }
 
   /** What still blocks this building from reaching its next level (empty when it can level up). */
   levelBlockers(b: PlacedBuilding): string[] {
-    if (b.heritage) return ['Sit alanı: bina olduğu gibi korunuyor'];
-    if (isReshaped(b.defId)) return ['Elle biçimlendirildi: kendiliğinden büyümez'];
+    if (b.heritage) return [tr('Sit alanı: bina olduğu gibi korunuyor')];
+    if (isReshaped(b.defId)) return [tr('Elle biçimlendirildi: kendiliğinden büyümez')];
     if (!b.zone || b.level >= 3 || b.state !== 'active') return [];
     const req = LEVEL_REQUIREMENTS[(b.level + 1) as 2 | 3];
     const city = this.city;
     const out: string[] = [];
     const u = city.utilities;
-    if (!u.power.has(b.id)) out.push('Elektrik yok');
-    if (!u.water.has(b.id)) out.push('Su yok');
+    if (!u.power.has(b.id)) out.push(tr('Elektrik yok'));
+    if (!u.water.has(b.id)) out.push(tr('Su yok'));
     if (b.level + 1 === 3) {
-      if (!u.sewage.has(b.id)) out.push('Kanalizasyon yok');
+      if (!u.sewage.has(b.id)) out.push(tr('Kanalizasyon yok'));
       const covered = (['police', 'fire', 'health', 'education'] as const).filter((k) => city.services.average(k, b.cells) >= 0.3).length;
-      if (covered < 2) out.push(`Kamu hizmeti ${covered} / 2 (polis, itfaiye, sağlık, okul)`);
+      if (covered < 2) out.push(tr`Kamu hizmeti ${covered} / 2 (polis, itfaiye, sağlık, okul)`);
     }
-    if (this.nextTemplates(b).length === 0) out.push('Bu semtin kat sınırında daha büyük bina yok');
+    if (this.nextTemplates(b).length === 0) out.push(tr('Bu semtin kat sınırında daha büyük bina yok'));
     const lv = city.landValue.averageOver(b.cells, city.landValue.value);
-    if (lv < req.landValue) out.push(`Arazi değeri ${Math.round(lv)} / ${req.landValue}`);
+    if (lv < req.landValue) out.push(tr`Arazi değeri ${Math.round(lv)} / ${req.landValue}`);
     const cap = buildingCapacity(getBuilding(b.defId));
-    if (cap > 0 && b.occupants / cap < req.occupancy) out.push(`Doluluk %${Math.round((b.occupants / cap) * 100)} / %${Math.round(req.occupancy * 100)}`);
+    if (cap > 0 && b.occupants / cap < req.occupancy) out.push(tr`Doluluk %${Math.round((b.occupants / cap) * 100)} / %${Math.round(req.occupancy * 100)}`);
     if (b.zone === ZoneType.Residential) {
       const h = city.population.households.get(b.id)?.happiness ?? 0;
-      if (h < req.happiness) out.push(`Mutluluk ${Math.round(h)} / ${req.happiness}`);
+      if (h < req.happiness) out.push(tr`Mutluluk ${Math.round(h)} / ${req.happiness}`);
     }
     return out;
   }
@@ -870,17 +871,17 @@ export class CitySimulation {
    */
   upgradeNow(id: number): string | null {
     const b = this.city.buildings.items.get(id);
-    if (!b) return 'Bina yok';
-    if (!this.canUpgrade(b)) return this.levelBlockers(b)[0] ?? 'Bu bina yükseltilemez';
+    if (!b) return tr('Bina yok');
+    if (!this.canUpgrade(b)) return this.levelBlockers(b)[0] ?? tr('Bu bina yükseltilemez');
     const price = this.upgradePrice(b);
-    if (!this.city.treasury.canAfford(price)) return 'Yetersiz bütçe';
+    if (!this.city.treasury.canAfford(price)) return tr('Yetersiz bütçe');
     const next = this.nextTemplates(b);
     const pick = next[Math.floor(this.rand() * next.length)];
     const from = { defId: b.defId, level: b.level };
     this.city.treasury.spend(price, 'buildings');
     const to = withLookOf(b.defId, pick.id);
     this.city.buildings.replace(b.id, { defId: to, level: b.level + 1, sinceTick: this.lastTick });
-    this.city.recordUndo({ kind: 'upgrade', label: `${getBuilding(pick.id).name} yükseltme`, id: b.id, from, to: { defId: to, level: from.level + 1 }, net: -price });
+    this.city.recordUndo({ kind: 'upgrade', label: tr`${getBuilding(pick.id).name} yükseltme`, id: b.id, from, to: { defId: to, level: from.level + 1 }, net: -price });
     return null;
   }
 

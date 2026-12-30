@@ -1,3 +1,5 @@
+import { tr } from '../../i18n';
+
 /**
  * Bridge models. A road that crosses water is built as one of these: the
  * road deck stays the road (traffic, pedestrians drive on it as before) and
@@ -26,8 +28,8 @@ export interface BridgeStyleDef {
 export const BRIDGE_STYLES: readonly BridgeStyleDef[] = [
   {
     id: 'beam',
-    name: 'Kiriş köprü',
-    description: 'Beton ayaklar üzerinde kutu kiriş. Her uzunlukta, en ucuz köprü.',
+    name: tr('Kiriş köprü'),
+    description: tr('Beton ayaklar üzerinde kutu kiriş. Her uzunlukta, en ucuz köprü.'),
     minSpan: 0,
     maxSpan: 320,
     costFactor: 1,
@@ -36,8 +38,8 @@ export const BRIDGE_STYLES: readonly BridgeStyleDef[] = [
   },
   {
     id: 'stone_arch',
-    name: 'Taş kemer köprü',
-    description: 'Taş ayaklar üzerinde yarım daire kemerler; tarihî taş köprüler gibi.',
+    name: tr('Taş kemer köprü'),
+    description: tr('Taş ayaklar üzerinde yarım daire kemerler; tarihî taş köprüler gibi.'),
     minSpan: 10,
     maxSpan: 150,
     costFactor: 1.35,
@@ -46,8 +48,8 @@ export const BRIDGE_STYLES: readonly BridgeStyleDef[] = [
   },
   {
     id: 'steel_arch',
-    name: 'Çelik kemer köprü',
-    description: 'Yolun üstünden geçen çift çelik kemer, askılarla taşınır; uçlarda taş kuleler (Sydney Harbour tarzı).',
+    name: tr('Çelik kemer köprü'),
+    description: tr('Yolun üstünden geçen çift çelik kemer, askılarla taşınır; uçlarda taş kuleler (Sydney Harbour tarzı).'),
     minSpan: 40,
     maxSpan: 280,
     costFactor: 1.7,
@@ -56,8 +58,8 @@ export const BRIDGE_STYLES: readonly BridgeStyleDef[] = [
   },
   {
     id: 'brooklyn',
-    name: 'Taş kuleli asma köprü',
-    description: 'Gotik kemerli iki taş kule, ana kablolar, düşey askılar ve kulelerden yayılan çapraz gergiler (Brooklyn Köprüsü tarzı).',
+    name: tr('Taş kuleli asma köprü'),
+    description: tr('Gotik kemerli iki taş kule, ana kablolar, düşey askılar ve kulelerden yayılan çapraz gergiler (Brooklyn Köprüsü tarzı).'),
     minSpan: 80,
     maxSpan: 420,
     costFactor: 2.1,
@@ -66,8 +68,8 @@ export const BRIDGE_STYLES: readonly BridgeStyleDef[] = [
   },
   {
     id: 'bosphorus',
-    name: 'Çelik kuleli asma köprü',
-    description: 'İnce çelik portal kuleler, uzun ana açıklık ve zikzak eğik askılar (İstanbul Boğaz Köprüsü tarzı).',
+    name: tr('Çelik kuleli asma köprü'),
+    description: tr('İnce çelik portal kuleler, uzun ana açıklık ve zikzak eğik askılar (İstanbul Boğaz Köprüsü tarzı).'),
     minSpan: 100,
     maxSpan: 480,
     costFactor: 2.3,
@@ -76,8 +78,8 @@ export const BRIDGE_STYLES: readonly BridgeStyleDef[] = [
   },
   {
     id: 'cable_stayed',
-    name: 'Eğik askılı köprü',
-    description: 'Ters Y biçimli kulelerden yelpaze gibi açılan gergi kabloları (Yavuz Sultan Selim Köprüsü tarzı).',
+    name: tr('Eğik askılı köprü'),
+    description: tr('Ters Y biçimli kulelerden yelpaze gibi açılan gergi kabloları (Yavuz Sultan Selim Köprüsü tarzı).'),
     minSpan: 60,
     maxSpan: 420,
     costFactor: 2,

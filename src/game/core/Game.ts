@@ -70,6 +70,7 @@ import { CitySimulation } from '../simulation/CitySimulation';
 import type { ZoneToolState, DemolishFilter, TrafficToolMode, PetitionView } from './events';
 import { buildingCapacity } from '../data/buildings';
 import { undoLabel } from '../systems/UndoHistory';
+import { LOCALE, tr } from '../../i18n';
 
 const nameOfBuilding = (defId: string) => getBuilding(defId).name;
 import { ZoneType } from '../data/zones';
@@ -240,7 +241,7 @@ export class Game {
 
   async init(): Promise<void> {
     const progress = this.options.onProgress ?? (() => {});
-    progress(0.01, 'Grafik motoru başlatılıyor');
+    progress(0.01, tr('Grafik motoru başlatılıyor'));
 
     const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false });
     renderer.outputColorSpace = SRGBColorSpace;
@@ -265,7 +266,7 @@ export class Game {
     const opts = this.options.save ? { map: this.options.save.map, cover: this.options.save.cover } : { map: this.options.map, cover: this.options.cover };
     const data = await requestWorld(this.seed, (f, label) => progress(0.05 + f * 0.8, label), opts);
     if (this.disposed) return;
-    progress(0.88, 'Sahne kuruluyor');
+    progress(0.88, tr('Sahne kuruluyor'));
     this.world = new World(data);
     this.world.addTo(this.scene);
 
@@ -449,7 +450,7 @@ export class Game {
       },
       onMilestone: (m) => {
         this.events.emit('sfx', 'milestone');
-        this.events.emit('toast', { kind: 'success', text: `${m.population.toLocaleString('tr-TR')} nüfus — ${m.title}! ${m.unlocks}` });
+        this.events.emit('toast', { kind: 'success', text: tr`${m.population.toLocaleString(LOCALE)} nüfus — ${m.title}! ${m.unlocks}` });
       },
       onNotice: (n) => this.events.emit('toast', n),
       onDismissed: () => {
@@ -532,7 +533,7 @@ export class Game {
       onPointerMove: (p) => (this.lastPointer = p),
     });
     if (this.options.save) {
-      progress(0.9, 'Şehir yükleniyor');
+      progress(0.9, tr('Şehir yükleniyor'));
       this.restoreSave(this.options.save);
     } else if (this.city.buildEntryRoad()) {
       // Start looking at the highway junction and its link road, where the first streets go.
@@ -559,7 +560,7 @@ export class Game {
     this.resize();
 
     // Warm up: compile shaders before the first visible frame.
-    progress(0.95, 'Gölgelendiriciler derleniyor');
+    progress(0.95, tr('Gölgelendiriciler derleniyor'));
     await renderer.compileAsync(this.scene, this.cameraCtl.camera);
     if (this.disposed) return;
 
@@ -594,7 +595,7 @@ export class Game {
     this.events.emit('settings', this.getSettings());
     this.emitUndoState();
     this.emitTime(true);
-    progress(1, 'Hazır');
+    progress(1, tr('Hazır'));
 
     this.started = true;
     if (import.meta.env.DEV) (window as unknown as { __reis?: unknown }).__reis = { game: this, scene: this.scene, renderer, city: this.city };
@@ -606,7 +607,7 @@ export class Game {
 
   private readonly onContextLost = (e: Event) => {
     e.preventDefault();
-    this.events.emit('fatal', 'Grafik kartı bağlantısı koptu (WebGL bağlamı kayboldu).');
+    this.events.emit('fatal', tr('Grafik kartı bağlantısı koptu (WebGL bağlamı kayboldu).'));
   };
 
   private restoreSave(save: CitySaveData): void {
@@ -617,12 +618,12 @@ export class Game {
     // The entry road is wider now: make room on it in cities saved before.
     const fit = this.city.fitEntryRoads();
     if (fit.moved + fit.removed > 0) {
-      const parts = [fit.moved ? `${fit.moved} bina geri çekildi` : '', fit.removed ? `${fit.removed} bina yıkıldı` : ''].filter(Boolean).join(', ');
-      setTimeout(() => this.events.emit('toast', { kind: 'info', text: `Şehir giriş yolu genişledi: ${parts}` }), 1500);
+      const parts = [fit.moved ? tr`${fit.moved} bina geri çekildi` : '', fit.removed ? tr`${fit.removed} bina yıkıldı` : ''].filter(Boolean).join(', ');
+      setTimeout(() => this.events.emit('toast', { kind: 'info', text: tr`Şehir giriş yolu genişledi: ${parts}` }), 1500);
     }
     // Houses grown square beside angled roads before they grew along them: turned to the road and moved to the kerb.
     const relaid = this.city.fitGrowablesToRoads();
-    if (relaid > 0) setTimeout(() => this.events.emit('toast', { kind: 'info', text: `Eğik yol kenarındaki ${relaid} bina yola yaslandı` }), 3000);
+    if (relaid > 0) setTimeout(() => this.events.emit('toast', { kind: 'info', text: tr`Eğik yol kenarındaki ${relaid} bina yola yaslandı` }), 3000);
     this.achievements.restore(save.achievements);
     this.history.restore(save.history);
     this.speedBeforePause = c.speed;
@@ -707,7 +708,7 @@ export class Game {
       this.events.emit('sfx', 'milestone');
       const reward = rewardOf(a.id);
       this.city.treasury.credit(reward, 'reward');
-      this.events.emit('toast', { kind: 'success', text: `Görev tamamlandı: ${a.title} — ödül ₺${reward.toLocaleString('tr-TR')}, +${xpOf(a.id)} XP` });
+      this.events.emit('toast', { kind: 'success', text: tr`Görev tamamlandı: ${a.title} — ödül ₺${reward.toLocaleString(LOCALE)}, +${xpOf(a.id)} XP` });
     }
     this.events.emit('achievements', this.achievements.view(ctx));
     this.events.emit('cityLevel', cityLevel(this.achievements.xp));
@@ -749,7 +750,7 @@ export class Game {
     const grant = run.update((m) => this.metricNow(m, st), minute);
     if (done && run.step > stepBefore) {
       if (grant > 0) this.city.treasury.credit(grant, 'grant');
-      this.events.emit('toast', { kind: 'success', text: `Aşama tamam: ${done.title}${grant > 0 ? ` · +₺${grant.toLocaleString('tr-TR')} ödenek` : ''}` });
+      this.events.emit('toast', { kind: 'success', text: tr`Aşama tamam: ${done.title}${grant > 0 ? tr` · +₺${grant.toLocaleString(LOCALE)} ödenek` : ''}` });
     }
     if (run.state !== 'playing') {
       this.togglePause(true);
@@ -786,7 +787,7 @@ export class Game {
       c.title = t.index;
       const opened = careerStyles(c.mainStyle, t.index).filter((s) => !before.includes(s)).map((s) => ARCH_STYLE_DEFS[s].name);
       this.events.emit('sfx', 'milestone');
-      this.events.emit('toast', { kind: 'success', text: `Terfi: ${t.name}!${opened.length ? ` Yeni stiller: ${opened.join(', ')}` : ''}` });
+      this.events.emit('toast', { kind: 'success', text: tr`Terfi: ${t.name}!${opened.length ? tr` Yeni stiller: ${opened.join(', ')}` : ''}` });
     }
     this.emitCareer();
   }
@@ -1245,7 +1246,7 @@ export class Game {
     this.followEmit = 0;
     if (this.cameraCtl.distance > 160) this.cameraCtl.focusOn(x, z, 90);
     this.events.emit('sfx', 'click');
-    this.events.emit('toast', { kind: 'info', text: 'Araç takip ediliyor (Esc ya da yön tuşları bırakır)' });
+    this.events.emit('toast', { kind: 'info', text: tr('Araç takip ediliyor (Esc ya da yön tuşları bırakır)') });
     return true;
   }
 
@@ -1268,7 +1269,7 @@ export class Game {
     const st = this.vehicles.followState();
     if (!st) {
       this.stopFollow();
-      this.events.emit('toast', { kind: 'info', text: 'Takip edilen araç yolculuğunu bitirdi' });
+      this.events.emit('toast', { kind: 'info', text: tr('Takip edilen araç yolculuğunu bitirdi') });
       return;
     }
     this.cameraCtl.track(st.x, st.z, this.followBehind ? st.heading + Math.PI : undefined);
@@ -1302,7 +1303,7 @@ export class Game {
       yaw = Math.cos(along - c.yaw) >= 0 ? along : along + Math.PI;
     }
     if (!w.start(sx, sz, yaw)) {
-      this.events.emit('toast', { kind: 'warning', text: 'Burada yürünecek boş bir yer yok' });
+      this.events.emit('toast', { kind: 'warning', text: tr('Burada yürünecek boş bir yer yok') });
       return;
     }
     this.walkReturn = { x: c.target.x, z: c.target.z, yaw: c.yaw, pitch: c.pitch, distance: c.distance };
@@ -1389,7 +1390,7 @@ export class Game {
     this.car.visible = true;
     if (this.avatar) this.avatar.visible = false;
     this.streetEmit = 0;
-    this.events.emit('toast', { kind: 'info', text: 'Arabadasınız: W/S gaz-fren, A/D direksiyon, Boşluk el freni, F in' });
+    this.events.emit('toast', { kind: 'info', text: tr('Arabadasınız: W/S gaz-fren, A/D direksiyon, Boşluk el freni, F in') });
   }
 
   private leaveCar(): void {
@@ -1523,7 +1524,7 @@ export class Game {
       a.href = URL.createObjectURL(blob);
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      this.events.emit('toast', { kind: 'success', text: 'Fotoğraf kaydedildi' });
+      this.events.emit('toast', { kind: 'success', text: tr('Fotoğraf kaydedildi') });
     }, 'image/png');
   }
 
@@ -1640,7 +1641,7 @@ export class Game {
   toggleSlowCamera(): void {
     const on = !this.settings.gameplay.slowCamera;
     this.setGameplay({ slowCamera: on });
-    this.events.emit('toast', { kind: 'info', text: on ? 'Yavaş kamera açık (video çekimi için; F2 kapatır)' : 'Yavaş kamera kapalı' });
+    this.events.emit('toast', { kind: 'info', text: on ? tr('Yavaş kamera açık (video çekimi için; F2 kapatır)') : tr('Yavaş kamera kapalı') });
   }
 
   getSettings(): Settings {
@@ -1722,7 +1723,7 @@ export class Game {
     const e = this.city.undo.peekUndo();
     const label = e ? undoLabel(e, nameOfBuilding) : '';
     const err = this.city.undoLast();
-    this.events.emit('toast', err ? { kind: 'warning', text: err } : { kind: 'info', text: `Geri alındı: ${label}` });
+    this.events.emit('toast', err ? { kind: 'warning', text: err } : { kind: 'info', text: tr`Geri alındı: ${label}` });
     if (!err) this.events.emit('sfx', 'place');
   }
 
@@ -1731,7 +1732,7 @@ export class Game {
     const e = this.city.undo.peekRedo();
     const label = e ? undoLabel(e, nameOfBuilding) : '';
     const err = this.city.redoLast();
-    this.events.emit('toast', err ? { kind: 'warning', text: err } : { kind: 'info', text: `Yinelendi: ${label}` });
+    this.events.emit('toast', err ? { kind: 'warning', text: err } : { kind: 'info', text: tr`Yinelendi: ${label}` });
     if (!err) this.events.emit('sfx', 'place');
   }
 
@@ -1747,7 +1748,7 @@ export class Game {
   setRoadType(id: string): void {
     const t = getRoadType(id);
     if (!isRoadTypeUnlocked(t, this.city.unlockLevel)) {
-      this.events.emit('toast', { kind: 'warning', text: `${t.name} ${t.unlockPopulation.toLocaleString('tr-TR')} nüfusta açılır.` });
+      this.events.emit('toast', { kind: 'warning', text: tr`${t.name} ${t.unlockPopulation.toLocaleString(LOCALE)} nüfusta açılır.` });
       return;
     }
     if (this.tools.road.setRoadType(id)) this.events.emit('roadType', id);
@@ -1767,7 +1768,7 @@ export class Game {
   continueAsCreative(): void {
     this.city.enableSandbox();
     this.events.emit('dismissed', false);
-    this.events.emit('toast', { kind: 'info', text: 'Yaratıcı modda devam ediyorsunuz' });
+    this.events.emit('toast', { kind: 'info', text: tr('Yaratıcı modda devam ediyorsunuz') });
     this.togglePause();
   }
 
@@ -1844,7 +1845,7 @@ export class Game {
 
   removeMetroLine(id: number): void {
     const refund = this.city.removeMetroLine(id);
-    this.events.emit('toast', { kind: 'info', text: `Metro hattı kapatıldı (+₺${refund.toLocaleString('tr-TR')} geri)` });
+    this.events.emit('toast', { kind: 'info', text: tr`Metro hattı kapatıldı (+₺${refund.toLocaleString(LOCALE)} geri)` });
     this.emitMetro();
   }
 
@@ -1899,7 +1900,7 @@ export class Game {
 
   setLineBuses(id: number, n: number): void {
     const l = this.city.transit.lines.get(id);
-    if (!this.city.setLineBuses(id, n) && l && n > l.buses) this.events.emit('toast', { kind: 'error', text: this.city.busFleetError(n - l.buses) ?? 'Otobüs alınamadı' });
+    if (!this.city.setLineBuses(id, n) && l && n > l.buses) this.events.emit('toast', { kind: 'error', text: this.city.busFleetError(n - l.buses) ?? tr('Otobüs alınamadı') });
   }
 
   renameBusLine(id: number, name: string): void {
@@ -1927,7 +1928,7 @@ export class Game {
 /** The green arrow: upgrade a building now, for a price. */
   upgradeBuilding(id: number): void {
     const err = this.citySim.upgradeNow(id);
-    this.events.emit('toast', err ? { kind: 'error', text: err } : { kind: 'success', text: 'Bina yükseltildi' });
+    this.events.emit('toast', err ? { kind: 'error', text: err } : { kind: 'success', text: tr('Bina yükseltildi') });
     if (!err) {
       this.events.emit('sfx', 'upgrade');
       this.refreshOverlays();
@@ -1965,7 +1966,7 @@ export class Game {
     this.setTool('road');
     this.setRoadType('parking_street');
     this.setRoadMode('upgrade');
-    this.events.emit('toast', { kind: 'info', text: 'Park şeridi eklemek istediğiniz sokağa tıklayın' });
+    this.events.emit('toast', { kind: 'info', text: tr('Park şeridi eklemek istediğiniz sokağa tıklayın') });
   }
 
   setRoadMode(mode: RoadMode): void {
@@ -2090,25 +2091,25 @@ export class Game {
     if (b.zone) for (const k of SERVICE_KINDS) coverage[k] = this.city.services.average(k, b.cells);
     const infra: { label: string; value: string }[] = [];
     const s = u.stats;
-    if (def.utility?.power) infra.push({ label: 'Üretim', value: `${(def.utility.power / 1000).toFixed(1)} MW` }, { label: 'Şehir tüketimi', value: `${(s.powerServed / 1000).toFixed(1)} / ${(s.powerProduced / 1000).toFixed(1)} MW` });
-    if (def.utility?.water) infra.push({ label: 'Su üretimi', value: `${def.utility.water} m³/gün` }, { label: 'Şehir tüketimi', value: `${Math.round(s.waterServed)} / ${s.waterProduced} m³` });
-    if (def.utility?.sewage) infra.push({ label: 'Arıtma kapasitesi', value: `${def.utility.sewage} m³/gün` }, { label: 'Toplanan atık su', value: `${Math.round(s.sewageServed)} m³` });
+    if (def.utility?.power) infra.push({ label: tr('Üretim'), value: `${(def.utility.power / 1000).toFixed(1)} MW` }, { label: tr('Şehir tüketimi'), value: `${(s.powerServed / 1000).toFixed(1)} / ${(s.powerProduced / 1000).toFixed(1)} MW` });
+    if (def.utility?.water) infra.push({ label: tr('Su üretimi'), value: tr`${def.utility.water} m³/gün` }, { label: tr('Şehir tüketimi'), value: `${Math.round(s.waterServed)} / ${s.waterProduced} m³` });
+    if (def.utility?.sewage) infra.push({ label: tr('Arıtma kapasitesi'), value: tr`${def.utility.sewage} m³/gün` }, { label: tr('Toplanan atık su'), value: `${Math.round(s.sewageServed)} m³` });
     if ((def.utility?.water || def.utility?.sewage) && u.pipeNetwork[b.cells[0]] < 0) {
       const near = b.cells.some((k) => u.pipeNetwork[k] >= 0);
-      if (!near) infra.push({ label: 'Boru bağlantısı', value: 'Yok — sokağa bağlayın ya da boru döşeyin' });
+      if (!near) infra.push({ label: tr('Boru bağlantısı'), value: tr('Yok — sokağa bağlayın ya da boru döşeyin') });
     }
     if (def.garbage) {
       const g = this.city.garbage.stats;
-      infra.push({ label: 'Bertaraf', value: `günde ${def.garbage.rate} t` }, { label: 'Şehrin çöpü', value: `${g.collected.toFixed(1)} t toplanıyor / ${g.capacity} t kapasite` });
+      infra.push({ label: tr('Bertaraf'), value: tr`günde ${def.garbage.rate} t` }, { label: tr('Şehrin çöpü'), value: tr`${g.collected.toFixed(1)} t toplanıyor / ${g.capacity} t kapasite` });
       if (def.garbage.storage) {
         const used = this.city.garbage.fill.get(id) ?? 0;
-        infra.push({ label: 'Doluluk', value: `${Math.round(used).toLocaleString('tr-TR')} / ${def.garbage.storage.toLocaleString('tr-TR')} t (%${Math.round((used / def.garbage.storage) * 100)})${used >= def.garbage.storage ? ' — doldu' : ''}` });
+        infra.push({ label: tr('Doluluk'), value: tr`${Math.round(used).toLocaleString(LOCALE)} / ${def.garbage.storage.toLocaleString(LOCALE)} t (%${Math.round((used / def.garbage.storage) * 100)})${used >= def.garbage.storage ? tr(' — doldu') : ''}` });
       }
     }
     const load = this.city.services.loads.get(id);
     if (def.service) {
-      infra.push({ label: 'Kapsama yarıçapı', value: `${def.service.radius * CELL_SIZE} m` });
-      if (load) infra.push({ label: def.service.kind.includes('ducation') ? 'Öğrenci' : 'Hizmet verilen', value: `${Math.round(load.served)} / ${load.capacity}` }, { label: 'Etkinlik', value: `%${Math.round(load.effectiveness * 100)}` });
+      infra.push({ label: tr('Kapsama yarıçapı'), value: `${def.service.radius * CELL_SIZE} m` });
+      if (load) infra.push({ label: def.service.kind.includes('ducation') ? tr('Öğrenci') : tr('Hizmet verilen'), value: `${Math.round(load.served)} / ${load.capacity}` }, { label: tr('Etkinlik'), value: tr`%${Math.round(load.effectiveness * 100)}` });
     }
     const hh = this.city.population.households.get(id);
     return {
@@ -2171,7 +2172,7 @@ export class Game {
     const [w, d] = def.footprint;
     const opt = (c: BuildingShape) => {
       const p = this.city.planReshape(b.id, c);
-      return { price: p?.price ?? 0, capacity: p?.capacity ?? 0, error: p ? p.error : 'Bina yok' };
+      return { price: p?.price ?? 0, capacity: p?.capacity ?? 0, error: p ? p.error : tr('Bina yok') };
     };
     return {
       floors: def.spec.floors,
@@ -2197,7 +2198,7 @@ export class Game {
   /** Reshapes a growable by hand: storeys, look, lot size, wings. */
   reshapeBuilding(id: number, change: BuildingShape): void {
     const err = this.city.reshapeBuilding(id, change);
-    this.events.emit('toast', err ? { kind: 'error', text: err } : { kind: 'success', text: 'Bina yeniden biçimlendirildi' });
+    this.events.emit('toast', err ? { kind: 'error', text: err } : { kind: 'success', text: tr('Bina yeniden biçimlendirildi') });
     if (!err) {
       this.refreshOverlays();
       this.tools.select.revalidate();
@@ -2209,7 +2210,7 @@ export class Game {
     const b = this.city.buildings.items.get(id);
     if (!b || !b.zone) return;
     this.city.buildings.replace(id, { heritage: !b.heritage });
-    this.events.emit('toast', { kind: 'info', text: b.heritage ? 'Sit alanı ilan edildi: bina korunuyor' : 'Sit alanı kaldırıldı' });
+    this.events.emit('toast', { kind: 'info', text: b.heritage ? tr('Sit alanı ilan edildi: bina korunuyor') : tr('Sit alanı kaldırıldı') });
     this.tools.select.revalidate();
   }
 
@@ -2244,7 +2245,7 @@ export class Game {
     if (err) this.events.emit('toast', { kind: 'error', text: err });
     else {
       this.events.emit('sfx', 'milestone');
-      this.events.emit('toast', { kind: 'success', text: 'Ferman ilan edildi: ' + (DECREES.find((d) => d.id === id)?.name ?? id) });
+      this.events.emit('toast', { kind: 'success', text: tr('Ferman ilan edildi: ') + (DECREES.find((d) => d.id === id)?.name ?? id) });
     }
     this.emitEconomy();
   }
@@ -2269,18 +2270,18 @@ export class Game {
 
   takeLoan(offerId: string): void {
     const loan = this.city.economy.takeLoan(offerId);
-    this.events.emit('toast', loan ? { kind: 'success', text: `Kredi alındı: +₺${loan.amount.toLocaleString('tr-TR')}` } : { kind: 'warning', text: 'En fazla 2 kredi alınabilir' });
+    this.events.emit('toast', loan ? { kind: 'success', text: tr`Kredi alındı: +₺${loan.amount.toLocaleString(LOCALE)}` } : { kind: 'warning', text: tr('En fazla 2 kredi alınabilir') });
     this.emitEconomy();
   }
 
   repayLoan(id: number): void {
-    if (!this.city.economy.repayLoan(id)) this.events.emit('toast', { kind: 'warning', text: 'Krediyi kapatmak için bütçe yetersiz' });
+    if (!this.city.economy.repayLoan(id)) this.events.emit('toast', { kind: 'warning', text: tr('Krediyi kapatmak için bütçe yetersiz') });
     this.emitEconomy();
   }
 
   setZoneTool(patch: Partial<ZoneToolState>): void {
     if (patch.style && !this.city.styleAllowed(patch.style)) {
-      this.events.emit('toast', { kind: 'warning', text: `${ARCH_STYLE_DEFS[patch.style].name} stili ${styleOpensAt(this.city.career!.mainStyle, patch.style).toLocaleString('tr-TR')} nüfusta açılır` });
+      this.events.emit('toast', { kind: 'warning', text: tr`${ARCH_STYLE_DEFS[patch.style].name} stili ${styleOpensAt(this.city.career!.mainStyle, patch.style).toLocaleString(LOCALE)} nüfusta açılır` });
       return;
     }
     this.tools.zone.setState(patch);

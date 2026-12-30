@@ -11,6 +11,7 @@ import { ELEVATION_STEP, MAX_ELEVATION, NODE_SNAP, OVERPASS_CLEARANCE, anchorEle
 import { RoadPreview } from './placement/RoadPreview';
 import { snapSegment, snapToGrid } from './placement/snapping';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 const DRAG_PX = 12;
 
@@ -304,8 +305,8 @@ export class RoadTool implements Tool {
       for (const e of plan.errors) errors.add(e);
       pts.push(...(pts.length ? plan.points.slice(1) : plan.points));
     });
-    if (pieces.length === 0) errors.add('Yol çok kısa');
-    if (cost > city.treasury.balance) errors.add('Yetersiz bütçe');
+    if (pieces.length === 0) errors.add(tr('Yol çok kısa'));
+    if (cost > city.treasury.balance) errors.add(tr('Yetersiz bütçe'));
     this.pathErrors = [...errors];
     const valid = this.pathErrors.length === 0;
     this.preview.showPath(pts.length > 1 ? pts : [this.start!.point, this.cursor!.point], this.type.width, valid ? 'valid' : 'invalid', h, () => this.elevation);
@@ -336,7 +337,7 @@ export class RoadTool implements Tool {
     }
     const res = this.ctx.city.buildRoadPath(this.type, pieces, this.start, endAnchor, this.surface, this.elevation, this.bridge);
     if (res.error || res.endNode === null) {
-      this.ctx.events.emit('toast', { kind: 'error', text: res.error ?? 'Yol inşa edilemedi' });
+      this.ctx.events.emit('toast', { kind: 'error', text: res.error ?? tr('Yol inşa edilemedi') });
       return;
     }
     this.ctx.events.emit('sfx', 'road');
@@ -366,7 +367,7 @@ export class RoadTool implements Tool {
       elevB: p.elevB,
       valid: p.valid,
       errors: p.errors,
-      ...(p.buildings.length ? { notes: [`Yolun geçtiği ${p.buildings.length} bina yıkılır`] } : {}),
+      ...(p.buildings.length ? { notes: [tr`Yolun geçtiği ${p.buildings.length} bina yıkılır`] } : {}),
     });
   }
 
@@ -380,7 +381,7 @@ export class RoadTool implements Tool {
     }
     const endNode = this.ctx.city.buildRoad(plan);
     if (endNode === null) {
-      this.ctx.events.emit('toast', { kind: 'error', text: 'Yol inşa edilemedi' });
+      this.ctx.events.emit('toast', { kind: 'error', text: tr('Yol inşa edilemedi') });
       return;
     }
     this.ctx.events.emit('sfx', 'road');
@@ -422,7 +423,7 @@ export class RoadTool implements Tool {
       }
       if (this.ctx.city.upgradeRoad(this.upgrade)) {
         this.ctx.events.emit('sfx', 'upgrade');
-        this.ctx.events.emit('toast', { kind: 'success', text: `Yol ${this.type.name} olarak yenilendi` });
+        this.ctx.events.emit('toast', { kind: 'success', text: tr`Yol ${this.type.name} olarak yenilendi` });
       }
       this.refresh();
       return;
@@ -501,5 +502,5 @@ function displacedNotes(d: UpgradePlan['displaced']): string[] | undefined {
   if (!d?.length) return undefined;
   const moved = d.filter((x) => x.to).length;
   const gone = d.length - moved;
-  return [moved ? `${moved} bina geri çekilir` : '', gone ? `${gone} bina yıkılır` : ''].filter(Boolean);
+  return [moved ? tr`${moved} bina geri çekilir` : '', gone ? tr`${gone} bina yıkılır` : ''].filter(Boolean);
 }

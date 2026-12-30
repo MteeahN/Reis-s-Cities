@@ -2,13 +2,14 @@ import { SaveError, makeMeta, newId, validateSave, type CitySaveData, type SaveM
 import { IndexedDbSaveBackend, MemorySaveBackend, SaveStore } from '../game/save/SaveStore';
 import { getGame } from './gameBridge';
 import { useGameStore } from './gameStore';
+import { LANG, setLanguage, tr, type Lang } from '../i18n';
 
 const persistent = IndexedDbSaveBackend.available();
 const store = new SaveStore(persistent ? new IndexedDbSaveBackend() : new MemorySaveBackend());
 useGameStore.setState({ storagePersistent: persistent });
 
 const toast = (kind: 'success' | 'error' | 'warning' | 'info', text: string) => useGameStore.getState().pushToast(kind, text);
-const message = (e: unknown) => (e instanceof SaveError ? e.message : `Beklenmeyen hata: ${e instanceof Error ? e.message : String(e)}`);
+const message = (e: unknown) => (e instanceof SaveError ? e.message : tr`Beklenmeyen hata: ${e instanceof Error ? e.message : String(e)}`);
 
 export const autosaveSlot = (cityId: string) => `auto-${cityId}`;
 
@@ -45,12 +46,12 @@ export function saveCity(kind: 'manual' | 'auto', asNew = false): Promise<boolea
     .write(meta, data)
     .then(() => {
       useGameStore.setState({ lastSavedAt: data.savedAt, ...(kind === 'manual' ? { currentSlot: id } : {}) });
-      if (kind === 'manual') toast('success', `“${data.name}” kaydedildi`);
+      if (kind === 'manual') toast('success', tr`“${data.name}” kaydedildi`);
       void refreshSaves();
       return true;
     })
     .catch((e) => {
-      toast('error', `Kayıt başarısız. ${message(e)}`);
+      toast('error', tr`Kayıt başarısız. ${message(e)}`);
       return false;
     })
     .finally(() => {
@@ -58,6 +59,37 @@ export function saveCity(kind: 'manual' | 'auto', asNew = false): Promise<boolea
       useGameStore.setState({ saving: false });
     });
   return inFlight;
+}
+
+const RESUME_KEY = 'reis.resume';
+
+/**
+ * Switches the interface language: the page reloads, so a running city is
+ * saved first (in its autosave slot, whatever the autosave setting) and opened
+ * again after it. Nothing changes if that save fails.
+ */
+export async function changeLanguage(lang: Lang): Promise<void> {
+  if (lang === LANG) return;
+  const game = getGame();
+  if (useGameStore.getState().screen === 'playing' && game?.isStarted) {
+    if (!persistent || !(await saveCity('auto'))) {
+      toast('warning', tr('Dil değişmedi: şehir kaydedilemedi, sayfa yenilenirse kaybolurdu.'));
+      return;
+    }
+    sessionStorage.setItem(RESUME_KEY, autosaveSlot(game.cityId));
+  }
+  if (!setLanguage(lang)) {
+    sessionStorage.removeItem(RESUME_KEY);
+    toast('warning', tr('Dil değişmedi: tarayıcı ayarı saklayamıyor.'));
+  }
+}
+
+/** After a language change: opens the city that was running before the reload. */
+export async function resumeAfterReload(): Promise<void> {
+  const id = sessionStorage.getItem(RESUME_KEY);
+  if (!id) return;
+  sessionStorage.removeItem(RESUME_KEY);
+  await loadSave(id);
 }
 
 /** Opens a saved city: the engine is (re)started with it. */
@@ -83,7 +115,7 @@ function startWith(data: CitySaveData, slot: string | null): void {
     cityName: data.name,
     seedText: String(data.seed),
     screen: 'loading',
-    loading: { fraction: 0, label: 'Kayıt açılıyor' },
+    loading: { fraction: 0, label: tr('Kayıt açılıyor') },
     error: null,
     settingsOpen: false,
     popup: null,
@@ -130,16 +162,16 @@ export async function exportSave(id?: string): Promise<void> {
 /** Reads a .json save file, checks it and stores it as a new manual slot. */
 export async function importSave(file: File): Promise<boolean> {
   try {
-    if (file.size > 64 * 1024 * 1024) throw new SaveError('Dosya çok büyük.');
+    if (file.size > 64 * 1024 * 1024) throw new SaveError(tr('Dosya çok büyük.'));
     let raw: unknown;
     try {
       raw = JSON.parse(await file.text());
     } catch {
-      throw new SaveError('Kayıt dosyası okunamadı: geçerli bir JSON dosyası değil');
+      throw new SaveError(tr('Kayıt dosyası okunamadı: geçerli bir JSON dosyası değil'));
     }
     const { data, warnings } = validateSave(raw);
     await store.write(makeMeta(data, newId(), 'manual', ''), data);
-    toast('success', `“${data.name}” içe aktarıldı`);
+    toast('success', tr`“${data.name}” içe aktarıldı`);
     for (const w of warnings) toast('warning', w);
     await refreshSaves();
     return true;

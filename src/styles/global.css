@@ -1166,7 +1166,7 @@ kbd {
   right: 10px;
   width: 290px;
   padding: 12px 14px 14px;
-  z-index: 5;
+  z-index: 7; /* over the first-steps card (5) and the news ticker (6) */
 }
 .segmented {
   display: grid;
@@ -1350,8 +1350,10 @@ kbd {
   border: 1px solid var(--border-strong);
 }
 .menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 16px;
-  text-align: center;
   font-size: 11px;
   color: var(--faint);
 }
@@ -1412,6 +1414,12 @@ kbd {
 }
 .segmented.three {
   grid-template-columns: repeat(3, 1fr);
+}
+.segmented.lang-picker {
+  grid-template-columns: repeat(2, 1fr);
+}
+.lang-picker button {
+  padding-inline: 14px;
 }
 .segmented.five {
   grid-template-columns: repeat(5, 1fr);

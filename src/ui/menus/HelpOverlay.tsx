@@ -1,62 +1,63 @@
 import { useGameStore } from '../../store/gameStore';
 import { Icon } from '../components/Icon';
+import { tr } from '../../i18n';
 
 export const KEY_GROUPS: { title: string; rows: [string, string][] }[] = [
   {
-    title: 'Kamera',
+    title: tr('Kamera'),
     rows: [
-      ['W A S D / Oklar', 'Kamerayı hareket ettir (Shift: hızlı)'],
-      ['Fare tekerleği', 'İmlece doğru yakınlaş / uzaklaş'],
-      ['Sağ fare + sürükle', 'Döndür ve eğ'],
-      ['Orta fare + sürükle', 'Haritayı kaydır'],
-      ['Q / E', 'Sola / sağa döndür'],
-      ['C / Home', 'Şehir merkezine dön'],
-      ['F', 'Seçili alana odaklan'],
-      ['F2', 'Yavaş kamera (video çekimi için)'],
+      [tr('W A S D / Oklar'), tr('Kamerayı hareket ettir (Shift: hızlı)')],
+      [tr('Fare tekerleği'), tr('İmlece doğru yakınlaş / uzaklaş')],
+      [tr('Sağ fare + sürükle'), tr('Döndür ve eğ')],
+      [tr('Orta fare + sürükle'), tr('Haritayı kaydır')],
+      ['Q / E', tr('Sola / sağa döndür')],
+      [tr('C / Home'), tr('Şehir merkezine dön')],
+      ['F', tr('Seçili alana odaklan')],
+      ['F2', tr('Yavaş kamera (video çekimi için)')],
     ],
   },
   {
-    title: 'Araçlar',
+    title: tr('Araçlar'),
     rows: [
-      ['Sol fare', 'Seç / yerleştir'],
-      ['V', 'Seçim aracı'],
-      ['Y', 'Yol aracı'],
-      ['Z', 'Bölgeleme aracı'],
-      ['[ / ]', 'Fırça boyutu / parsel derinliği'],
-      ['B', 'Bina aracı'],
-      ['P / U / J', 'Elektrik / Su / Hizmetler'],
-      ['L', 'Bilgi katmanları'],
-      ['T', 'Trafik yoğunluğu katmanı'],
-      ['X / Delete', 'Yıkım aracı'],
-      ['M', 'Bina taşıma aracı (R ile döndür)'],
-      ['Ctrl+Z / Ctrl+Y', 'Bina işlemini geri al / yinele'],
-      ['R', 'Binayı döndür'],
-      ['Ctrl (yol)', 'Izgara ve açı yakalamayı kapat'],
-      ['Sağ tık (yol)', 'Çizimi iptal et'],
-      ['ESC', 'İşlemi iptal et / araçtan çık'],
-      ['G', 'Izgarayı göster / gizle'],
+      [tr('Sol fare'), tr('Seç / yerleştir')],
+      ['V', tr('Seçim aracı')],
+      ['Y', tr('Yol aracı')],
+      ['Z', tr('Bölgeleme aracı')],
+      ['[ / ]', tr('Fırça boyutu / parsel derinliği')],
+      ['B', tr('Bina aracı')],
+      ['P / U / J', tr('Elektrik / Su / Hizmetler')],
+      ['L', tr('Bilgi katmanları')],
+      ['T', tr('Trafik yoğunluğu katmanı')],
+      ['X / Delete', tr('Yıkım aracı')],
+      ['M', tr('Bina taşıma aracı (R ile döndür)')],
+      ['Ctrl+Z / Ctrl+Y', tr('Bina işlemini geri al / yinele')],
+      ['R', tr('Binayı döndür')],
+      [tr('Ctrl (yol)'), tr('Izgara ve açı yakalamayı kapat')],
+      [tr('Sağ tık (yol)'), tr('Çizimi iptal et')],
+      ['ESC', tr('İşlemi iptal et / araçtan çık')],
+      ['G', tr('Izgarayı göster / gizle')],
     ],
   },
   {
-    title: 'Zaman',
+    title: tr('Zaman'),
     rows: [
-      ['Space', 'Duraklat / devam et'],
-      ['1 / 2 / 3', 'Normal / 2x / 3x hız'],
-      ['K', 'Trafik düzenleme (tek yön, lamba, dur levhası, döner kavşak; Tab: mod)'],
-      ['E', 'Arazi: yükselt, alçalt, düzle, yumuşat, gölet ( [ / ] fırça)'],
-      ['Q', 'Zemin kaplama (parke, karo, tuğla, çakıl, kum, çim, ahşap)'],
-      ['N', 'Süsler: bank, çardak, havuz, oyun alanı… (R: döndür)'],
-      ['O', 'Otobüs: durak koy, hat çiz (Tab: mod, Enter: hattı aç); garaj gerekir, panelden hat düzenlenir'],
-      ['I', 'Şehirde yürü: WASD yürü, Shift koş, tıklayıp fareyle bak, Esc çık'],
-      ['V (yürürken)', 'Birinci / üçüncü şahıs'],
-      ['F (yürürken)', 'Arabaya bin / in: W/S gaz-fren, A/D direksiyon, Boşluk el freni'],
-      ['Metro aracı', 'İstasyonlara sırayla tıkla, Enter: hattı kur, Backspace: son istasyonu sil, Esc: baştan'],
-      ['Çiftlik aracı', 'Ürün seç, sürükleyerek tarla çiz'],
-      ['Süsler', 'Tek / Sıra / Serpme; ayna açıkken Shift+tık: ayna çizgisini taşı'],
-      ['Fotoğraf modu', 'Üst çubuktaki kamera; Esc çıkar'],
-      ['PageUp / PageDown', 'Yol aracında yolu yükselt / alçalt'],
-      ['Ctrl+S', 'Şehri kaydet'],
-      ['H / F1', 'Bu pencere'],
+      ['Space', tr('Duraklat / devam et')],
+      ['1 / 2 / 3', tr('Normal / 2x / 3x hız')],
+      ['K', tr('Trafik düzenleme (tek yön, lamba, dur levhası, döner kavşak; Tab: mod)')],
+      ['E', tr('Arazi: yükselt, alçalt, düzle, yumuşat, gölet ( [ / ] fırça)')],
+      ['Q', tr('Zemin kaplama (parke, karo, tuğla, çakıl, kum, çim, ahşap)')],
+      ['N', tr('Süsler: bank, çardak, havuz, oyun alanı… (R: döndür)')],
+      ['O', tr('Otobüs: durak koy, hat çiz (Tab: mod, Enter: hattı aç); garaj gerekir, panelden hat düzenlenir')],
+      ['I', tr('Şehirde yürü: WASD yürü, Shift koş, tıklayıp fareyle bak, Esc çık')],
+      [tr('V (yürürken)'), tr('Birinci / üçüncü şahıs')],
+      [tr('F (yürürken)'), tr('Arabaya bin / in: W/S gaz-fren, A/D direksiyon, Boşluk el freni')],
+      [tr('Metro aracı'), tr('İstasyonlara sırayla tıkla, Enter: hattı kur, Backspace: son istasyonu sil, Esc: baştan')],
+      [tr('Çiftlik aracı'), tr('Ürün seç, sürükleyerek tarla çiz')],
+      [tr('Süsler'), tr('Tek / Sıra / Serpme; ayna açıkken Shift+tık: ayna çizgisini taşı')],
+      [tr('Fotoğraf modu'), tr('Üst çubuktaki kamera; Esc çıkar')],
+      ['PageUp / PageDown', tr('Yol aracında yolu yükselt / alçalt')],
+      ['Ctrl+S', tr('Şehri kaydet')],
+      ['H / F1', tr('Bu pencere')],
     ],
   },
 ];
@@ -67,10 +68,10 @@ export function HelpOverlay() {
   if (!open) return null;
   return (
     <div className="modal-backdrop" onClick={() => set({ helpOpen: false })}>
-      <div className="panel modal" role="dialog" aria-label="Kontroller" onClick={(e) => e.stopPropagation()} data-testid="help">
+      <div className="panel modal" role="dialog" aria-label={tr('Kontroller')} onClick={(e) => e.stopPropagation()} data-testid="help">
         <div className="panel-header">
-          <h3><Icon name="help" size={16} /> Kontroller</h3>
-          <button className="icon-btn small" onClick={() => set({ helpOpen: false })} title="Kapat">
+          <h3><Icon name="help" size={16} />{tr(' Kontroller')}</h3>
+          <button className="icon-btn small" onClick={() => set({ helpOpen: false })} title={tr('Kapat')}>
             <Icon name="close" size={14} />
           </button>
         </div>

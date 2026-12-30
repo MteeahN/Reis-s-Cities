@@ -3,18 +3,19 @@ import { getBuilding, type ServiceKind } from '../data/buildings';
 import { ZoneType } from '../data/zones';
 import type { PlacedBuilding } from '../entities/building/BuildingRegistry';
 import type { Household } from './Population';
+import { tr } from '../../i18n';
 
 const N = GRID_CELLS;
 
 export const SERVICE_KINDS: ServiceKind[] = ['police', 'fire', 'health', 'education', 'highEducation', 'garbage'];
 
 export const SERVICE_LABEL: Record<ServiceKind, string> = {
-  police: 'Polis',
-  fire: 'İtfaiye',
-  health: 'Sağlık',
-  education: 'İlkokul',
-  highEducation: 'Lise',
-  garbage: 'Çöp toplama',
+  police: tr('Polis'),
+  fire: tr('İtfaiye'),
+  health: tr('Sağlık'),
+  education: tr('İlkokul'),
+  highEducation: tr('Lise'),
+  garbage: tr('Çöp toplama'),
 };
 
 export interface StationLoad {

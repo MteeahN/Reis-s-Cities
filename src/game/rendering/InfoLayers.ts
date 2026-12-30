@@ -5,6 +5,7 @@ import type { PlacedBuilding } from '../entities/building/BuildingRegistry';
 import type { City } from '../systems/City';
 import { CELL_SIZE } from '../core/config';
 import { DEPOT_ID, WALK } from '../simulation/Transit';
+import { tr } from '../../i18n';
 
 const N = GRID_CELLS;
 
@@ -34,22 +35,22 @@ export interface InfoLayerDef {
 }
 
 export const INFO_LAYERS: readonly InfoLayerDef[] = [
-  { id: 'power', name: 'Elektrik', legend: [['#ffd23c', 'Şebekede elektrik var'], ['#3fd18a', 'Bina besleniyor'], ['#f05a50', 'Bina elektriksiz']] },
-  { id: 'water', name: 'Su', legend: [['#1f5fd0', 'Su borusu'], ['#4aa3ff', 'Su hizmet alanı'], ['#f05a50', 'Bina susuz']] },
-  { id: 'sewage', name: 'Kanalizasyon', legend: [['#1f5fd0', 'Boru'], ['#a67c45', 'Kanalizasyon alanı'], ['#f05a50', 'Atık su toplanmıyor']] },
-  { id: 'police', name: 'Polis', legend: [['#3fd18a', 'İyi kapsama'], ['#f05a50', 'Kapsama yok']] },
-  { id: 'crime', name: 'Suç oranı', legend: [['#3fd18a', 'Düşük'], ['#f05a50', 'Yüksek']] },
-  { id: 'fire', name: 'İtfaiye', legend: [['#3fd18a', 'İyi kapsama'], ['#f05a50', 'Kapsama yok']] },
-  { id: 'health', name: 'Sağlık', legend: [['#3fd18a', 'Hastane kapsaması / sağlıklı sakinler'], ['#f05a50', 'Kapsama yok / hasta sakinler']] },
-  { id: 'education', name: 'Eğitim', legend: [['#3fd18a', 'Okul kapsaması / eğitimli sakinler'], ['#f05a50', 'Kapsama yok / eğitimsiz sakinler']] },
-  { id: 'garbage', name: 'Çöp', legend: [['#3fd18a', 'Toplanıyor'], ['#f05a50', 'Toplanmıyor']] },
-  { id: 'landValue', name: 'Arazi değeri', legend: [['#f05a50', 'Düşük'], ['#ffd23c', 'Orta'], ['#3fd18a', 'Yüksek']] },
-  { id: 'pollution', name: 'Kirlilik', legend: [['#3fd18a', 'Temiz'], ['#8a4fd0', 'Kirli (sanayi, egzoz, atık su)']] },
-  { id: 'traffic', name: 'Trafik yoğunluğu', legend: [['#3fd18a', 'Akıcı'], ['#ffd23c', 'Yoğun'], ['#f05a50', 'Kapasite aşıldı'], ['#8e1f1f', 'Tıkalı']] },
-  { id: 'noise', name: 'Gürültü', legend: [['#3fd18a', 'Sessiz'], ['#ff8a3c', 'Gürültülü (trafik, sanayi)']] },
-  { id: 'transit', name: 'Toplu taşıma', legend: [['#2f7dd1', 'Çalışan hattın durağına yürüme mesafesi'], ['#8a8f96', 'Hatsız / otobüssüz durak çevresi'], ['#3fd18a', 'Otobüse binen haneler']] },
-  { id: 'happiness', name: 'Mutluluk', legend: [['#f05a50', 'Mutsuz'], ['#ffd23c', 'Orta'], ['#3fd18a', 'Mutlu']] },
-  { id: 'eras', name: 'Dönemler ve miras', legend: [['#7a4a2a', 'Kuruluş (60+ gün)'], ['#b07a4a', 'Eski (30–60 gün)'], ['#d9c3a0', 'Yerleşik (10–30 gün)'], ['#e8eef2', 'Yeni (10 günden az)'], ['#f2c94c', 'Sit alanı (miras)']] },
+  { id: 'power', name: tr('Elektrik'), legend: [['#ffd23c', tr('Şebekede elektrik var')], ['#3fd18a', tr('Bina besleniyor')], ['#f05a50', tr('Bina elektriksiz')]] },
+  { id: 'water', name: tr('Su'), legend: [['#1f5fd0', tr('Su borusu')], ['#4aa3ff', tr('Su hizmet alanı')], ['#f05a50', tr('Bina susuz')]] },
+  { id: 'sewage', name: tr('Kanalizasyon'), legend: [['#1f5fd0', tr('Boru')], ['#a67c45', tr('Kanalizasyon alanı')], ['#f05a50', tr('Atık su toplanmıyor')]] },
+  { id: 'police', name: tr('Polis'), legend: [['#3fd18a', tr('İyi kapsama')], ['#f05a50', tr('Kapsama yok')]] },
+  { id: 'crime', name: tr('Suç oranı'), legend: [['#3fd18a', tr('Düşük')], ['#f05a50', tr('Yüksek')]] },
+  { id: 'fire', name: tr('İtfaiye'), legend: [['#3fd18a', tr('İyi kapsama')], ['#f05a50', tr('Kapsama yok')]] },
+  { id: 'health', name: tr('Sağlık'), legend: [['#3fd18a', tr('Hastane kapsaması / sağlıklı sakinler')], ['#f05a50', tr('Kapsama yok / hasta sakinler')]] },
+  { id: 'education', name: tr('Eğitim'), legend: [['#3fd18a', tr('Okul kapsaması / eğitimli sakinler')], ['#f05a50', tr('Kapsama yok / eğitimsiz sakinler')]] },
+  { id: 'garbage', name: tr('Çöp'), legend: [['#3fd18a', tr('Toplanıyor')], ['#f05a50', tr('Toplanmıyor')]] },
+  { id: 'landValue', name: tr('Arazi değeri'), legend: [['#f05a50', tr('Düşük')], ['#ffd23c', tr('Orta')], ['#3fd18a', tr('Yüksek')]] },
+  { id: 'pollution', name: tr('Kirlilik'), legend: [['#3fd18a', tr('Temiz')], ['#8a4fd0', tr('Kirli (sanayi, egzoz, atık su)')]] },
+  { id: 'traffic', name: tr('Trafik yoğunluğu'), legend: [['#3fd18a', tr('Akıcı')], ['#ffd23c', tr('Yoğun')], ['#f05a50', tr('Kapasite aşıldı')], ['#8e1f1f', tr('Tıkalı')]] },
+  { id: 'noise', name: tr('Gürültü'), legend: [['#3fd18a', tr('Sessiz')], ['#ff8a3c', tr('Gürültülü (trafik, sanayi)')]] },
+  { id: 'transit', name: tr('Toplu taşıma'), legend: [['#2f7dd1', tr('Çalışan hattın durağına yürüme mesafesi')], ['#8a8f96', tr('Hatsız / otobüssüz durak çevresi')], ['#3fd18a', tr('Otobüse binen haneler')]] },
+  { id: 'happiness', name: tr('Mutluluk'), legend: [['#f05a50', tr('Mutsuz')], ['#ffd23c', tr('Orta')], ['#3fd18a', tr('Mutlu')]] },
+  { id: 'eras', name: tr('Dönemler ve miras'), legend: [['#7a4a2a', tr('Kuruluş (60+ gün)')], ['#b07a4a', tr('Eski (30–60 gün)')], ['#d9c3a0', tr('Yerleşik (10–30 gün)')], ['#e8eef2', tr('Yeni (10 günden az)')], ['#f2c94c', tr('Sit alanı (miras)')]] },
 ];
 
 /** Era of a building by its age in days (the eras layer). */

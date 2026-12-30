@@ -3,6 +3,7 @@ import type { ToolId } from '../../game/core/events';
 import { getGame } from '../../store/gameBridge';
 import { useGameStore } from '../../store/gameStore';
 import { Icon } from '../components/Icon';
+import { tr } from '../../i18n';
 
 interface Step {
   mission: string;
@@ -18,15 +19,15 @@ interface Step {
  * the player already knows can be put aside ("Biliyorum").
  */
 export const FIRST_STEPS: readonly Step[] = [
-  { mission: 'first_road', title: 'Yol çizin', text: 'Yollar (Y) aracını seçip haritaya sürükleyerek bir cadde çizin. Şehir girişindeki otoyola bağlayın.', show: { tool: 'road' } },
-  { mission: 'first_zone', title: 'Konut bölgesi açın', text: 'Bölgeleme (Z) → Konut. Yolun iki yanını boyayın; evler yalnızca yola bakan parsellerde gelişir.', show: { tool: 'zone', zone: 1 } },
-  { mission: 'first_power', title: 'Elektrik verin', text: 'Elektrik (P) menüsünden bir santral kurun, sonra evlere kadar elektrik hattı çekin.', show: { tool: 'power' } },
-  { mission: 'first_water', title: 'Su verin', text: 'Su (U) menüsünden bir su kulesi ya da kıyıya pompa kurun, sonra evlere kadar su borusu döşeyin.', show: { tool: 'water' } },
-  { mission: 'first_residents', title: 'İlk sakinleri bekleyin', text: 'Konut talebi doluysa evler inşa edilir ve sakinler taşınır. Hızı 2× veya 3× yapabilirsiniz.' },
-  { mission: 'mixed_city', title: 'İş yerleri açın', text: 'Ticaret ve sanayi bölgeleri çizin. Sakinlerin çalışacak ve alışveriş yapacak yerlere ihtiyacı var.', show: { tool: 'zone', zone: 2 } },
-  { mission: 'pop_100', title: '100 kişiye ulaşın', text: 'Talebi izleyerek bölgeleri büyütün. Mutsuz haneler taşınır; panelde dertlerine bakın.' },
-  { mission: 'sewage', title: 'Atık suyu toplayın', text: 'Su menüsünden bir atık su tesisi kurun. Kanalizasyonu olmayan binalar 3. seviyeye çıkamaz.', show: { tool: 'water' } },
-  { mission: 'services', title: 'Kamu hizmetlerini açın', text: 'Hizmetler menüsünden polis, itfaiye, sağlık ve okul kurun. Kapsama alanları sağlığı, suçu ve eğitimi belirler.', show: { tool: 'services' } },
+  { mission: 'first_road', title: tr('Yol çizin'), text: tr('Yollar (Y) aracını seçip haritaya sürükleyerek bir cadde çizin. Şehir girişindeki otoyola bağlayın.'), show: { tool: 'road' } },
+  { mission: 'first_zone', title: tr('Konut bölgesi açın'), text: tr('Bölgeleme (Z) → Konut. Yolun iki yanını boyayın; evler yalnızca yola bakan parsellerde gelişir.'), show: { tool: 'zone', zone: 1 } },
+  { mission: 'first_power', title: tr('Elektrik verin'), text: tr('Elektrik (P) menüsünden bir santral kurun, sonra evlere kadar elektrik hattı çekin.'), show: { tool: 'power' } },
+  { mission: 'first_water', title: tr('Su verin'), text: tr('Su (U) menüsünden bir su kulesi ya da kıyıya pompa kurun, sonra evlere kadar su borusu döşeyin.'), show: { tool: 'water' } },
+  { mission: 'first_residents', title: tr('İlk sakinleri bekleyin'), text: tr('Konut talebi doluysa evler inşa edilir ve sakinler taşınır. Hızı 2× veya 3× yapabilirsiniz.') },
+  { mission: 'mixed_city', title: tr('İş yerleri açın'), text: tr('Ticaret ve sanayi bölgeleri çizin. Sakinlerin çalışacak ve alışveriş yapacak yerlere ihtiyacı var.'), show: { tool: 'zone', zone: 2 } },
+  { mission: 'pop_100', title: tr('100 kişiye ulaşın'), text: tr('Talebi izleyerek bölgeleri büyütün. Mutsuz haneler taşınır; panelde dertlerine bakın.') },
+  { mission: 'sewage', title: tr('Atık suyu toplayın'), text: tr('Su menüsünden bir atık su tesisi kurun. Kanalizasyonu olmayan binalar 3. seviyeye çıkamaz.'), show: { tool: 'water' } },
+  { mission: 'services', title: tr('Kamu hizmetlerini açın'), text: tr('Hizmetler menüsünden polis, itfaiye, sağlık ve okul kurun. Kapsama alanları sağlığı, suçu ve eğitimi belirler.'), show: { tool: 'services' } },
 ];
 
 const SKIP_KEY = 'reis.firstSteps.skipped';
@@ -70,9 +71,9 @@ export function Tutorial() {
   return (
     <aside className={`panel tutorial ${open ? '' : 'collapsed'}`} data-testid="tutorial" aria-live="polite">
       <div className="tutorial-head">
-        <button className="tutorial-toggle" onClick={() => setOpen(!open)} title={open ? 'Küçült' : 'Aç'} data-testid="tutorial-toggle-open">
+        <button className="tutorial-toggle" onClick={() => setOpen(!open)} title={open ? tr('Küçült') : tr('Aç')} data-testid="tutorial-toggle-open">
           <span className="chip">
-            İlk adımlar {finished} / {FIRST_STEPS.length}
+            {tr('İlk adımlar ')}{finished} / {FIRST_STEPS.length}
           </span>
           <span className="tutorial-dots" aria-hidden>
             {FIRST_STEPS.map((s, n) => (
@@ -80,7 +81,7 @@ export function Tutorial() {
             ))}
           </span>
         </button>
-        <button className="icon-btn small" onClick={close} title="İlk adımları kapat (Ayarlar'dan yeniden açılır)" data-testid="tutorial-close">
+        <button className="icon-btn small" onClick={close} title={tr("İlk adımları kapat (Ayarlar'dan yeniden açılır)")} data-testid="tutorial-close">
           <Icon name="close" size={14} />
         </button>
       </div>
@@ -89,18 +90,18 @@ export function Tutorial() {
           <strong className="tutorial-title">{step.title}</strong>
           <p className="tutorial-text">{step.text}</p>
           {progress(step.mission) > 0 && progress(step.mission) < 0.99 && (
-            <div className="progress small" title="İlerleme">
+            <div className="progress small" title={tr('İlerleme')}>
               <span style={{ width: `${Math.round(progress(step.mission) * 100)}%` }} />
             </div>
           )}
           <div className="tutorial-actions">
             {step.show && (
               <button className="btn small primary" onClick={show} data-testid="tutorial-show">
-                Göster
+                {tr('Göster')}
               </button>
             )}
-            <button className="btn small" onClick={skip} title="Bu adımı biliyorum; listeden çıkar" data-testid="tutorial-skip">
-              Biliyorum, geç
+            <button className="btn small" onClick={skip} title={tr('Bu adımı biliyorum; listeden çıkar')} data-testid="tutorial-skip">
+              {tr('Biliyorum, geç')}
             </button>
           </div>
           <ol className="tutorial-steps">

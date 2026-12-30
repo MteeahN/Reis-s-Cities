@@ -3,6 +3,7 @@ import type { TransitToolState } from '../core/events';
 import { MouseButton, type PointerInfo } from '../core/Input';
 import { RoadPreview } from './placement/RoadPreview';
 import type { Tool, ToolContext } from './Tool';
+import { LOCALE, tr } from '../../i18n';
 
 /**
  * Bus transit.
@@ -52,26 +53,26 @@ export class TransitTool implements Tool {
     if (g) {
       const stop = city.transit.stopAt(g.x, g.z);
       if (this.state.mode === 'stop') {
-        if (stop) hint = 'Tıklayın: durağı kaldır';
+        if (stop) hint = tr('Tıklayın: durağı kaldır');
         else {
           const err = city.busStopError(g.x, g.z);
-          hint = err ?? 'Tıklayın: durak koy';
+          hint = err ?? tr('Tıklayın: durak koy');
           const near = city.roads.nearestEdge(g.x, g.z, 6, true);
           if (near && !err) markers.push(near.point);
         }
       } else if (this.state.mode === 'edit') {
         const line = this.state.editLine !== null ? city.transit.lines.get(this.state.editLine) : undefined;
-        if (!line) hint = 'Düzenlenecek hattı panelden seçin';
+        if (!line) hint = tr('Düzenlenecek hattı panelden seçin');
         else if (stop) {
           markers.push(stop);
           const on = line.stops.includes(stop.id);
-          hint = on ? (line.stops.length > 2 ? `Tıklayın: durağı ${line.name} hattından çıkar` : 'Hat en az iki duraktan geçer') : `Tıklayın: durağı ${line.name} hattına ekle`;
-        } else hint = `${line.name}: bir durağa tıklayın (ekle / çıkar) · ESC bitir`;
+          hint = on ? (line.stops.length > 2 ? tr`Tıklayın: durağı ${line.name} hattından çıkar` : tr('Hat en az iki duraktan geçer')) : tr`Tıklayın: durağı ${line.name} hattına ekle`;
+        } else hint = tr`${line.name}: bir durağa tıklayın (ekle / çıkar) · ESC bitir`;
       } else {
         if (stop) {
           markers.push(stop);
-          hint = this.state.draft.length >= 2 && stop.id === this.state.draft[0] ? 'Tıklayın: hattı aç' : 'Tıklayın: durağı hatta ekle';
-        } else hint = this.state.draft.length ? 'Sıradaki durağa tıklayın (ilk durak ya da Enter: hattı aç)' : 'İlk durağa tıklayın';
+          hint = this.state.draft.length >= 2 && stop.id === this.state.draft[0] ? tr('Tıklayın: hattı aç') : tr('Tıklayın: durağı hatta ekle');
+        } else hint = this.state.draft.length ? tr('Sıradaki durağa tıklayın (ilk durak ya da Enter: hattı aç)') : tr('İlk durağa tıklayın');
       }
     }
     if (markers.length) this.preview.setMarkers(markers.slice(-3), 5, h);
@@ -89,17 +90,17 @@ export class TransitTool implements Tool {
     const city = this.ctx.city;
     const draft = this.state.draft;
     if (draft.length < 2) {
-      this.ctx.events.emit('toast', { kind: 'warning', text: 'Bir hat en az iki duraktan geçer' });
+      this.ctx.events.emit('toast', { kind: 'warning', text: tr('Bir hat en az iki duraktan geçer') });
       return;
     }
     const id = city.createBusLine(draft);
     if (id === null) {
-      this.ctx.events.emit('toast', { kind: 'error', text: `Hat açılamadı: ${city.busFleetError(1) ?? 'durakları kontrol edin'}` });
+      this.ctx.events.emit('toast', { kind: 'error', text: tr`Hat açılamadı: ${city.busFleetError(1) ?? tr('durakları kontrol edin')}` });
       return;
     }
     const line = city.transit.lines.get(id)!;
     const route = city.transit.route(line);
-    this.ctx.events.emit('toast', route.ok ? { kind: 'success', text: `${line.name} açıldı: ${draft.length} durak, ${(route.length / 1000).toFixed(1)} km` } : { kind: 'warning', text: `${line.name} açıldı ama bazı duraklar arasında yol yok: otobüsler çalışmaz` });
+    this.ctx.events.emit('toast', route.ok ? { kind: 'success', text: tr`${line.name} açıldı: ${draft.length} durak, ${(route.length / 1000).toFixed(1)} km` } : { kind: 'warning', text: tr`${line.name} açıldı ama bazı duraklar arasında yol yok: otobüsler çalışmaz` });
     this.ctx.events.emit('sfx', 'place');
     this.state = { ...this.state, draft: [] };
     this.refresh();
@@ -122,7 +123,7 @@ export class TransitTool implements Tool {
     if (this.state.mode === 'stop') {
       if (stop) {
         const refund = city.removeBusStop(stop.id);
-        this.ctx.events.emit('toast', { kind: 'info', text: `Durak kaldırıldı (+₺${refund.toLocaleString('tr-TR')} iade)` });
+        this.ctx.events.emit('toast', { kind: 'info', text: tr`Durak kaldırıldı (+₺${refund.toLocaleString(LOCALE)} iade)` });
       } else {
         const err = city.busStopError(ground.x, ground.z);
         if (err) this.ctx.events.emit('toast', { kind: 'error', text: err });
@@ -133,7 +134,7 @@ export class TransitTool implements Tool {
       if (stop && id !== null) {
         const r = city.toggleLineStop(id, stop.id);
         if (r) this.ctx.events.emit('sfx', 'place');
-        else this.ctx.events.emit('toast', { kind: 'warning', text: 'Bir hat en az iki duraktan geçer' });
+        else this.ctx.events.emit('toast', { kind: 'warning', text: tr('Bir hat en az iki duraktan geçer') });
       }
     } else if (stop) {
       if (this.state.draft.length >= 2 && stop.id === this.state.draft[0]) {

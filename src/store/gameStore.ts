@@ -49,6 +49,7 @@ import type { Advice } from '../game/systems/Advisors';
 import type { RoadSurface } from '../game/data/roads';
 import type { BridgeStyle } from '../game/data/bridges';
 import type { StatsSample } from '../game/systems/StatsHistory';
+import { tr } from '../i18n';
 
 export type Screen = 'menu' | 'loading' | 'playing' | 'error';
 
@@ -231,7 +232,7 @@ export const INITIAL_GAME_STATE = {
 
 export const useGameStore = create<GameUIState>((set) => ({
   screen: 'menu',
-  cityName: 'Yeni Şehir',
+  cityName: tr('Yeni Şehir'),
   seedText: '',
   newSandbox: false,
   newMap: 'river',

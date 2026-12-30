@@ -12,6 +12,7 @@ import { parseShaped } from './shapes';
 import { ZoneType, type ZoneKind } from './zones';
 import { INFRA_BUILDINGS } from './infrastructure';
 import { cityHallModel, clockTowerModel, monumentModel, plazaModel } from './models/landmarks';
+import { tr } from '../../i18n';
 
 export type BuildingCategory = 'residential' | 'commercial' | 'industrial' | 'office' | 'civic' | 'landmark';
 
@@ -113,8 +114,8 @@ export interface ServiceSpec {
 export const BUILDINGS: readonly BuildingDef[] = [
   {
     id: 'city_hall',
-    name: 'Belediye Binası',
-    description: 'Şehir yönetiminin merkezi. Her şehirde yalnızca bir tane bulunabilir.',
+    name: tr('Belediye Binası'),
+    description: tr('Şehir yönetiminin merkezi. Her şehirde yalnızca bir tane bulunabilir.'),
     category: 'civic',
     placement: 'plop',
     footprint: [3, 3],
@@ -134,8 +135,8 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     id: 'plaza',
-    name: 'Kent Meydanı',
-    description: 'Fıskiyeli taş meydan. Şehir merkezine karakter katar.',
+    name: tr('Kent Meydanı'),
+    description: tr('Fıskiyeli taş meydan. Şehir merkezine karakter katar.'),
     category: 'landmark',
     placement: 'plop',
     footprint: [2, 2],
@@ -155,8 +156,8 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     id: 'clock_tower',
-    name: 'Saat Kulesi',
-    description: 'Uzaktan görülebilen tarihi saat kulesi.',
+    name: tr('Saat Kulesi'),
+    description: tr('Uzaktan görülebilen tarihi saat kulesi.'),
     category: 'landmark',
     placement: 'plop',
     footprint: [1, 1],
@@ -176,8 +177,8 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     id: 'monument',
-    name: 'Cumhuriyet Anıtı',
-    description: 'Basamaklı kaide üzerinde dikilitaş.',
+    name: tr('Cumhuriyet Anıtı'),
+    description: tr('Basamaklı kaide üzerinde dikilitaş.'),
     category: 'landmark',
     placement: 'plop',
     footprint: [1, 1],
@@ -227,7 +228,7 @@ function zoned(a: TemplateArgs): BuildingDef {
   return {
     id: a.id,
     name: a.name,
-    description: `${a.level}. seviye ${({ residential: 'konut', commercial: 'ticaret', industrial: 'sanayi', office: 'ofis' } as Record<string, string>)[category]} binası${a.zone === ZoneType.Residential ? ` (${['', 'mütevazı', 'orta gelirli', 'varlıklı'][a.wealth ?? 2]} haneler)` : ''}.`,
+    description: tr`${a.level}. seviye ${({ residential: tr('konut'), commercial: tr('ticaret'), industrial: tr('sanayi'), office: tr('ofis') } as Record<string, string>)[category]} binası${a.zone === ZoneType.Residential ? tr` (${['', tr('mütevazı'), tr('orta gelirli'), tr('varlıklı')][a.wealth ?? 2]} haneler)` : ''}.`,
     category,
     placement: 'zone',
     zone: a.zone,
@@ -251,7 +252,7 @@ function zoned(a: TemplateArgs): BuildingDef {
   };
 }
 
-export const WEALTH_LABEL: Record<Wealth, string> = { 1: 'Mütevazı', 2: 'Orta', 3: 'Varlıklı' };
+export const WEALTH_LABEL: Record<Wealth, string> = { 1: tr('Mütevazı'), 2: tr('Orta'), 3: tr('Varlıklı') };
 
 /** Storeys a growable rises to (roughly what a passer-by would count). */
 export function storeysOf(def: BuildingDef): number {
@@ -270,7 +271,7 @@ export function storeysOfSpec(s: ProceduralSpec): number {
 
 /** Height limits a district can be zoned with: 0 none, 1 low (≤ 3 storeys), 2 mid-rise (≤ 7). */
 export const HEIGHT_LIMITS = [Infinity, 3, 7] as const;
-export const HEIGHT_LABEL = ['Sınırsız', 'Alçak (≤ 3 kat)', 'Orta (≤ 7 kat)'] as const;
+export const HEIGHT_LABEL = [tr('Sınırsız'), tr('Alçak (≤ 3 kat)'), tr('Orta (≤ 7 kat)')] as const;
 
 const R = ZoneType.Residential;
 const C = ZoneType.Commercial;
@@ -279,86 +280,86 @@ const O = ZoneType.Office;
 
 export const ZONED_BUILDINGS: readonly BuildingDef[] = [
   // Residential — level 1: detached houses
-  zoned({ id: 'res1_house_a', name: 'Müstakil Ev', zone: R, level: 1, residents: 4, spec: { style: 'house', footprint: [1, 1], floors: 1, wall: RES_WALLS[0], accent: '#a89f92', roof: RES_ROOFS[0], ground: 'grass' } }),
-  zoned({ id: 'res1_house_b', name: 'İki Katlı Ev', zone: R, level: 1, residents: 5, spec: { style: 'house', footprint: [1, 1], floors: 2, wall: RES_WALLS[2], accent: '#a89f92', roof: RES_ROOFS[2], ground: 'grass', variant: 1 } }),
-  zoned({ id: 'res1_house_c', name: 'Bahçeli Ev', zone: R, level: 1, residents: 6, spec: { style: 'house', footprint: [1, 2], floors: 2, wall: RES_WALLS[1], accent: '#a89f92', roof: RES_ROOFS[1], ground: 'grass' } }),
+  zoned({ id: 'res1_house_a', name: tr('Müstakil Ev'), zone: R, level: 1, residents: 4, spec: { style: 'house', footprint: [1, 1], floors: 1, wall: RES_WALLS[0], accent: '#a89f92', roof: RES_ROOFS[0], ground: 'grass' } }),
+  zoned({ id: 'res1_house_b', name: tr('İki Katlı Ev'), zone: R, level: 1, residents: 5, spec: { style: 'house', footprint: [1, 1], floors: 2, wall: RES_WALLS[2], accent: '#a89f92', roof: RES_ROOFS[2], ground: 'grass', variant: 1 } }),
+  zoned({ id: 'res1_house_c', name: tr('Bahçeli Ev'), zone: R, level: 1, residents: 6, spec: { style: 'house', footprint: [1, 2], floors: 2, wall: RES_WALLS[1], accent: '#a89f92', roof: RES_ROOFS[1], ground: 'grass' } }),
   zoned({ id: 'res1_house_d', name: 'Villa', zone: R, level: 1, residents: 8, wealth: 3, landValue: { amount: 4, radius: 3 }, spec: { style: 'house', footprint: [2, 2], floors: 2, wall: RES_WALLS[3], accent: '#9a8f80', roof: RES_ROOFS[3], ground: 'grass', variant: 1 } }),
   // Residential — level 2: apartments
-  zoned({ id: 'res2_apt_s', name: 'Apartman', zone: R, level: 2, residents: 12, spec: { style: 'apartment', footprint: [1, 1], floors: 3, wall: RES_WALLS[4], accent: '#b3aa9c', roof: '#777', ground: 'grass' } }),
-  zoned({ id: 'res2_apt_m', name: 'Apartman', zone: R, level: 2, residents: 24, spec: { style: 'apartment', footprint: [1, 2], floors: 4, wall: RES_WALLS[0], accent: '#a39a8c', roof: '#777', ground: 'grass' } }),
-  zoned({ id: 'res2_apt_l', name: 'Site Apartmanı', zone: R, level: 2, residents: 48, wealth: 1, spec: { style: 'apartment', footprint: [2, 2], floors: 5, wall: RES_WALLS[2], accent: '#8f9aa3', roof: '#777', ground: 'grass' } }),
+  zoned({ id: 'res2_apt_s', name: tr('Apartman'), zone: R, level: 2, residents: 12, spec: { style: 'apartment', footprint: [1, 1], floors: 3, wall: RES_WALLS[4], accent: '#b3aa9c', roof: '#777', ground: 'grass' } }),
+  zoned({ id: 'res2_apt_m', name: tr('Apartman'), zone: R, level: 2, residents: 24, spec: { style: 'apartment', footprint: [1, 2], floors: 4, wall: RES_WALLS[0], accent: '#a39a8c', roof: '#777', ground: 'grass' } }),
+  zoned({ id: 'res2_apt_l', name: tr('Site Apartmanı'), zone: R, level: 2, residents: 48, wealth: 1, spec: { style: 'apartment', footprint: [2, 2], floors: 5, wall: RES_WALLS[2], accent: '#8f9aa3', roof: '#777', ground: 'grass' } }),
   // Residential — level 3: modern housing / towers
-  zoned({ id: 'res3_tower_s', name: 'Modern Konut', zone: R, level: 3, residents: 30, spec: { style: 'tower', footprint: [1, 1], floors: 6, wall: '#e9edf0', accent: '#5f6b75', roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'res3_tower_m', name: 'Modern Konut', zone: R, level: 3, residents: 60, spec: { style: 'tower', footprint: [1, 2], floors: 9, wall: '#dfe6ea', accent: '#4d5a64', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'res3_tower_s', name: tr('Modern Konut'), zone: R, level: 3, residents: 30, spec: { style: 'tower', footprint: [1, 1], floors: 6, wall: '#e9edf0', accent: '#5f6b75', roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'res3_tower_m', name: tr('Modern Konut'), zone: R, level: 3, residents: 60, spec: { style: 'tower', footprint: [1, 2], floors: 9, wall: '#dfe6ea', accent: '#4d5a64', roof: '#777', ground: 'paving', variant: 1 } }),
   // Residential — more kinds: terraces, perimeter blocks, villas and social housing.
-  zoned({ id: 'res1_row', name: 'Sıra Evler', zone: R, level: 1, residents: 9, wealth: 1, spec: { style: 'rowhouse', footprint: [2, 1], floors: 2, wall: '#e3b49a', accent: '#efe9dc', roof: '#6b4f3f', ground: 'grass' } }),
-  zoned({ id: 'res1_row_deep', name: 'Bahçeli Sıra Evler', zone: R, level: 1, residents: 10, spec: { style: 'rowhouse', footprint: [2, 2], floors: 2, wall: '#efe3c4', accent: '#a89f92', roof: '#5c6b7a', ground: 'grass', variant: 1 } }),
-  zoned({ id: 'res1_cottage', name: 'Tek Katlı Ev', zone: R, level: 1, residents: 3, wealth: 1, spec: { style: 'house', footprint: [1, 1], floors: 1, wall: '#e7cec3', accent: '#9a8f80', roof: '#8a5a44', ground: 'grass', variant: 3 } }),
-  zoned({ id: 'res2_row', name: 'Kent Evleri', zone: R, level: 2, residents: 16, spec: { style: 'rowhouse', footprint: [2, 1], floors: 3, wall: '#d9b38c', accent: '#efe9dc', roof: '#3f4448', ground: 'grass', variant: 2 } }),
-  zoned({ id: 'res2_row_deep', name: 'Kent Evleri', zone: R, level: 2, residents: 18, spec: { style: 'rowhouse', footprint: [2, 2], floors: 3, wall: '#c98a6a', accent: '#efe9dc', roof: '#6b4f3f', ground: 'grass', variant: 4 } }),
-  zoned({ id: 'res2_court', name: 'Avlulu Blok', zone: R, level: 2, residents: 44, spec: { style: 'courtyard', footprint: [2, 2], floors: 3, wall: '#e8d8c8', accent: '#9c8574', roof: '#6b4f3f', ground: 'grass' } }),
-  zoned({ id: 'res2_mansion', name: 'Konak', zone: R, level: 2, residents: 10, wealth: 3, landValue: { amount: 6, radius: 3 }, spec: { style: 'house', footprint: [2, 2], floors: 3, wall: '#f2eee6', accent: '#8c7b6b', roof: '#5c6b7a', ground: 'grass', variant: 2 } }),
-  zoned({ id: 'res2_villa', name: 'Bahçeli Villa', zone: R, level: 2, residents: 6, wealth: 3, landValue: { amount: 4, radius: 2 }, spec: { style: 'house', footprint: [1, 2], floors: 2, wall: '#efe3cf', accent: '#c2b8a8', roof: '#3f4448', ground: 'grass', variant: 5 } }),
-  zoned({ id: 'res2_lodge', name: 'Lojman', zone: R, level: 2, residents: 16, wealth: 1, spec: { style: 'apartment', footprint: [1, 1], floors: 4, wall: '#cfd6cf', accent: '#7d8a7a', roof: '#777', ground: 'grass', variant: 1 } }),
-  zoned({ id: 'res3_row', name: 'Lüks Kent Evleri', zone: R, level: 3, residents: 18, wealth: 3, landValue: { amount: 5, radius: 3 }, spec: { style: 'rowhouse', footprint: [2, 1], floors: 3, wall: '#efe9dc', accent: '#8c7b6b', roof: '#5c6b7a', ground: 'grass', variant: 5 } }),
-  zoned({ id: 'res3_row_deep', name: 'Lüks Kent Evleri', zone: R, level: 3, residents: 22, wealth: 3, landValue: { amount: 5, radius: 3 }, spec: { style: 'rowhouse', footprint: [2, 2], floors: 3, wall: '#e8d8c8', accent: '#a89f92', roof: '#3f4448', ground: 'grass', variant: 3 } }),
-  zoned({ id: 'res3_court', name: 'Büyük Avlulu Blok', zone: R, level: 3, residents: 80, spec: { style: 'courtyard', footprint: [2, 2], floors: 6, wall: '#d8c3a8', accent: '#b3aa9c', roof: '#5c6b7a', ground: 'grass', variant: 1 } }),
-  zoned({ id: 'res3_estate', name: 'Toplu Konut Bloğu', zone: R, level: 3, residents: 140, wealth: 1, spec: { style: 'apartment', footprint: [2, 2], floors: 10, wall: '#c9cfd6', accent: '#8f9aa3', roof: '#777', ground: 'grass', variant: 2 } }),
-  zoned({ id: 'res3_mansion', name: 'Malikâne', zone: R, level: 3, residents: 12, wealth: 3, landValue: { amount: 8, radius: 4 }, spec: { style: 'house', footprint: [2, 2], floors: 3, wall: '#efe9dc', accent: '#b0a493', roof: '#3f4448', ground: 'grass', variant: 4 } }),
-  zoned({ id: 'res3_villa', name: 'Modern Villa', zone: R, level: 3, residents: 7, wealth: 3, landValue: { amount: 5, radius: 2 }, spec: { style: 'house', footprint: [1, 2], floors: 2, wall: '#f2eee6', accent: '#5f6b75', roof: '#3f4448', ground: 'grass', variant: 11 } }),
-  zoned({ id: 'res3_lowrise', name: 'Bahçe Apartmanı', zone: R, level: 3, residents: 18, spec: { style: 'apartment', footprint: [1, 1], floors: 3, wall: '#e8d8c8', accent: '#b07a5e', roof: '#777', ground: 'grass', variant: 4 } }),
-  zoned({ id: 'res3_lowrise_m', name: 'Bahçe Apartmanı', zone: R, level: 3, residents: 30, spec: { style: 'apartment', footprint: [1, 2], floors: 3, wall: '#d8c3a8', accent: '#9c8574', roof: '#777', ground: 'grass', variant: 6 } }),
-  zoned({ id: 'res3_tower_l', name: 'Rezidans Kulesi', zone: R, level: 3, residents: 120, wealth: 3, spec: { style: 'tower', footprint: [2, 2], floors: 14, wall: '#eef1f3', accent: '#3f4b55', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'res1_row', name: tr('Sıra Evler'), zone: R, level: 1, residents: 9, wealth: 1, spec: { style: 'rowhouse', footprint: [2, 1], floors: 2, wall: '#e3b49a', accent: '#efe9dc', roof: '#6b4f3f', ground: 'grass' } }),
+  zoned({ id: 'res1_row_deep', name: tr('Bahçeli Sıra Evler'), zone: R, level: 1, residents: 10, spec: { style: 'rowhouse', footprint: [2, 2], floors: 2, wall: '#efe3c4', accent: '#a89f92', roof: '#5c6b7a', ground: 'grass', variant: 1 } }),
+  zoned({ id: 'res1_cottage', name: tr('Tek Katlı Ev'), zone: R, level: 1, residents: 3, wealth: 1, spec: { style: 'house', footprint: [1, 1], floors: 1, wall: '#e7cec3', accent: '#9a8f80', roof: '#8a5a44', ground: 'grass', variant: 3 } }),
+  zoned({ id: 'res2_row', name: tr('Kent Evleri'), zone: R, level: 2, residents: 16, spec: { style: 'rowhouse', footprint: [2, 1], floors: 3, wall: '#d9b38c', accent: '#efe9dc', roof: '#3f4448', ground: 'grass', variant: 2 } }),
+  zoned({ id: 'res2_row_deep', name: tr('Kent Evleri'), zone: R, level: 2, residents: 18, spec: { style: 'rowhouse', footprint: [2, 2], floors: 3, wall: '#c98a6a', accent: '#efe9dc', roof: '#6b4f3f', ground: 'grass', variant: 4 } }),
+  zoned({ id: 'res2_court', name: tr('Avlulu Blok'), zone: R, level: 2, residents: 44, spec: { style: 'courtyard', footprint: [2, 2], floors: 3, wall: '#e8d8c8', accent: '#9c8574', roof: '#6b4f3f', ground: 'grass' } }),
+  zoned({ id: 'res2_mansion', name: tr('Konak'), zone: R, level: 2, residents: 10, wealth: 3, landValue: { amount: 6, radius: 3 }, spec: { style: 'house', footprint: [2, 2], floors: 3, wall: '#f2eee6', accent: '#8c7b6b', roof: '#5c6b7a', ground: 'grass', variant: 2 } }),
+  zoned({ id: 'res2_villa', name: tr('Bahçeli Villa'), zone: R, level: 2, residents: 6, wealth: 3, landValue: { amount: 4, radius: 2 }, spec: { style: 'house', footprint: [1, 2], floors: 2, wall: '#efe3cf', accent: '#c2b8a8', roof: '#3f4448', ground: 'grass', variant: 5 } }),
+  zoned({ id: 'res2_lodge', name: tr('Lojman'), zone: R, level: 2, residents: 16, wealth: 1, spec: { style: 'apartment', footprint: [1, 1], floors: 4, wall: '#cfd6cf', accent: '#7d8a7a', roof: '#777', ground: 'grass', variant: 1 } }),
+  zoned({ id: 'res3_row', name: tr('Lüks Kent Evleri'), zone: R, level: 3, residents: 18, wealth: 3, landValue: { amount: 5, radius: 3 }, spec: { style: 'rowhouse', footprint: [2, 1], floors: 3, wall: '#efe9dc', accent: '#8c7b6b', roof: '#5c6b7a', ground: 'grass', variant: 5 } }),
+  zoned({ id: 'res3_row_deep', name: tr('Lüks Kent Evleri'), zone: R, level: 3, residents: 22, wealth: 3, landValue: { amount: 5, radius: 3 }, spec: { style: 'rowhouse', footprint: [2, 2], floors: 3, wall: '#e8d8c8', accent: '#a89f92', roof: '#3f4448', ground: 'grass', variant: 3 } }),
+  zoned({ id: 'res3_court', name: tr('Büyük Avlulu Blok'), zone: R, level: 3, residents: 80, spec: { style: 'courtyard', footprint: [2, 2], floors: 6, wall: '#d8c3a8', accent: '#b3aa9c', roof: '#5c6b7a', ground: 'grass', variant: 1 } }),
+  zoned({ id: 'res3_estate', name: tr('Toplu Konut Bloğu'), zone: R, level: 3, residents: 140, wealth: 1, spec: { style: 'apartment', footprint: [2, 2], floors: 10, wall: '#c9cfd6', accent: '#8f9aa3', roof: '#777', ground: 'grass', variant: 2 } }),
+  zoned({ id: 'res3_mansion', name: tr('Malikâne'), zone: R, level: 3, residents: 12, wealth: 3, landValue: { amount: 8, radius: 4 }, spec: { style: 'house', footprint: [2, 2], floors: 3, wall: '#efe9dc', accent: '#b0a493', roof: '#3f4448', ground: 'grass', variant: 4 } }),
+  zoned({ id: 'res3_villa', name: tr('Modern Villa'), zone: R, level: 3, residents: 7, wealth: 3, landValue: { amount: 5, radius: 2 }, spec: { style: 'house', footprint: [1, 2], floors: 2, wall: '#f2eee6', accent: '#5f6b75', roof: '#3f4448', ground: 'grass', variant: 11 } }),
+  zoned({ id: 'res3_lowrise', name: tr('Bahçe Apartmanı'), zone: R, level: 3, residents: 18, spec: { style: 'apartment', footprint: [1, 1], floors: 3, wall: '#e8d8c8', accent: '#b07a5e', roof: '#777', ground: 'grass', variant: 4 } }),
+  zoned({ id: 'res3_lowrise_m', name: tr('Bahçe Apartmanı'), zone: R, level: 3, residents: 30, spec: { style: 'apartment', footprint: [1, 2], floors: 3, wall: '#d8c3a8', accent: '#9c8574', roof: '#777', ground: 'grass', variant: 6 } }),
+  zoned({ id: 'res3_tower_l', name: tr('Rezidans Kulesi'), zone: R, level: 3, residents: 120, wealth: 3, spec: { style: 'tower', footprint: [2, 2], floors: 14, wall: '#eef1f3', accent: '#3f4b55', roof: '#777', ground: 'paving', variant: 1 } }),
 
   // Commercial — level 1: shops & markets
-  zoned({ id: 'com1_shop', name: 'Bakkal', zone: C, level: 1, workers: 4, spec: { style: 'shop', footprint: [1, 1], floors: 1, wall: '#efe7da', accent: COM_ACCENTS[0], roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com1_store', name: 'Mağaza', zone: C, level: 1, workers: 8, spec: { style: 'shop', footprint: [1, 2], floors: 2, wall: '#e6e1d8', accent: COM_ACCENTS[1], roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com1_market', name: 'Market', zone: C, level: 1, workers: 14, spec: { style: 'shop', footprint: [2, 2], floors: 1, wall: '#f1ece2', accent: COM_ACCENTS[3], roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com1_shop', name: tr('Bakkal'), zone: C, level: 1, workers: 4, spec: { style: 'shop', footprint: [1, 1], floors: 1, wall: '#efe7da', accent: COM_ACCENTS[0], roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com1_store', name: tr('Mağaza'), zone: C, level: 1, workers: 8, spec: { style: 'shop', footprint: [1, 2], floors: 2, wall: '#e6e1d8', accent: COM_ACCENTS[1], roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com1_market', name: tr('Market'), zone: C, level: 1, workers: 14, spec: { style: 'shop', footprint: [2, 2], floors: 1, wall: '#f1ece2', accent: COM_ACCENTS[3], roof: '#777', ground: 'paving' } }),
   // Commercial — level 2: restaurants, larger stores, small offices
-  zoned({ id: 'com2_shop', name: 'Restoran', zone: C, level: 2, workers: 10, spec: { style: 'shop', footprint: [1, 1], floors: 3, wall: '#e9dccb', accent: COM_ACCENTS[2], roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com2_office', name: 'Büro Binası', zone: O, level: 2, workers: 24, spec: { style: 'office', footprint: [1, 2], floors: 4, wall: '#cfdbe4', accent: '#5b6770', roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com2_store_l', name: 'Büyük Mağaza', zone: C, level: 2, workers: 36, spec: { style: 'shop', footprint: [2, 2], floors: 3, wall: '#ebe5da', accent: COM_ACCENTS[1], roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com2_shop', name: tr('Restoran'), zone: C, level: 2, workers: 10, spec: { style: 'shop', footprint: [1, 1], floors: 3, wall: '#e9dccb', accent: COM_ACCENTS[2], roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com2_office', name: tr('Büro Binası'), zone: O, level: 2, workers: 24, spec: { style: 'office', footprint: [1, 2], floors: 4, wall: '#cfdbe4', accent: '#5b6770', roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com2_store_l', name: tr('Büyük Mağaza'), zone: C, level: 2, workers: 36, spec: { style: 'shop', footprint: [2, 2], floors: 3, wall: '#ebe5da', accent: COM_ACCENTS[1], roof: '#777', ground: 'paving' } }),
   // Commercial — level 3: offices and shopping mall
-  zoned({ id: 'com3_office_s', name: 'Ofis Binası', zone: O, level: 3, workers: 40, spec: { style: 'office', footprint: [1, 1], floors: 8, wall: '#b9cfdd', accent: '#44515b', roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com3_office_m', name: 'İş Merkezi', zone: O, level: 3, workers: 80, spec: { style: 'office', footprint: [1, 2], floors: 10, wall: '#aac4d6', accent: '#3d4a54', roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com1_row', name: 'Dükkân Sırası', zone: C, level: 1, workers: 10, spec: { style: 'shop', footprint: [2, 1], floors: 1, wall: '#e9dccb', accent: COM_ACCENTS[3], roof: '#777', ground: 'paving', variant: 3 } }),
-  zoned({ id: 'com1_cafe', name: 'Kafe', zone: C, level: 1, workers: 5, spec: { style: 'shop', footprint: [1, 1], floors: 1, wall: '#f1ece2', accent: COM_ACCENTS[2], roof: '#777', ground: 'paving', variant: 6 } }),
-  zoned({ id: 'com2_row', name: 'Çarşı Sırası', zone: C, level: 2, workers: 20, spec: { style: 'shop', footprint: [2, 1], floors: 2, wall: '#efe7da', accent: COM_ACCENTS[0], roof: '#777', ground: 'paving', variant: 1 } }),
-  zoned({ id: 'com2_bistro', name: 'Lokanta', zone: C, level: 2, workers: 18, spec: { style: 'shop', footprint: [1, 2], floors: 2, wall: '#e2d1bd', accent: COM_ACCENTS[2], roof: '#777', ground: 'paving', variant: 4 } }),
-  zoned({ id: 'com3_boutique', name: 'Butik Mağaza', zone: C, level: 3, workers: 16, spec: { style: 'shop', footprint: [1, 1], floors: 4, wall: '#dde3e6', accent: '#8a4fc2', roof: '#777', ground: 'paving', variant: 5 } }),
-  zoned({ id: 'com3_arcade', name: 'Pasajlı Çarşı', zone: C, level: 3, workers: 44, spec: { style: 'shop', footprint: [1, 2], floors: 5, wall: '#e9dccb', accent: COM_ACCENTS[1], roof: '#777', ground: 'paving', variant: 2 } }),
-  zoned({ id: 'com3_row', name: 'Mağazalar Caddesi', zone: C, level: 3, workers: 36, spec: { style: 'shop', footprint: [2, 1], floors: 4, wall: '#d6dccd', accent: '#1f8f8f', roof: '#777', ground: 'paving', variant: 7 } }),
+  zoned({ id: 'com3_office_s', name: tr('Ofis Binası'), zone: O, level: 3, workers: 40, spec: { style: 'office', footprint: [1, 1], floors: 8, wall: '#b9cfdd', accent: '#44515b', roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com3_office_m', name: tr('İş Merkezi'), zone: O, level: 3, workers: 80, spec: { style: 'office', footprint: [1, 2], floors: 10, wall: '#aac4d6', accent: '#3d4a54', roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com1_row', name: tr('Dükkân Sırası'), zone: C, level: 1, workers: 10, spec: { style: 'shop', footprint: [2, 1], floors: 1, wall: '#e9dccb', accent: COM_ACCENTS[3], roof: '#777', ground: 'paving', variant: 3 } }),
+  zoned({ id: 'com1_cafe', name: tr('Kafe'), zone: C, level: 1, workers: 5, spec: { style: 'shop', footprint: [1, 1], floors: 1, wall: '#f1ece2', accent: COM_ACCENTS[2], roof: '#777', ground: 'paving', variant: 6 } }),
+  zoned({ id: 'com2_row', name: tr('Çarşı Sırası'), zone: C, level: 2, workers: 20, spec: { style: 'shop', footprint: [2, 1], floors: 2, wall: '#efe7da', accent: COM_ACCENTS[0], roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'com2_bistro', name: tr('Lokanta'), zone: C, level: 2, workers: 18, spec: { style: 'shop', footprint: [1, 2], floors: 2, wall: '#e2d1bd', accent: COM_ACCENTS[2], roof: '#777', ground: 'paving', variant: 4 } }),
+  zoned({ id: 'com3_boutique', name: tr('Butik Mağaza'), zone: C, level: 3, workers: 16, spec: { style: 'shop', footprint: [1, 1], floors: 4, wall: '#dde3e6', accent: '#8a4fc2', roof: '#777', ground: 'paving', variant: 5 } }),
+  zoned({ id: 'com3_arcade', name: tr('Pasajlı Çarşı'), zone: C, level: 3, workers: 44, spec: { style: 'shop', footprint: [1, 2], floors: 5, wall: '#e9dccb', accent: COM_ACCENTS[1], roof: '#777', ground: 'paving', variant: 2 } }),
+  zoned({ id: 'com3_row', name: tr('Mağazalar Caddesi'), zone: C, level: 3, workers: 36, spec: { style: 'shop', footprint: [2, 1], floors: 4, wall: '#d6dccd', accent: '#1f8f8f', roof: '#777', ground: 'paving', variant: 7 } }),
   // Commercial — level 3: high-rise hotels and casinos.
-  zoned({ id: 'com3_hotel_s', name: 'Butik Otel', zone: C, level: 3, workers: 40, spec: { style: 'hotel', footprint: [1, 2], floors: 10, wall: '#f2efe8', accent: '#2f4a5a', roof: '#777', ground: 'paving', variant: 1 } }),
-  zoned({ id: 'com3_hotel', name: 'Otel', zone: C, level: 3, workers: 110, landValue: { amount: 4, radius: 4 }, spec: { style: 'hotel', footprint: [2, 2], floors: 16, wall: '#e9e2d4', accent: '#7a2a2a', roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com3_hotel_l', name: 'Lüks Otel Kulesi', zone: C, level: 3, workers: 160, landValue: { amount: 6, radius: 5 }, spec: { style: 'hotel', footprint: [2, 2], floors: 24, wall: '#e3e8ec', accent: '#3f4448', roof: '#777', ground: 'paving', variant: 3 } }),
-  zoned({ id: 'com3_casino', name: 'Kumarhane', zone: C, level: 3, workers: 150, spec: { style: 'casino', footprint: [2, 2], floors: 12, wall: '#f4ead8', accent: '#b3261e', roof: '#777', ground: 'paving' } }),
-  zoned({ id: 'com3_casino_l', name: 'Kumarhane Oteli', zone: C, level: 3, workers: 210, spec: { style: 'casino', footprint: [2, 2], floors: 20, wall: '#e8e0f0', accent: '#6a2a8a', roof: '#777', ground: 'paving', variant: 1 } }),
-  zoned({ id: 'com3_mall', name: 'Alışveriş Merkezi', zone: C, level: 3, workers: 120, spec: { style: 'mall', footprint: [2, 2], floors: 2, wall: '#e8e2d6', accent: COM_ACCENTS[0], roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com3_hotel_s', name: tr('Butik Otel'), zone: C, level: 3, workers: 40, spec: { style: 'hotel', footprint: [1, 2], floors: 10, wall: '#f2efe8', accent: '#2f4a5a', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'com3_hotel', name: tr('Otel'), zone: C, level: 3, workers: 110, landValue: { amount: 4, radius: 4 }, spec: { style: 'hotel', footprint: [2, 2], floors: 16, wall: '#e9e2d4', accent: '#7a2a2a', roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com3_hotel_l', name: tr('Lüks Otel Kulesi'), zone: C, level: 3, workers: 160, landValue: { amount: 6, radius: 5 }, spec: { style: 'hotel', footprint: [2, 2], floors: 24, wall: '#e3e8ec', accent: '#3f4448', roof: '#777', ground: 'paving', variant: 3 } }),
+  zoned({ id: 'com3_casino', name: tr('Kumarhane'), zone: C, level: 3, workers: 150, spec: { style: 'casino', footprint: [2, 2], floors: 12, wall: '#f4ead8', accent: '#b3261e', roof: '#777', ground: 'paving' } }),
+  zoned({ id: 'com3_casino_l', name: tr('Kumarhane Oteli'), zone: C, level: 3, workers: 210, spec: { style: 'casino', footprint: [2, 2], floors: 20, wall: '#e8e0f0', accent: '#6a2a8a', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'com3_mall', name: tr('Alışveriş Merkezi'), zone: C, level: 3, workers: 120, spec: { style: 'mall', footprint: [2, 2], floors: 2, wall: '#e8e2d6', accent: COM_ACCENTS[0], roof: '#777', ground: 'paving' } }),
 
   // Office — level 1: small practices; level 2: office buildings; level 3: business towers.
-  zoned({ id: 'off1_studio', name: 'Stüdyo Ofis', zone: O, level: 1, workers: 10, spec: { style: 'office', footprint: [1, 1], floors: 2, wall: '#d6d2c8', accent: '#6b5f55', roof: '#777', ground: 'paving', variant: 1 } }),
-  zoned({ id: 'off1_practice', name: 'Büro', zone: O, level: 1, workers: 18, spec: { style: 'office', footprint: [1, 2], floors: 3, wall: '#c9d2cf', accent: '#5b6770', roof: '#777', ground: 'paving', variant: 3 } }),
-  zoned({ id: 'off1_campus', name: 'Teknoloji Atölyesi', zone: O, level: 1, workers: 30, spec: { style: 'office', footprint: [2, 2], floors: 2, wall: '#b8c2c9', accent: '#2f3a44', roof: '#777', ground: 'paving', variant: 5 } }),
-  zoned({ id: 'off2_small', name: 'Ofis', zone: O, level: 2, workers: 22, spec: { style: 'office', footprint: [1, 1], floors: 5, wall: '#cfdbe4', accent: '#44515b', roof: '#777', ground: 'paving', variant: 2 } }),
-  zoned({ id: 'off2_large', name: 'Ofis Kompleksi', zone: O, level: 2, workers: 70, spec: { style: 'office', footprint: [2, 2], floors: 5, wall: '#aac4d6', accent: '#3d4a54', roof: '#777', ground: 'paving', variant: 1 } }),
-  zoned({ id: 'off3_tower', name: 'İş Kulesi', zone: O, level: 3, workers: 220, landValue: { amount: 6, radius: 5 }, spec: { style: 'office', footprint: [2, 2], floors: 16, wall: '#b9cfdd', accent: '#2f3a44', roof: '#777', ground: 'paving', variant: 2 } }),
-  zoned({ id: 'off3_lowrise', name: 'Ofis Parkı', zone: O, level: 3, workers: 30, spec: { style: 'office', footprint: [1, 1], floors: 3, wall: '#d6d2c8', accent: '#6b5f55', roof: '#777', ground: 'paving', variant: 3 } }),
-  zoned({ id: 'off3_lowrise_m', name: 'Ofis Parkı', zone: O, level: 3, workers: 48, spec: { style: 'office', footprint: [1, 2], floors: 3, wall: '#c9d2cf', accent: '#44515b', roof: '#777', ground: 'paving', variant: 5 } }),
-  zoned({ id: 'off3_lowrise_l', name: 'Kampüs Ofis', zone: O, level: 3, workers: 90, spec: { style: 'office', footprint: [2, 2], floors: 3, wall: '#b8c2c9', accent: '#2f3a44', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'off1_studio', name: tr('Stüdyo Ofis'), zone: O, level: 1, workers: 10, spec: { style: 'office', footprint: [1, 1], floors: 2, wall: '#d6d2c8', accent: '#6b5f55', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'off1_practice', name: tr('Büro'), zone: O, level: 1, workers: 18, spec: { style: 'office', footprint: [1, 2], floors: 3, wall: '#c9d2cf', accent: '#5b6770', roof: '#777', ground: 'paving', variant: 3 } }),
+  zoned({ id: 'off1_campus', name: tr('Teknoloji Atölyesi'), zone: O, level: 1, workers: 30, spec: { style: 'office', footprint: [2, 2], floors: 2, wall: '#b8c2c9', accent: '#2f3a44', roof: '#777', ground: 'paving', variant: 5 } }),
+  zoned({ id: 'off2_small', name: tr('Ofis'), zone: O, level: 2, workers: 22, spec: { style: 'office', footprint: [1, 1], floors: 5, wall: '#cfdbe4', accent: '#44515b', roof: '#777', ground: 'paving', variant: 2 } }),
+  zoned({ id: 'off2_large', name: tr('Ofis Kompleksi'), zone: O, level: 2, workers: 70, spec: { style: 'office', footprint: [2, 2], floors: 5, wall: '#aac4d6', accent: '#3d4a54', roof: '#777', ground: 'paving', variant: 1 } }),
+  zoned({ id: 'off3_tower', name: tr('İş Kulesi'), zone: O, level: 3, workers: 220, landValue: { amount: 6, radius: 5 }, spec: { style: 'office', footprint: [2, 2], floors: 16, wall: '#b9cfdd', accent: '#2f3a44', roof: '#777', ground: 'paving', variant: 2 } }),
+  zoned({ id: 'off3_lowrise', name: tr('Ofis Parkı'), zone: O, level: 3, workers: 30, spec: { style: 'office', footprint: [1, 1], floors: 3, wall: '#d6d2c8', accent: '#6b5f55', roof: '#777', ground: 'paving', variant: 3 } }),
+  zoned({ id: 'off3_lowrise_m', name: tr('Ofis Parkı'), zone: O, level: 3, workers: 48, spec: { style: 'office', footprint: [1, 2], floors: 3, wall: '#c9d2cf', accent: '#44515b', roof: '#777', ground: 'paving', variant: 5 } }),
+  zoned({ id: 'off3_lowrise_l', name: tr('Kampüs Ofis'), zone: O, level: 3, workers: 90, spec: { style: 'office', footprint: [2, 2], floors: 3, wall: '#b8c2c9', accent: '#2f3a44', roof: '#777', ground: 'paving', variant: 1 } }),
 
   // Industrial — level 1: workshops and warehouses
-  zoned({ id: 'ind1_workshop', name: 'Atölye', zone: I, level: 1, workers: 6, pollution: 20, spec: { style: 'warehouse', footprint: [1, 1], floors: 0, wall: IND_WALLS[0], accent: '#777', roof: '#6d7378', ground: 'concrete' } }),
-  zoned({ id: 'ind1_depot', name: 'Depo', zone: I, level: 1, workers: 12, pollution: 25, spec: { style: 'warehouse', footprint: [1, 2], floors: 1, wall: IND_WALLS[1], accent: '#777', roof: '#5f666c', ground: 'concrete' } }),
-  zoned({ id: 'ind1_logistics', name: 'Lojistik Deposu', zone: I, level: 1, workers: 22, pollution: 30, spec: { style: 'warehouse', footprint: [2, 2], floors: 1, wall: IND_WALLS[2], accent: '#777', roof: '#7a6e5e', ground: 'concrete' } }),
+  zoned({ id: 'ind1_workshop', name: tr('Atölye'), zone: I, level: 1, workers: 6, pollution: 20, spec: { style: 'warehouse', footprint: [1, 1], floors: 0, wall: IND_WALLS[0], accent: '#777', roof: '#6d7378', ground: 'concrete' } }),
+  zoned({ id: 'ind1_depot', name: tr('Depo'), zone: I, level: 1, workers: 12, pollution: 25, spec: { style: 'warehouse', footprint: [1, 2], floors: 1, wall: IND_WALLS[1], accent: '#777', roof: '#5f666c', ground: 'concrete' } }),
+  zoned({ id: 'ind1_logistics', name: tr('Lojistik Deposu'), zone: I, level: 1, workers: 22, pollution: 30, spec: { style: 'warehouse', footprint: [2, 2], floors: 1, wall: IND_WALLS[2], accent: '#777', roof: '#7a6e5e', ground: 'concrete' } }),
   // Industrial — level 2: factories
-  zoned({ id: 'ind2_works', name: 'İmalathane', zone: I, level: 2, workers: 12, pollution: 35, spec: { style: 'warehouse', footprint: [1, 1], floors: 2, wall: IND_WALLS[1], accent: '#777', roof: '#59606a', ground: 'concrete' } }),
-  zoned({ id: 'ind2_factory_m', name: 'Fabrika', zone: I, level: 2, workers: 24, pollution: 45, spec: { style: 'factory', footprint: [1, 2], floors: 2, wall: IND_WALLS[0], accent: '#d8d2c6', roof: '#6b6f73', ground: 'concrete' } }),
-  zoned({ id: 'ind2_factory_l', name: 'Fabrika', zone: I, level: 2, workers: 40, pollution: 50, spec: { style: 'factory', footprint: [2, 2], floors: 2, wall: IND_WALLS[2], accent: '#d8d2c6', roof: '#6b6f73', ground: 'concrete' } }),
+  zoned({ id: 'ind2_works', name: tr('İmalathane'), zone: I, level: 2, workers: 12, pollution: 35, spec: { style: 'warehouse', footprint: [1, 1], floors: 2, wall: IND_WALLS[1], accent: '#777', roof: '#59606a', ground: 'concrete' } }),
+  zoned({ id: 'ind2_factory_m', name: tr('Fabrika'), zone: I, level: 2, workers: 24, pollution: 45, spec: { style: 'factory', footprint: [1, 2], floors: 2, wall: IND_WALLS[0], accent: '#d8d2c6', roof: '#6b6f73', ground: 'concrete' } }),
+  zoned({ id: 'ind2_factory_l', name: tr('Fabrika'), zone: I, level: 2, workers: 40, pollution: 50, spec: { style: 'factory', footprint: [2, 2], floors: 2, wall: IND_WALLS[2], accent: '#d8d2c6', roof: '#6b6f73', ground: 'concrete' } }),
   // Industrial — level 3: large / modern plants
-  zoned({ id: 'ind3_plant_s', name: 'Üretim Tesisi', zone: I, level: 3, workers: 20, pollution: 40, spec: { style: 'factory', footprint: [1, 1], floors: 3, wall: '#c9cdd1', accent: '#e4e1da', roof: '#5a5f64', ground: 'concrete' } }),
-  zoned({ id: 'ind3_plant_m', name: 'Modern Fabrika', zone: I, level: 3, workers: 40, pollution: 50, spec: { style: 'factory', footprint: [1, 2], floors: 3, wall: '#c5cbd0', accent: '#e4e1da', roof: '#5a5f64', ground: 'concrete' } }),
-  zoned({ id: 'ind3_plant_l', name: 'Büyük Fabrika', zone: I, level: 3, workers: 70, pollution: 60, spec: { style: 'factory', footprint: [2, 2], floors: 3, wall: '#bfc5ca', accent: '#e4e1da', roof: '#5a5f64', ground: 'concrete' } }),
+  zoned({ id: 'ind3_plant_s', name: tr('Üretim Tesisi'), zone: I, level: 3, workers: 20, pollution: 40, spec: { style: 'factory', footprint: [1, 1], floors: 3, wall: '#c9cdd1', accent: '#e4e1da', roof: '#5a5f64', ground: 'concrete' } }),
+  zoned({ id: 'ind3_plant_m', name: tr('Modern Fabrika'), zone: I, level: 3, workers: 40, pollution: 50, spec: { style: 'factory', footprint: [1, 2], floors: 3, wall: '#c5cbd0', accent: '#e4e1da', roof: '#5a5f64', ground: 'concrete' } }),
+  zoned({ id: 'ind3_plant_l', name: tr('Büyük Fabrika'), zone: I, level: 3, workers: 70, pollution: 60, spec: { style: 'factory', footprint: [2, 2], floors: 3, wall: '#bfc5ca', accent: '#e4e1da', roof: '#5a5f64', ground: 'concrete' } }),
 ];
 
 /** Every building the renderer and lookups know about. */
@@ -451,12 +452,12 @@ export interface ZoneKindDef {
   test: (id: string) => boolean;
 }
 export const ZONE_KINDS: ZoneKindDef[] = [
-  { id: 'any', zone: ZoneType.Residential, name: 'Karışık', description: 'Bölgenin her türlü binası', test: () => true },
-  { id: 'houses', zone: ZoneType.Residential, name: 'Evler', description: 'Müstakil evler, köşkler, villalar: bahçeli, az kişi', test: (id) => /house|cottage|villa|mansion|lodge|estate/.test(id) },
-  { id: 'rows', zone: ZoneType.Residential, name: 'Sıra evler', description: 'Bitişik sıra evler ve avlulu bloklar: sokak boyu dizilir', test: (id) => /_row|court/.test(id) },
-  { id: 'apartments', zone: ZoneType.Residential, name: 'Apartmanlar', description: 'Apartmanlar ve kuleler: çok kişi, daha yüksek başlar', test: (id) => /apt|tower|lowrise/.test(id) },
-  { id: 'shops', zone: ZoneType.Commercial, name: 'Dükkânlar', description: 'Sokak dükkânları, kafeler, mağazalar', test: (id) => /shop|store(?!_l)|market|_row|cafe|bistro|boutique|com2_office/.test(id) },
-  { id: 'malls', zone: ZoneType.Commercial, name: 'Alışveriş merkezleri', description: 'Büyük mağazalar, pasajlar, oteller, AVM: geniş parsel, çok iş', test: (id) => /store_l|arcade|hotel|casino|mall/.test(id) },
+  { id: 'any', zone: ZoneType.Residential, name: tr('Karışık'), description: tr('Bölgenin her türlü binası'), test: () => true },
+  { id: 'houses', zone: ZoneType.Residential, name: tr('Evler'), description: tr('Müstakil evler, köşkler, villalar: bahçeli, az kişi'), test: (id) => /house|cottage|villa|mansion|lodge|estate/.test(id) },
+  { id: 'rows', zone: ZoneType.Residential, name: tr('Sıra evler'), description: tr('Bitişik sıra evler ve avlulu bloklar: sokak boyu dizilir'), test: (id) => /_row|court/.test(id) },
+  { id: 'apartments', zone: ZoneType.Residential, name: tr('Apartmanlar'), description: tr('Apartmanlar ve kuleler: çok kişi, daha yüksek başlar'), test: (id) => /apt|tower|lowrise/.test(id) },
+  { id: 'shops', zone: ZoneType.Commercial, name: tr('Dükkânlar'), description: tr('Sokak dükkânları, kafeler, mağazalar'), test: (id) => /shop|store(?!_l)|market|_row|cafe|bistro|boutique|com2_office/.test(id) },
+  { id: 'malls', zone: ZoneType.Commercial, name: tr('Alışveriş merkezleri'), description: tr('Büyük mağazalar, pasajlar, oteller, AVM: geniş parsel, çok iş'), test: (id) => /store_l|arcade|hotel|casino|mall/.test(id) },
 ];
 
 /**
@@ -494,10 +495,10 @@ export function zonedTemplates(zone: ZoneKind, level: number, footprint?: [numbe
 export const buildingCapacity = (b: BuildingDef): number => b.residents + b.workers;
 
 export const BUILDING_CATEGORY_LABEL: Record<BuildingCategory, string> = {
-  residential: 'Konut',
-  commercial: 'Ticaret',
-  industrial: 'Sanayi',
-  office: 'Ofis',
-  civic: 'Belediye',
-  landmark: 'Simge yapı',
+  residential: tr('Konut'),
+  commercial: tr('Ticaret'),
+  industrial: tr('Sanayi'),
+  office: tr('Ofis'),
+  civic: tr('Belediye'),
+  landmark: tr('Simge yapı'),
 };

@@ -1,4 +1,5 @@
 import { HARD, isFork, type StoryDef, type StoryStage } from '../data/stories';
+import { retranslateAll } from '../../i18n';
 
 const DAY = 1440;
 
@@ -116,7 +117,7 @@ export class StoryRun {
   }
 
   static restore(s: StorySave): StoryRun {
-    const r = new StoryRun(s.def, s.hard, s.stageStart);
+    const r = new StoryRun(retranslateAll(s.def), s.hard, s.stageStart);
     r.step = s.step;
     r.choices = { ...s.choices };
     r.value = s.value;

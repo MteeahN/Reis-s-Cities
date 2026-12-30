@@ -25,6 +25,7 @@ import type { City } from '../systems/City';
 import type { EconomySave } from '../systems/Economy';
 import type { StatsHistorySave } from '../systems/StatsHistory';
 import type { LedgerCategory } from '../systems/Treasury';
+import { tr } from '../../i18n';
 
 export const SAVE_FORMAT = 'reis-cities-save';
 export const SAVE_VERSION = 1;
@@ -255,7 +256,7 @@ export function restoreCity(city: City, sim: CitySimulation, s: CityState, tick:
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const fail = (why: string): never => {
-  throw new SaveError(`Kayıt dosyası okunamadı: ${why}`);
+  throw new SaveError(tr`Kayıt dosyası okunamadı: ${why}`);
 };
 
 /**
@@ -264,20 +265,20 @@ const fail = (why: string): never => {
  * Throws SaveError with a player-facing message when the data is unusable.
  */
 export function validateSave(raw: unknown): { data: CitySaveData; warnings: string[] } {
-  if (!isObj(raw)) fail('geçerli bir JSON nesnesi değil');
+  if (!isObj(raw)) fail(tr('geçerli bir JSON nesnesi değil'));
   const r = raw as Record<string, unknown>;
-  if (r.format !== SAVE_FORMAT) fail("bu bir Reis's Cities kaydı değil");
-  if (!num(r.version)) fail('sürüm bilgisi yok');
-  if ((r.version as number) > SAVE_VERSION) fail(`kayıt daha yeni bir oyun sürümüyle (${String(r.appVersion)}) yapılmış`);
-  if (!num(r.seed) || typeof r.name !== 'string' || typeof r.cityId !== 'string') fail('şehir bilgisi eksik');
-  if (r.map !== undefined && !isMapKind(r.map)) fail('harita türü tanınmadı');
-  if (r.cover !== undefined && !isCoverKind(r.cover)) fail('başlangıç kaplaması tanınmadı');
-  if (!isObj(r.clock) || !num(r.clock.tick) || !num(r.clock.gameMinutes)) fail('oyun saati eksik');
+  if (r.format !== SAVE_FORMAT) fail(tr("bu bir Reis's Cities kaydı değil"));
+  if (!num(r.version)) fail(tr('sürüm bilgisi yok'));
+  if ((r.version as number) > SAVE_VERSION) fail(tr`kayıt daha yeni bir oyun sürümüyle (${String(r.appVersion)}) yapılmış`);
+  if (!num(r.seed) || typeof r.name !== 'string' || typeof r.cityId !== 'string') fail(tr('şehir bilgisi eksik'));
+  if (r.map !== undefined && !isMapKind(r.map)) fail(tr('harita türü tanınmadı'));
+  if (r.cover !== undefined && !isCoverKind(r.cover)) fail(tr('başlangıç kaplaması tanınmadı'));
+  if (!isObj(r.clock) || !num(r.clock.tick) || !num(r.clock.gameMinutes)) fail(tr('oyun saati eksik'));
   const c = r.city;
-  if (!isObj(c)) fail('şehir verisi eksik');
+  if (!isObj(c)) fail(tr('şehir verisi eksik'));
   const city = c as Record<string, unknown>;
-  for (const k of ['roads', 'buildings', 'lines', 'treasury', 'economy', 'population', 'simulation'] as const) if (!isObj(city[k])) fail(`"${k}" bölümü eksik`);
-  if (!Array.isArray(city.zones) || !Array.isArray(city.unlockTiles)) fail('bölge verisi eksik');
+  for (const k of ['roads', 'buildings', 'lines', 'treasury', 'economy', 'population', 'simulation'] as const) if (!isObj(city[k])) fail(tr`"${k}" bölümü eksik`);
+  if (!Array.isArray(city.zones) || !Array.isArray(city.unlockTiles)) fail(tr('bölge verisi eksik'));
 
   const warnings: string[] = [];
   const data = structuredClone(raw) as unknown as CitySaveData;
@@ -285,30 +286,30 @@ export function validateSave(raw: unknown): { data: CitySaveData; warnings: stri
 
   // Roads: unknown types or dangling edges are dropped.
   const roadTypes = new Set(ROAD_TYPES.map((t) => t.id));
-  if (!Array.isArray(s.roads.nodes) || !Array.isArray(s.roads.edges)) fail('yol verisi bozuk');
+  if (!Array.isArray(s.roads.nodes) || !Array.isArray(s.roads.edges)) fail(tr('yol verisi bozuk'));
   s.roads.nodes = s.roads.nodes.filter((n) => num(n.id) && num(n.x) && num(n.z));
   const nodeIds = new Set(s.roads.nodes.map((n) => n.id));
   const edgesBefore = s.roads.edges.length;
   s.roads.edges = s.roads.edges.filter(
     (e) => num(e.id) && roadTypes.has(e.typeId) && nodeIds.has(e.a) && nodeIds.has(e.b) && e.a !== e.b && num(e.cx) && num(e.cz) && num(e.cost),
   );
-  if (s.roads.edges.length < edgesBefore) warnings.push(`${edgesBefore - s.roads.edges.length} yol parçası tanınmadı ve atlandı`);
+  if (s.roads.edges.length < edgesBefore) warnings.push(tr`${edgesBefore - s.roads.edges.length} yol parçası tanınmadı ve atlandı`);
 
   // Buildings: unknown models are dropped (and their households with them).
-  if (!Array.isArray(s.buildings.items)) fail('bina verisi bozuk');
+  if (!Array.isArray(s.buildings.items)) fail(tr('bina verisi bozuk'));
   const before = s.buildings.items.length;
   const inside = (b: SavedBuilding) => b.i >= 0 && b.j >= 0 && b.i + b.w <= GRID_CELLS && b.j + b.d <= GRID_CELLS;
   s.buildings.items = s.buildings.items.filter((b) => isObj(b) && num(b.id) && knownBuilding(b.defId) && num(b.i) && num(b.j) && num(b.w) && num(b.d) && inside(b));
-  if (s.buildings.items.length < before) warnings.push(`${before - s.buildings.items.length} bina tanınmadı ve atlandı`);
+  if (s.buildings.items.length < before) warnings.push(tr`${before - s.buildings.items.length} bina tanınmadı ve atlandı`);
 
   for (const kind of ['power', 'pipe'] as const) {
     const l = s.lines[kind];
-    if (!isObj(l) || !Array.isArray(l.items)) fail('hat verisi bozuk');
+    if (!isObj(l) || !Array.isArray(l.items)) fail(tr('hat verisi bozuk'));
     l.items = l.items.filter((x) => num(x.id) && num(x.ax) && num(x.az) && num(x.bx) && num(x.bz) && num(x.cost));
   }
-  if (!num(s.treasury.balance)) fail('bütçe bilgisi bozuk');
-  if (!Array.isArray(s.population.households)) fail('nüfus verisi bozuk');
-  if (!Array.isArray(s.economy.history) || !Array.isArray(s.economy.loans) || !isObj(s.economy.taxRates)) fail('ekonomi verisi bozuk');
+  if (!num(s.treasury.balance)) fail(tr('bütçe bilgisi bozuk'));
+  if (!Array.isArray(s.population.households)) fail(tr('nüfus verisi bozuk'));
+  if (!Array.isArray(s.economy.history) || !Array.isArray(s.economy.loans) || !isObj(s.economy.taxRates)) fail(tr('ekonomi verisi bozuk'));
   data.achievements = isObj(data.achievements) && Array.isArray(data.achievements.earned) ? data.achievements : { earned: [] };
   data.history = isObj(data.history) && Array.isArray(data.history.samples) ? data.history : { samples: [] };
   if (!isObj(data.camera)) data.camera = null;

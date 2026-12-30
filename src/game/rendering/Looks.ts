@@ -6,6 +6,8 @@
  * costs nothing; the others add one cheap full-screen pass.
  */
 
+import { tr } from '../../i18n';
+
 export type LookId = 'sketch' | 'standard' | 'soft' | 'gloomy' | 'vivid';
 
 export interface Look {
@@ -30,11 +32,11 @@ export interface Look {
 }
 
 export const LOOKS: readonly Look[] = [
-  { id: 'sketch', name: 'Kağıt çizimi', description: 'Binalar, araçlar ve ağaçlar kâğıda kalemle çizilmiş gibi: titrek mürekkep çizgileri, taranmış gölgeler, soluk renkler.', sun: 0.72, sky: 1.1, exposure: 0.92, fogTint: 0xf2ead8, fogMix: 0.45, fogNear: 0.9, ink: 1.5, saturation: 0.9, contrast: 1, tint: [0, 0, 0], paper: 1 },
-  { id: 'standard', name: 'Standart', description: 'Oyunun olağan görünümü.', sun: 1, sky: 1, exposure: 1, fogTint: 0xbfd3e2, fogMix: 0, fogNear: 1, ink: 1, saturation: 1, contrast: 1, tint: [0, 0, 0] },
-  { id: 'soft', name: 'Yumuşak', description: 'Sıcak, yumuşak ışık; gölgeler hafif, çizgiler ince.', sun: 0.82, sky: 1.25, exposure: 1.06, fogTint: 0xf1e2cf, fogMix: 0.35, fogNear: 0.8, ink: 0.55, saturation: 0.92, contrast: 0.9, tint: [0.025, 0.012, -0.01] },
-  { id: 'gloomy', name: 'Kasvetli', description: 'Bulutlu, soğuk ve soluk bir gün.', sun: 0.45, sky: 0.95, exposure: 0.9, fogTint: 0x9aa4ad, fogMix: 0.7, fogNear: 0.45, ink: 0.85, saturation: 0.62, contrast: 1.05, tint: [-0.012, -0.004, 0.02] },
-  { id: 'vivid', name: 'Canlı', description: 'Doygun renkler ve belirgin kontur çizgileri: çizgi film gibi.', sun: 1.1, sky: 1.05, exposure: 1.04, fogTint: 0xcfe6ff, fogMix: 0.25, fogNear: 1.2, ink: 1.35, saturation: 1.32, contrast: 1.08, tint: [0, 0.005, 0.012] },
+  { id: 'sketch', name: tr('Kağıt çizimi'), description: tr('Binalar, araçlar ve ağaçlar kâğıda kalemle çizilmiş gibi: titrek mürekkep çizgileri, taranmış gölgeler, soluk renkler.'), sun: 0.72, sky: 1.1, exposure: 0.92, fogTint: 0xf2ead8, fogMix: 0.45, fogNear: 0.9, ink: 1.5, saturation: 0.9, contrast: 1, tint: [0, 0, 0], paper: 1 },
+  { id: 'standard', name: tr('Standart'), description: tr('Oyunun olağan görünümü.'), sun: 1, sky: 1, exposure: 1, fogTint: 0xbfd3e2, fogMix: 0, fogNear: 1, ink: 1, saturation: 1, contrast: 1, tint: [0, 0, 0] },
+  { id: 'soft', name: tr('Yumuşak'), description: tr('Sıcak, yumuşak ışık; gölgeler hafif, çizgiler ince.'), sun: 0.82, sky: 1.25, exposure: 1.06, fogTint: 0xf1e2cf, fogMix: 0.35, fogNear: 0.8, ink: 0.55, saturation: 0.92, contrast: 0.9, tint: [0.025, 0.012, -0.01] },
+  { id: 'gloomy', name: tr('Kasvetli'), description: tr('Bulutlu, soğuk ve soluk bir gün.'), sun: 0.45, sky: 0.95, exposure: 0.9, fogTint: 0x9aa4ad, fogMix: 0.7, fogNear: 0.45, ink: 0.85, saturation: 0.62, contrast: 1.05, tint: [-0.012, -0.004, 0.02] },
+  { id: 'vivid', name: tr('Canlı'), description: tr('Doygun renkler ve belirgin kontur çizgileri: çizgi film gibi.'), sun: 1.1, sky: 1.05, exposure: 1.04, fogTint: 0xcfe6ff, fogMix: 0.25, fogNear: 1.2, ink: 1.35, saturation: 1.32, contrast: 1.08, tint: [0, 0.005, 0.012] },
 ];
 
 export const getLook = (id: LookId): Look => LOOKS.find((l) => l.id === id) ?? LOOKS[0];

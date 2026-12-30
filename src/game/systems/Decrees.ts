@@ -1,12 +1,13 @@
 import type { ServiceKind } from '../data/buildings';
+import { tr } from '../../i18n';
 
 /** Services whose budget the mayor sets (education also funds higher education). */
 export const FUNDED: { kind: ServiceKind; name: string }[] = [
-  { kind: 'police', name: 'Polis' },
-  { kind: 'fire', name: 'İtfaiye' },
-  { kind: 'health', name: 'Sağlık' },
-  { kind: 'education', name: 'Eğitim' },
-  { kind: 'garbage', name: 'Çöp toplama' },
+  { kind: 'police', name: tr('Polis') },
+  { kind: 'fire', name: tr('İtfaiye') },
+  { kind: 'health', name: tr('Sağlık') },
+  { kind: 'education', name: tr('Eğitim') },
+  { kind: 'garbage', name: tr('Çöp toplama') },
 ];
 export const FUNDING_MIN = 50;
 export const FUNDING_MAX = 150;
@@ -27,9 +28,9 @@ export interface DecreeDef {
 }
 
 export const DECREES: DecreeDef[] = [
-  { id: 'imece', name: 'İmece', description: 'Komşular sokakları birlikte temizler, parkları boyar: bir gün boyunca onay +4. Ücretsiz.', approval: 4, costPerPerson: 0, taxCut: 0, days: 1, cooldown: 7 },
-  { id: 'festival', name: 'Şehir şenliği', description: 'Meydanda müzik, yemek ve havai fişek: bir gün boyunca onay +8. Kişi başı ₺2.', approval: 8, costPerPerson: 2, taxCut: 0, days: 1, cooldown: 10 },
-  { id: 'taxHoliday', name: 'Vergi tatili', description: 'Bir gün konut vergisi 4 puan düşük; onay +6. Bir günlük vergi geliri azalır.', approval: 6, costPerPerson: 0, taxCut: 4, days: 1, cooldown: 14 },
+  { id: 'imece', name: tr('İmece'), description: tr('Komşular sokakları birlikte temizler, parkları boyar: bir gün boyunca onay +4. Ücretsiz.'), approval: 4, costPerPerson: 0, taxCut: 0, days: 1, cooldown: 7 },
+  { id: 'festival', name: tr('Şehir şenliği'), description: tr('Meydanda müzik, yemek ve havai fişek: bir gün boyunca onay +8. Kişi başı ₺2.'), approval: 8, costPerPerson: 2, taxCut: 0, days: 1, cooldown: 10 },
+  { id: 'taxHoliday', name: tr('Vergi tatili'), description: tr('Bir gün konut vergisi 4 puan düşük; onay +6. Bir günlük vergi geliri azalır.'), approval: 6, costPerPerson: 0, taxCut: 4, days: 1, cooldown: 14 },
 ];
 
 export interface DecreeView {
@@ -67,10 +68,10 @@ export class Decrees {
   /** Issues a decree on day `day` (fractional game days). Returns an error, or null. */
   issue(id: string, day: number, population: number, pay: (amount: number) => boolean): string | null {
     const d = DECREES.find((x) => x.id === id);
-    if (!d) return 'Böyle bir ferman yok';
-    if ((this.ready.get(id) ?? 0) > day) return `${d.name} ${Math.ceil((this.ready.get(id) ?? 0) - day)} gün sonra yeniden çıkarılabilir`;
+    if (!d) return tr('Böyle bir ferman yok');
+    if ((this.ready.get(id) ?? 0) > day) return tr`${d.name} ${Math.ceil((this.ready.get(id) ?? 0) - day)} gün sonra yeniden çıkarılabilir`;
     const cost = Math.round(d.costPerPerson * population);
-    if (cost > 0 && !pay(cost)) return 'Yetersiz bütçe';
+    if (cost > 0 && !pay(cost)) return tr('Yetersiz bütçe');
     this.until.set(id, day + d.days);
     this.ready.set(id, day + d.cooldown);
     return null;

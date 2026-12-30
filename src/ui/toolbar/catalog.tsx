@@ -3,6 +3,7 @@ import { growablePrice, type BuildingDef } from '../../game/data/buildings';
 import type { ArchStyle } from '../../game/data/styles';
 import { getGame } from '../../store/gameBridge';
 import { Icon } from '../components/Icon';
+import { LOCALE, tr } from '../../i18n';
 
 // Thumbnails are drawn one per frame so opening a long list never stalls the game.
 const thumbQueue: (() => void)[] = [];
@@ -41,10 +42,10 @@ export function Thumb({ id, style = 'modern' }: { id: string; style?: ArchStyle 
 export type CatalogSort = 'default' | 'name' | 'price' | 'size';
 
 const SORTS: { id: CatalogSort; name: string }[] = [
-  { id: 'default', name: 'Varsayılan' },
-  { id: 'name', name: 'Ada göre' },
-  { id: 'price', name: 'Fiyata göre' },
-  { id: 'size', name: 'Boyuta göre' },
+  { id: 'default', name: tr('Varsayılan') },
+  { id: 'name', name: tr('Ada göre') },
+  { id: 'price', name: tr('Fiyata göre') },
+  { id: 'size', name: tr('Boyuta göre') },
 ];
 
 const FAV_KEY = 'reis-cities:favorites';
@@ -79,13 +80,13 @@ export function toggleFavorite(id: string): void {
 }
 
 const priceOf = (b: BuildingDef) => (b.zone ? growablePrice(b) : b.cost);
-const fold = (s: string) => s.toLocaleLowerCase('tr-TR');
+const fold = (s: string) => s.toLocaleLowerCase(LOCALE);
 
 /** Filters and sorts a catalogue list by the search text, favourites and sort order. */
 export function filterCatalog(list: BuildingDef[], query: string, sort: CatalogSort, favOnly: boolean, favs: ReadonlySet<string> = favorites): BuildingDef[] {
   const q = fold(query.trim());
   const out = list.filter((b) => (!favOnly || favs.has(b.id)) && (!q || fold(b.name).includes(q) || fold(b.description ?? '').includes(q)));
-  if (sort === 'name') out.sort((a, b) => a.name.localeCompare(b.name, 'tr-TR'));
+  if (sort === 'name') out.sort((a, b) => a.name.localeCompare(b.name, LOCALE));
   else if (sort === 'price') out.sort((a, b) => priceOf(a) - priceOf(b));
   else if (sort === 'size') out.sort((a, b) => a.footprint[0] * a.footprint[1] - b.footprint[0] * b.footprint[1]);
   return out;
@@ -112,14 +113,14 @@ export function useCatalog(list: BuildingDef[]) {
         <input
           type="search"
           value={query}
-          placeholder="Bina ara…"
+          placeholder={tr('Bina ara…')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
-          aria-label="Katalogda ara"
+          aria-label={tr('Katalogda ara')}
           data-testid="catalog-search"
         />
       </label>
-      <select value={sort} onChange={(e) => setSort(e.target.value as CatalogSort)} aria-label="Sıralama" data-testid="catalog-sort">
+      <select value={sort} onChange={(e) => setSort(e.target.value as CatalogSort)} aria-label={tr('Sıralama')} data-testid="catalog-sort">
         {SORTS.map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}
@@ -129,16 +130,16 @@ export function useCatalog(list: BuildingDef[]) {
       <button
         className={`mode-btn ${favOnly ? 'active' : ''}`}
         onClick={() => setFavOnly(!favOnly)}
-        title="Yalnızca favoriler"
+        title={tr('Yalnızca favoriler')}
         aria-pressed={favOnly}
         data-testid="catalog-favorites"
       >
         <Icon name="star" size={14} />
-        <span>Favoriler</span>
+        <span>{tr('Favoriler')}</span>
       </button>
     </div>
   );
-  const empty = items.length === 0 ? <div className="subtoolbar-note">{favOnly ? 'Bu listede favori yok. Kartlardaki ★ ile ekleyin.' : 'Aramaya uyan bina yok.'}</div> : null;
+  const empty = items.length === 0 ? <div className="subtoolbar-note">{favOnly ? tr('Bu listede favori yok. Kartlardaki ★ ile ekleyin.') : tr('Aramaya uyan bina yok.')}</div> : null;
   return { items, controls, empty, searching: query.trim().length > 0 || favOnly };
 }
 
@@ -150,7 +151,7 @@ export function FavStar({ id }: { id: string }) {
       role="button"
       tabIndex={0}
       className={`fav-star ${on ? 'on' : ''}`}
-      title={on ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+      title={on ? tr('Favorilerden çıkar') : tr('Favorilere ekle')}
       aria-pressed={on}
       onClick={(e) => {
         e.stopPropagation();

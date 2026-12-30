@@ -1,10 +1,10 @@
-const moneyFmt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
-const numFmt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+const moneyFmt = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const numFmt = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 
-export const formatMoney = (v: number): string => (Number.isFinite(v) ? `₺${moneyFmt.format(Math.round(v))}` : 'Sınırsız');
+export const formatMoney = (v: number): string => (Number.isFinite(v) ? tr`₺${moneyFmt.format(Math.round(v))}` : tr('Sınırsız'));
 export const formatNumber = (v: number): string => numFmt.format(v);
 
-const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const MONTHS = [tr('Oca'), tr('Şub'), 'Mar', tr('Nis'), tr('May'), tr('Haz'), tr('Tem'), tr('Ağu'), tr('Eyl'), tr('Eki'), tr('Kas'), tr('Ara')];
 
 /** Simulation calendar: 30-day months, 12-month years; minute 0 = Day 1, 08:00, Year 1. */
 export interface GameDate {
@@ -16,6 +16,7 @@ export interface GameDate {
 }
 
 import { START_MINUTE_OFFSET } from '../game/core/config';
+import { LOCALE, tr } from '../i18n';
 
 export { START_MINUTE_OFFSET };
 
@@ -33,7 +34,7 @@ export function toGameDate(totalMinutes: number): GameDate {
 export function formatGameDate(totalMinutes: number): { date: string; time: string } {
   const d = toGameDate(totalMinutes);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return { date: `${d.day} ${MONTHS[d.month]} Yıl ${d.year}`, time: `${pad(d.hour)}:${pad(d.minute)}` };
+  return { date: tr`${d.day} ${MONTHS[d.month]} Yıl ${d.year}`, time: `${pad(d.hour)}:${pad(d.minute)}` };
 }
 
 export const formatMeters = (m: number): string =>

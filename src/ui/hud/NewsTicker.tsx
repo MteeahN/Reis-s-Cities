@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cityNews } from '../../game/systems/News';
 import { useGameStore } from '../../store/gameStore';
+import { tr } from '../../i18n';
 
 /** A headline without its numbers: what it is about. */
 const topicOf = (t: string) => t.replace(/[\d.,%₺+-]+/g, '#');
@@ -52,8 +53,8 @@ export function NewsTicker() {
   if (!text) return null;
   return (
     <div className="news-drop" aria-live="polite">
-      <div className={`news-ticker panel ${phase}`} role="marquee" aria-label="Şehir haberleri" data-testid="news-ticker">
-        <span className="news-label">HABER</span>
+      <div className={`news-ticker panel ${phase}`} role="marquee" aria-label={tr('Şehir haberleri')} data-testid="news-ticker">
+        <span className="news-label">{tr('HABER')}</span>
         <div className="news-track">
           <span key={text} className="news-text" style={{ animationDuration: `${seconds}s`, animationDelay: `${SLIDE_MS}ms` }}>
             {text}

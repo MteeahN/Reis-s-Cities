@@ -6,6 +6,7 @@ import { sampleBezier } from '../entities/road/curve';
 import type { RoadNode } from '../entities/road/RoadGraph';
 import { RoadPreview } from './placement/RoadPreview';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 /** Installation cost (₺) of junction controls. */
 export const LIGHTS_COST = 600;
@@ -80,8 +81,8 @@ export class TrafficTool implements Tool {
       target = {
         kind: 'road',
         name: type.name,
-        detail: dir === 0 ? 'Çift yönlü' : 'Tek yönlü',
-        action: type.oneWay ? 'Tıklayın: yönü çevir' : dir === 0 ? 'Tıklayın: tek yön yap' : dir === 1 ? 'Tıklayın: yönü çevir' : 'Tıklayın: çift yöne döndür',
+        detail: dir === 0 ? tr('Çift yönlü') : tr('Tek yönlü'),
+        action: type.oneWay ? tr('Tıklayın: yönü çevir') : dir === 0 ? tr('Tıklayın: tek yön yap') : dir === 1 ? tr('Tıklayın: yönü çevir') : tr('Tıklayın: çift yöne döndür'),
         cost: 0,
       };
     } else if (this.hoverNode !== null) {
@@ -90,23 +91,23 @@ export class TrafficTool implements Tool {
         const plan = this.ctx.city.planRoundabout(n.id);
         target = {
           kind: 'junction',
-          name: `${n.edges.length} yollu kavşak`,
-          detail: plan.valid ? `Halka yarıçapı ${Math.round(plan.radius)} m · haftalık bakım ${plan.weeklyMaintenance} ₺` : plan.errors[0],
-          action: plan.valid ? 'Tıklayın: döner kavşak yap' : 'Yapılamaz',
+          name: tr`${n.edges.length} yollu kavşak`,
+          detail: plan.valid ? tr`Halka yarıçapı ${Math.round(plan.radius)} m · haftalık bakım ${plan.weeklyMaintenance} ₺` : plan.errors[0],
+          action: plan.valid ? tr('Tıklayın: döner kavşak yap') : tr('Yapılamaz'),
           cost: plan.valid ? plan.cost : 0,
         };
         this.state = { ...this.state, target };
         this.emit();
         return;
       }
-      const control = n.control === 'lights' ? 'Trafik lambası' : n.control === 'stop' ? 'Dur levhaları' : 'Kontrolsüz';
+      const control = n.control === 'lights' ? tr('Trafik lambası') : n.control === 'stop' ? tr('Dur levhaları') : tr('Kontrolsüz');
       const mode = this.state.mode;
       const want = mode === 'lights' ? 'lights' : mode === 'stop' ? 'stop' : null;
       target = {
         kind: 'junction',
-        name: `${n.edges.length} yollu kavşak`,
-        detail: `${control} · ortalama bekleme ${Math.round(traffic.delayAt(n.id))} sn`,
-        action: (n.control ?? null) === want ? (want ? 'Zaten kurulu' : 'Kontrol yok') : want === 'lights' ? 'Tıklayın: lamba kur' : want === 'stop' ? 'Tıklayın: dur levhası koy' : 'Tıklayın: kaldır',
+        name: tr`${n.edges.length} yollu kavşak`,
+        detail: tr`${control} · ortalama bekleme ${Math.round(traffic.delayAt(n.id))} sn`,
+        action: (n.control ?? null) === want ? (want ? tr('Zaten kurulu') : tr('Kontrol yok')) : want === 'lights' ? tr('Tıklayın: lamba kur') : want === 'stop' ? tr('Tıklayın: dur levhası koy') : tr('Tıklayın: kaldır'),
         cost: want === 'lights' && n.control !== 'lights' ? LIGHTS_COST : want === 'stop' && n.control !== 'stop' ? STOP_COST : 0,
       };
     }
@@ -157,9 +158,9 @@ export class TrafficTool implements Tool {
       const dir = roads.direction(e);
       const native = getRoadType(e.typeId).oneWay;
       const next = native ? (dir === 1 ? -1 : 1) : dir === 0 ? 1 : dir === 1 ? -1 : 0;
-      city.editRoads(next === 0 ? 'Çift yön' : 'Tek yön', () => roads.setOneWay(e.id, next));
+      city.editRoads(next === 0 ? tr('Çift yön') : tr('Tek yön'), () => roads.setOneWay(e.id, next));
       this.ctx.events.emit('sfx', 'click');
-      this.ctx.events.emit('toast', { kind: 'info', text: next === 0 ? 'Yol çift yönlü yapıldı' : 'Yol tek yönlü yapıldı' });
+      this.ctx.events.emit('toast', { kind: 'info', text: next === 0 ? tr('Yol çift yönlü yapıldı') : tr('Yol tek yönlü yapıldı') });
     } else if (this.hoverNode !== null && this.state.mode === 'roundabout') {
       const plan = city.planRoundabout(this.hoverNode);
       if (!plan.valid) {
@@ -169,28 +170,28 @@ export class TrafficTool implements Tool {
       if (city.buildRoundabout(plan)) {
         this.hoverNode = null;
         this.ctx.events.emit('sfx', 'road');
-        this.ctx.events.emit('toast', { kind: 'success', text: 'Döner kavşak yapıldı' });
+        this.ctx.events.emit('toast', { kind: 'success', text: tr('Döner kavşak yapıldı') });
       }
     } else if (this.hoverNode !== null) {
       const n = roads.nodes.get(this.hoverNode)!;
       const want = this.state.mode === 'lights' ? 'lights' : this.state.mode === 'stop' ? 'stop' : null;
       if ((n.control ?? null) === want) return;
       if (want && n.edges.length < 3) {
-        this.ctx.events.emit('toast', { kind: 'warning', text: 'Kontrol yalnızca 3 veya daha fazla yolun birleştiği kavşaklara kurulur' });
+        this.ctx.events.emit('toast', { kind: 'warning', text: tr('Kontrol yalnızca 3 veya daha fazla yolun birleştiği kavşaklara kurulur') });
         return;
       }
       const cost = want === 'lights' ? LIGHTS_COST : want === 'stop' ? STOP_COST : 0;
       if (cost > 0 && !city.treasury.canAfford(cost)) {
-        this.ctx.events.emit('toast', { kind: 'error', text: 'Yetersiz bütçe' });
+        this.ctx.events.emit('toast', { kind: 'error', text: tr('Yetersiz bütçe') });
         return;
       }
       // Junction controls are road equipment (paid and refunded on the road ledger).
-      city.editRoads(want === 'lights' ? 'Trafik lambası' : want === 'stop' ? 'Dur levhası' : 'Kavşak kontrolü kaldırma', () => {
+      city.editRoads(want === 'lights' ? tr('Trafik lambası') : want === 'stop' ? tr('Dur levhası') : tr('Kavşak kontrolü kaldırma'), () => {
         if (cost > 0) city.treasury.spend(cost, 'roads');
         roads.setControl(n.id, want);
       });
       this.ctx.events.emit('sfx', want ? 'place' : 'demolish');
-      this.ctx.events.emit('toast', { kind: 'info', text: want === 'lights' ? 'Trafik lambası kuruldu' : want === 'stop' ? 'Dur levhaları kondu' : 'Kavşak kontrolü kaldırıldı' });
+      this.ctx.events.emit('toast', { kind: 'info', text: want === 'lights' ? tr('Trafik lambası kuruldu') : want === 'stop' ? tr('Dur levhaları kondu') : tr('Kavşak kontrolü kaldırıldı') });
     }
     this.highlight();
     this.describe();

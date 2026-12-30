@@ -8,6 +8,7 @@ import { type BuildingPlan, type Rotation } from '../entities/building/BuildingP
 import { gridPlanNear } from './placement/nearLot';
 import { buildingGeometry } from '../entities/building/BuildingModels';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 /**
  * Places catalogue buildings. A translucent ghost follows the cursor snapped
@@ -161,7 +162,7 @@ export class BuildingTool implements Tool {
       : this.ctx.city.placeBuilding(plan);
     if (b) {
       this.ctx.events.emit('sfx', 'place');
-      this.ctx.events.emit('toast', { kind: 'success', text: this.def.zone ? `${this.def.name} inşaatı başladı` : `${this.def.name} inşa edildi` });
+      this.ctx.events.emit('toast', { kind: 'success', text: this.def.zone ? tr`${this.def.name} inşaatı başladı` : tr`${this.def.name} inşa edildi` });
     }
     this.refresh();
   }

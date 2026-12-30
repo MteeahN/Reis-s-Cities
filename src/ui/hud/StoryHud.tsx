@@ -3,6 +3,7 @@ import { METRIC_LABEL, metricValue, type GoalMetric } from '../../game/data/chal
 import { getGame, stopGame } from '../../store/gameBridge';
 import { saveBeforeLeaving } from '../../store/saveManager';
 import { useGameStore } from '../../store/gameStore';
+import { LOCALE, tr } from '../../i18n';
 
 const DONE_KEY = 'reis.storiesDone';
 
@@ -34,8 +35,8 @@ export function StoryHud() {
       <div className="challenge-head">
         <strong>{s.def.name}</strong>
         <span className="chip">
-          Aşama {s.stage} / {s.stages}
-          {s.hard ? ' · Zor' : ''}
+          {tr('Aşama ')}{s.stage} / {s.stages}
+          {s.hard ? tr(' · Zor') : ''}
         </span>
       </div>
       {c ? (
@@ -44,15 +45,15 @@ export function StoryHud() {
           <small className="challenge-rules">{c.text}</small>
           <div className="challenge-goal">
             {METRIC_LABEL[c.goal.metric]} {metricValue(c.goal.metric, s.value)} / {metricValue(c.goal.metric, c.goal.target)}
-            <span className="challenge-days">{s.daysLeft} gün kaldı</span>
+            <span className="challenge-days">{s.daysLeft}{tr(' gün kaldı')}</span>
           </div>
           <div className="progress small">
             <span style={{ width: `${Math.round(share * 100)}%` }} />
           </div>
-          {c.reward > 0 && <small className="challenge-rules">Ödenek: ₺{c.reward.toLocaleString('tr-TR')}</small>}
+          {c.reward > 0 && <small className="challenge-rules">{tr('Ödenek: ₺')}{c.reward.toLocaleString(LOCALE)}</small>}
         </>
       ) : (
-        <small className="challenge-rules">{s.state === 'fork' ? 'Yol ayrımı: seçiminizi bekliyor' : s.state === 'won' ? 'Hikâye tamamlandı' : ''}</small>
+        <small className="challenge-rules">{s.state === 'fork' ? tr('Yol ayrımı: seçiminizi bekliyor') : s.state === 'won' ? tr('Hikâye tamamlandı') : ''}</small>
       )}
     </section>
   );
@@ -88,7 +89,7 @@ export function StoryDialog() {
         <p>{s.def.intro}</p>
         {s.current && (
           <p>
-            <strong>İlk aşama: {s.current.title}.</strong> {s.current.text} ({s.current.days} gün)
+            <strong>{tr('İlk aşama: ')}{s.current.title}.</strong> {s.current.text} ({s.current.days}{tr(' gün)')}
           </p>
         )}
         <div className="dismissed-actions">
@@ -100,7 +101,7 @@ export function StoryDialog() {
             }}
             data-testid="story-begin"
           >
-            Başla
+            {tr('Başla')}
           </button>
         </div>
       </>,
@@ -109,7 +110,7 @@ export function StoryDialog() {
   }
   if (s.state === 'fork' && s.fork) {
     return card(
-      'Yol ayrımı',
+      tr('Yol ayrımı'),
       <>
         <p>{s.fork.prompt}</p>
         <div className="story-options">
@@ -118,7 +119,7 @@ export function StoryDialog() {
               <strong>{o.label}</strong>
               <span>{o.text}</span>
               <small>
-                {METRIC_LABEL[o.metric as GoalMetric]} {metricValue(o.metric as GoalMetric, o.target)} · {o.days} gün · ödenek ₺{o.reward.toLocaleString('tr-TR')}
+                {METRIC_LABEL[o.metric as GoalMetric]} {metricValue(o.metric as GoalMetric, o.target)} · {o.days}{tr(' gün · ödenek ₺')}{o.reward.toLocaleString(LOCALE)}
               </small>
             </button>
           ))}
@@ -129,9 +130,9 @@ export function StoryDialog() {
   }
   if ((s.state === 'won' || s.state === 'lost') && !endSeen) {
     return card(
-      s.state === 'won' ? 'Hikâye tamamlandı!' : 'Süre doldu',
+      s.state === 'won' ? tr('Hikâye tamamlandı!') : tr('Süre doldu'),
       <>
-        <p>{s.state === 'won' ? `${s.def.name} hikâyesini${s.hard ? ' zor seviyede' : ''} bitirdiniz.` : `${s.current?.title ?? 'Aşama'} hedefine zamanında ulaşılamadı. Hikâye burada bitti.`}</p>
+        <p>{s.state === 'won' ? tr`${s.def.name} hikâyesini${s.hard ? tr(' zor seviyede') : ''} bitirdiniz.` : tr`${s.current?.title ?? tr('Aşama')} hedefine zamanında ulaşılamadı. Hikâye burada bitti.`}</p>
         <div className="dismissed-actions">
           <button
             className="btn primary big"
@@ -141,10 +142,10 @@ export function StoryDialog() {
             }}
             data-testid="story-continue"
           >
-            Şehirle devam et
+            {tr('Şehirle devam et')}
           </button>
           <button className="btn secondary big" onClick={() => void toMenu()} data-testid="story-menu">
-            Ana menüye dön
+            {tr('Ana menüye dön')}
           </button>
         </div>
       </>,

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { GRID_CELLS, WORLD_SIZE } from '../../game/core/config';
 import { getGame } from '../../store/gameBridge';
 import { useGameStore } from '../../store/gameStore';
+import { tr } from '../../i18n';
 
 const SIZE = 184;
 
@@ -67,14 +68,14 @@ export function Minimap() {
   };
 
   return (
-    <div className="panel minimap" title="Haritaya tıklayarak oraya gidin">
+    <div className="panel minimap" title={tr('Haritaya tıklayarak oraya gidin')}>
       <div className="minimap-canvas" onClick={onClick} style={{ width: SIZE, height: SIZE }} data-testid="minimap">
         <canvas ref={baseRef} width={SIZE} height={SIZE} />
         <canvas ref={overlayRef} width={SIZE} height={SIZE} />
       </div>
       <div className="minimap-legend">
-        <span><i className="sw own" /> Şehre ait</span>
-        <span><i className="sw locked" /> Kilitli</span>
+        <span><i className="sw own" />{tr(' Şehre ait')}</span>
+        <span><i className="sw locked" />{tr(' Kilitli')}</span>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { BANKRUPTCY_WARNING, LEDGER_HISTORY_DAYS, LOAN_OFFERS, MAX_LOANS, TAX, type TaxKind } from '../data/economy';
 import type { FlowCategory, Treasury } from './Treasury';
+import { LOCALE, tr } from '../../i18n';
 
 export interface DailyRates {
   taxResidential: number;
@@ -191,7 +192,7 @@ export class Economy {
     }
     for (let i = this.loans.length - 1; i >= 0; i--) {
       if (this.loans[i].remaining <= 0.01) {
-        this.notify({ kind: 'success', text: `${formatTL(this.loans[i].amount)} kredi tamamen ödendi` });
+        this.notify({ kind: 'success', text: tr`${formatTL(this.loans[i].amount)} kredi tamamen ödendi` });
         this.loans.splice(i, 1);
         this.loansRepaid++;
       }
@@ -205,7 +206,7 @@ export class Economy {
     this.today = emptyDay(day);
     for (const l of this.loans) l.daysLeft = Math.max(0, l.daysLeft - 1);
     this.daysInDebt = this.inDebt ? this.daysInDebt + 1 : 0;
-    if (this.daysInDebt === 3) this.notify({ kind: 'error', text: 'Şehir 3 gündür borçta: vergileri gözden geçirin veya kredi alın' });
+    if (this.daysInDebt === 3) this.notify({ kind: 'error', text: tr('Şehir 3 gündür borçta: vergileri gözden geçirin veya kredi alın') });
   }
 
   takeLoan(offerId: string): Loan | null {
@@ -233,13 +234,13 @@ export class Economy {
   private checkDebt(balance: number): void {
     if (balance < 0 && !this.warnedDebt) {
       this.warnedDebt = true;
-      this.notify({ kind: 'warning', text: 'Bütçe açığı! Yeni inşaat yapılamaz ve vatandaşlar huzursuz.' });
+      this.notify({ kind: 'warning', text: tr('Bütçe açığı! Yeni inşaat yapılamaz ve vatandaşlar huzursuz.') });
     } else if (balance >= 0) this.warnedDebt = false;
     if (balance < BANKRUPTCY_WARNING && !this.warnedBankrupt) {
       this.warnedBankrupt = true;
-      this.notify({ kind: 'error', text: 'İflasın eşiğindesiniz: giderleri azaltın veya vergileri artırın' });
+      this.notify({ kind: 'error', text: tr('İflasın eşiğindesiniz: giderleri azaltın veya vergileri artırın') });
     } else if (balance >= BANKRUPTCY_WARNING / 2) this.warnedBankrupt = false;
   }
 }
 
-const formatTL = (v: number) => `₺${Math.round(v).toLocaleString('tr-TR')}`;
+const formatTL = (v: number) => tr`₺${Math.round(v).toLocaleString(LOCALE)}`;

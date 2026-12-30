@@ -1,6 +1,7 @@
 import type { BuildingDef } from './buildings';
 import { metroStationModel, airportModel, farmhouseModel, allotmentsModel, busDepotModel, carouselParkModel, parkingSmallModel, parkingUndergroundModel, clinicModel, formalGardenModel, kindergartenModel, libraryModel, parkingGarageModel, parkingLotModel, playgroundModel, sportsFieldModel, swimmingPoolModel, universityModel } from './models/civic2';
 import { coalPlantModel, fireStationModel, garbageModel, incineratorModel, landfillModel, highSchoolModel, hospitalModel, parkLargeModel, parkSmallModel, policeModel, schoolModel, sewageOutletModel, waterPumpModel, waterTowerModel, waterTreatmentModel, windTurbineModel } from './models/services';
+import { tr } from '../../i18n';
 
 /**
  * Infrastructure and public-service buildings (Phase 5). Same data-driven
@@ -21,15 +22,15 @@ export interface LineTypeDef {
 export const LINE_TYPES: Record<LineKind, LineTypeDef> = {
   power: {
     kind: 'power',
-    name: 'Elektrik Hattı',
-    description: 'Elektrik şebekesinin ayrı parçalarını birbirine bağlar.',
+    name: tr('Elektrik Hattı'),
+    description: tr('Elektrik şebekesinin ayrı parçalarını birbirine bağlar.'),
     costPerMeter: 4,
     maintenancePerMeter: 0.06,
   },
   pipe: {
     kind: 'pipe',
-    name: 'Su Borusu',
-    description: 'Yeraltı borusu: temiz su dağıtır ve atık suyu toplar. Çevresindeki 5 hücreye hizmet verir.',
+    name: tr('Su Borusu'),
+    description: tr('Yeraltı borusu: temiz su dağıtır ve atık suyu toplar. Çevresindeki 5 hücreye hizmet verir.'),
     costPerMeter: 5,
     maintenancePerMeter: 0.08,
   },
@@ -60,8 +61,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   // ---------------------------------------------------------------- power
   infra({
     id: 'coal_plant',
-    name: 'Kömür Santrali',
-    description: 'Yüksek kapasiteli ama kirletici elektrik üretimi.',
+    name: tr('Kömür Santrali'),
+    description: tr('Yüksek kapasiteli ama kirletici elektrik üretimi.'),
     group: 'power',
     footprint: [3, 3],
     cost: 12000,
@@ -74,8 +75,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'wind_turbine',
-    name: 'Rüzgâr Türbini',
-    description: 'Temiz ama düşük kapasiteli elektrik üretimi.',
+    name: tr('Rüzgâr Türbini'),
+    description: tr('Temiz ama düşük kapasiteli elektrik üretimi.'),
     group: 'power',
     footprint: [1, 1],
     cost: 2500,
@@ -89,8 +90,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   // ---------------------------------------------------------------- water & sewage
   infra({
     id: 'water_pump',
-    name: 'Su Pompası',
-    description: 'Nehir veya gölden temiz su çeker. Kıyıya kurulmalı.',
+    name: tr('Su Pompası'),
+    description: tr('Nehir veya gölden temiz su çeker. Kıyıya kurulmalı.'),
     group: 'water',
     footprint: [2, 2],
     cost: 3500,
@@ -103,8 +104,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'water_tower',
-    name: 'Su Kulesi',
-    description: 'Kıyı gerektirmeyen, düşük kapasiteli su kaynağı.',
+    name: tr('Su Kulesi'),
+    description: tr('Kıyı gerektirmeyen, düşük kapasiteli su kaynağı.'),
     group: 'water',
     footprint: [1, 1],
     cost: 2000,
@@ -117,8 +118,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'sewage_outlet',
-    name: 'Kanalizasyon Çıkışı',
-    description: 'Atık suyu arıtmadan suya boşaltır; çevreyi kirletir. Kıyıya kurulmalı.',
+    name: tr('Kanalizasyon Çıkışı'),
+    description: tr('Atık suyu arıtmadan suya boşaltır; çevreyi kirletir. Kıyıya kurulmalı.'),
     group: 'water',
     footprint: [1, 1],
     cost: 1500,
@@ -131,8 +132,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'water_treatment',
-    name: 'Atık Su Arıtma Tesisi',
-    description: 'Atık suyu temizleyerek boşaltır, kirlilik yaratmaz. Kıyıya kurulmalı.',
+    name: tr('Atık Su Arıtma Tesisi'),
+    description: tr('Atık suyu temizleyerek boşaltır, kirlilik yaratmaz. Kıyıya kurulmalı.'),
     group: 'water',
     footprint: [3, 3],
     cost: 10000,
@@ -146,8 +147,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   // ---------------------------------------------------------------- services
   infra({
     id: 'police_station',
-    name: 'Polis Merkezi',
-    description: 'Çevresindeki suç oranını düşürür.',
+    name: tr('Polis Merkezi'),
+    description: tr('Çevresindeki suç oranını düşürür.'),
     group: 'service',
     footprint: [2, 2],
     cost: 5000,
@@ -161,8 +162,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'fire_station',
-    name: 'İtfaiye',
-    description: 'Yangınları söndürür ve yangın riskini azaltır.',
+    name: tr('İtfaiye'),
+    description: tr('Yangınları söndürür ve yangın riskini azaltır.'),
     group: 'service',
     footprint: [2, 2],
     cost: 5000,
@@ -175,8 +176,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'hospital',
-    name: 'Hastane',
-    description: 'Vatandaş sağlığını iyileştirir.',
+    name: tr('Hastane'),
+    description: tr('Vatandaş sağlığını iyileştirir.'),
     group: 'service',
     footprint: [3, 3],
     cost: 9000,
@@ -190,8 +191,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'school',
-    name: 'İlkokul',
-    description: 'Çocuklara temel eğitim verir.',
+    name: tr('İlkokul'),
+    description: tr('Çocuklara temel eğitim verir.'),
     group: 'service',
     footprint: [2, 2],
     cost: 6000,
@@ -205,8 +206,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'high_school',
-    name: 'Lise',
-    description: 'Gençlere ileri eğitim verir; ofisler için nitelikli iş gücü yetiştirir.',
+    name: tr('Lise'),
+    description: tr('Gençlere ileri eğitim verir; ofisler için nitelikli iş gücü yetiştirir.'),
     group: 'service',
     footprint: [3, 3],
     cost: 9000,
@@ -220,8 +221,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'garbage_depot',
-    name: 'Çöp Toplama Tesisi',
-    description: 'Çevresindeki binaların çöpünü toplar; preseyle günde 8 ton çöpü kendisi de ortadan kaldırır (yaklaşık 6.000 kişi). Fazlası için çöp sahası ya da yakma tesisi gerekir. Biraz kirletir.',
+    name: tr('Çöp Toplama Tesisi'),
+    description: tr('Çevresindeki binaların çöpünü toplar; preseyle günde 8 ton çöpü kendisi de ortadan kaldırır (yaklaşık 6.000 kişi). Fazlası için çöp sahası ya da yakma tesisi gerekir. Biraz kirletir.'),
     group: 'service',
     footprint: [2, 2],
     cost: 4000,
@@ -235,8 +236,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'landfill',
-    name: 'Çöp Sahası',
-    description: 'Toplanan çöpü gömer: günde 60 ton alır, 40.000 tonda dolar ve kapanır. Ucuz ama kokar ve arsa değerini düşürür; konutlardan uzağa kurun.',
+    name: tr('Çöp Sahası'),
+    description: tr('Toplanan çöpü gömer: günde 60 ton alır, 40.000 tonda dolar ve kapanır. Ucuz ama kokar ve arsa değerini düşürür; konutlardan uzağa kurun.'),
     group: 'service',
     footprint: [4, 4],
     cost: 6000,
@@ -250,8 +251,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'incinerator',
-    name: 'Çöp Yakma Tesisi',
-    description: 'Toplanan çöpü yakar: günde 120 ton, hiç dolmaz. Pahalı ve havayı kirletir.',
+    name: tr('Çöp Yakma Tesisi'),
+    description: tr('Toplanan çöpü yakar: günde 120 ton, hiç dolmaz. Pahalı ve havayı kirletir.'),
     group: 'service',
     footprint: [3, 3],
     cost: 18000,
@@ -264,8 +265,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'bus_depot',
-    name: 'Otobüs Garajı',
-    description: 'Otobüs hatlarının otobüslerini barındırır: her garaj 30 otobüs alır. Garajlarda yer yoksa fazla otobüsler çalışmaz.',
+    name: tr('Otobüs Garajı'),
+    description: tr('Otobüs hatlarının otobüslerini barındırır: her garaj 30 otobüs alır. Garajlarda yer yoksa fazla otobüsler çalışmaz.'),
     group: 'service',
     footprint: [3, 2],
     cost: 5000,
@@ -277,8 +278,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'park_small',
-    name: 'Mahalle Parkı',
-    description: 'Yakınındaki arazi değerini ve yaşam kalitesini artırır.',
+    name: tr('Mahalle Parkı'),
+    description: tr('Yakınındaki arazi değerini ve yaşam kalitesini artırır.'),
     group: 'service',
     footprint: [1, 1],
     cost: 600,
@@ -291,8 +292,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'park_large',
-    name: 'Şehir Parkı',
-    description: 'Gölcüklü büyük park; geniş bir alanda arazi değerini artırır.',
+    name: tr('Şehir Parkı'),
+    description: tr('Gölcüklü büyük park; geniş bir alanda arazi değerini artırır.'),
     group: 'service',
     footprint: [2, 2],
     cost: 2000,
@@ -305,8 +306,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'kindergarten',
-    name: 'Anaokulu',
-    description: 'Küçük çocuklara temel eğitim verir; ilkokuldan küçük ama ucuz.',
+    name: tr('Anaokulu'),
+    description: tr('Küçük çocuklara temel eğitim verir; ilkokuldan küçük ama ucuz.'),
     group: 'service',
     footprint: [2, 2],
     cost: 3000,
@@ -320,8 +321,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'clinic',
-    name: 'Sağlık Ocağı',
-    description: 'Mahalleye yakın, hastaneden küçük sağlık hizmeti.',
+    name: tr('Sağlık Ocağı'),
+    description: tr('Mahalleye yakın, hastaneden küçük sağlık hizmeti.'),
     group: 'service',
     footprint: [2, 2],
     cost: 4000,
@@ -335,8 +336,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'university',
-    name: 'Üniversite',
-    description: 'Geniş bir alana ileri eğitim verir; ofisler için nitelikli iş gücü yetiştirir.',
+    name: tr('Üniversite'),
+    description: tr('Geniş bir alana ileri eğitim verir; ofisler için nitelikli iş gücü yetiştirir.'),
     group: 'service',
     footprint: [4, 4],
     cost: 15000,
@@ -350,8 +351,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'library',
-    name: 'Kubbeli Kütüphane',
-    description: 'Çevresinin arazi değerini artıran kültür binası.',
+    name: tr('Kubbeli Kütüphane'),
+    description: tr('Çevresinin arazi değerini artıran kültür binası.'),
     group: 'service',
     footprint: [2, 2],
     cost: 5500,
@@ -364,8 +365,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'swimming_pool',
-    name: 'Açık Yüzme Havuzu',
-    description: 'Havuzlu dinlence alanı; çevresinin arazi değerini artırır.',
+    name: tr('Açık Yüzme Havuzu'),
+    description: tr('Havuzlu dinlence alanı; çevresinin arazi değerini artırır.'),
     group: 'service',
     footprint: [2, 2],
     cost: 7000,
@@ -378,8 +379,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'formal_garden',
-    name: 'Düzenli Bahçe',
-    description: 'Budanmış çitler ve çeşmeli geometrik bahçe.',
+    name: tr('Düzenli Bahçe'),
+    description: tr('Budanmış çitler ve çeşmeli geometrik bahçe.'),
     group: 'service',
     footprint: [2, 2],
     cost: 2300,
@@ -392,8 +393,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'carousel_park',
-    name: 'Atlıkarıncalı Park',
-    description: 'Atlıkarıncası olan mahalle parkı.',
+    name: tr('Atlıkarıncalı Park'),
+    description: tr('Atlıkarıncası olan mahalle parkı.'),
     group: 'service',
     footprint: [2, 2],
     cost: 5200,
@@ -406,8 +407,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'playground',
-    name: 'Oyun Parkı',
-    description: 'Kaydıraklı, salıncaklı küçük oyun alanı.',
+    name: tr('Oyun Parkı'),
+    description: tr('Kaydıraklı, salıncaklı küçük oyun alanı.'),
     group: 'service',
     footprint: [1, 1],
     cost: 700,
@@ -420,8 +421,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'metro_station',
-    name: 'Metro İstasyonu',
-    description: 'Yeraltı treninin istasyonu. Metro aracıyla istasyonları sırayla tıklayıp hat kurun: 420 m yürüme mesafesindeki evler metroyla işe ve alışverişe gider, yollar rahatlar.',
+    name: tr('Metro İstasyonu'),
+    description: tr('Yeraltı treninin istasyonu. Metro aracıyla istasyonları sırayla tıklayıp hat kurun: 420 m yürüme mesafesindeki evler metroyla işe ve alışverişe gider, yollar rahatlar.'),
     group: 'service',
     footprint: [1, 1],
     cost: 6000,
@@ -433,8 +434,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'airport',
-    name: 'Havalimanı',
-    description: 'Yolcu uçuşları: şehrin büyüklüğüyle artan yolcu (günde en çok 4.000), yolcu başı ₺6 harç. Gelen ziyaretçiler ticaret ve ofis talebini artırır. Gürültülü ve kirletir; konutlardan uzağa kurun.',
+    name: tr('Havalimanı'),
+    description: tr('Yolcu uçuşları: şehrin büyüklüğüyle artan yolcu (günde en çok 4.000), yolcu başı ₺6 harç. Gelen ziyaretçiler ticaret ve ofis talebini artırır. Gürültülü ve kirletir; konutlardan uzağa kurun.'),
     group: 'service',
     footprint: [8, 4],
     unique: true,
@@ -447,8 +448,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'farmhouse',
-    name: 'Çiftlik Evi',
-    description: 'Çevresindeki 12 kare içindeki tarlaları eker ve biçer: tam kadroyla 96 kareye bakar, işçi eksikse daha azına. Tarlaları Çiftlik aracıyla çizin; ürünün satışı belediye kasasına gelir.',
+    name: tr('Çiftlik Evi'),
+    description: tr('Çevresindeki 12 kare içindeki tarlaları eker ve biçer: tam kadroyla 96 kareye bakar, işçi eksikse daha azına. Tarlaları Çiftlik aracıyla çizin; ürünün satışı belediye kasasına gelir.'),
     group: 'service',
     footprint: [2, 2],
     cost: 2500,
@@ -460,8 +461,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'allotments',
-    name: 'Hobi Bahçeleri',
-    description: 'Sakinlerin sebze yetiştirdiği çitli bahçe parselleri.',
+    name: tr('Hobi Bahçeleri'),
+    description: tr('Sakinlerin sebze yetiştirdiği çitli bahçe parselleri.'),
     group: 'service',
     footprint: [2, 2],
     cost: 1800,
@@ -474,8 +475,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'sports_field',
-    name: 'Spor Sahası',
-    description: 'Tribünlü, ışıklı futbol sahası.',
+    name: tr('Spor Sahası'),
+    description: tr('Tribünlü, ışıklı futbol sahası.'),
     group: 'service',
     footprint: [3, 2],
     cost: 3800,
@@ -488,8 +489,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'parking_lot',
-    name: 'Açık Otopark',
-    description: 'Çizgili park yerleri: önündeki yola 40 araçlık yer açar. Sokakta yer bulamayan sürücüler buraya park eder.',
+    name: tr('Açık Otopark'),
+    description: tr('Çizgili park yerleri: önündeki yola 40 araçlık yer açar. Sokakta yer bulamayan sürücüler buraya park eder.'),
     group: 'service',
     footprint: [2, 2],
     cost: 1000,
@@ -501,8 +502,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'parking_garage',
-    name: 'Katlı Otopark',
-    description: 'Dört katlı açık otopark: önündeki yola 160 araçlık yer açar; yedi kişiye iş verir.',
+    name: tr('Katlı Otopark'),
+    description: tr('Dört katlı açık otopark: önündeki yola 160 araçlık yer açar; yedi kişiye iş verir.'),
     group: 'service',
     footprint: [2, 2],
     cost: 1500,
@@ -514,8 +515,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'parking_small',
-    name: 'Sokak Otoparkı',
-    description: 'İki sıra küçük açık otopark: önündeki yola 6 araçlık yer açar. Bina aralarına sığar.',
+    name: tr('Sokak Otoparkı'),
+    description: tr('İki sıra küçük açık otopark: önündeki yola 6 araçlık yer açar. Bina aralarına sığar.'),
     group: 'service',
     footprint: [1, 2],
     cost: 450,
@@ -527,8 +528,8 @@ export const INFRA_BUILDINGS: readonly BuildingDef[] = [
   }),
   infra({
     id: 'parking_underground',
-    name: 'Yeraltı Otoparkı',
-    description: 'Üstü küçük bir park olan yeraltı otoparkı: önündeki yola 220 araçlık yer açar, yakınındaki arazinin değerini biraz artırır.',
+    name: tr('Yeraltı Otoparkı'),
+    description: tr('Üstü küçük bir park olan yeraltı otoparkı: önündeki yola 220 araçlık yer açar, yakınındaki arazinin değerini biraz artırır.'),
     group: 'service',
     footprint: [2, 2],
     cost: 4200,

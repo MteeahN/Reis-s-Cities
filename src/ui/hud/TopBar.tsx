@@ -6,6 +6,7 @@ import { saveCity } from '../../store/saveManager';
 import { useGameStore } from '../../store/gameStore';
 import { formatGameDate, formatMoney, formatNumber } from '../../utils/format';
 import { Icon, type IconName } from '../components/Icon';
+import { LOCALE, tr } from '../../i18n';
 
 function Stat({ icon, label, value, hint, tone }: { icon: IconName; label: string; value: string; hint: string; tone?: string }) {
   return (
@@ -26,9 +27,9 @@ const PopulationStat = memo(function PopulationStat() {
     <div data-testid="population">
       <Stat
         icon="people"
-        label="Nüfus"
+        label={tr('Nüfus')}
         value={formatNumber(total)}
-        hint={pop ? `Konut kapasitesi ${formatNumber(pop.housingCapacity)} · boş konut ${formatNumber(Math.round(pop.vacantHomes))}` : 'Konut bölgeleri oluşturarak nüfus kazanın.'}
+        hint={pop ? tr`Konut kapasitesi ${formatNumber(pop.housingCapacity)} · boş konut ${formatNumber(Math.round(pop.vacantHomes))}` : tr('Konut bölgeleri oluşturarak nüfus kazanın.')}
         tone="tone-green"
       />
     </div>
@@ -42,9 +43,9 @@ const HappinessStat = memo(function HappinessStat() {
   return (
     <Stat
       icon="smile"
-      label="Mutluluk"
-      value={has ? `%${h}` : '—'}
-      hint={has ? 'Ortalama vatandaş mutluluğu: arazi değeri, kirlilik, iş ve alışveriş imkânı.' : 'Henüz vatandaş yok.'}
+      label={tr('Mutluluk')}
+      value={has ? tr`%${h}` : '—'}
+      hint={has ? tr('Ortalama vatandaş mutluluğu: arazi değeri, kirlilik, iş ve alışveriş imkânı.') : tr('Henüz vatandaş yok.')}
       tone={!has ? 'tone-yellow' : h >= 60 ? 'tone-green' : h >= 40 ? 'tone-yellow' : 'tone-red'}
     />
   );
@@ -56,15 +57,15 @@ const ApprovalStat = memo(function ApprovalStat() {
   if (!a) return null;
   const v = Math.round(a.value);
   const trend = a.target > a.value + 1 ? '↑' : a.target < a.value - 1 ? '↓' : '';
-  const lines = a.factors.map((f) => `${f.label}: ${f.value > 0 && f.label.indexOf('Başlangıç') < 0 ? '+' : ''}${Math.round(f.value)}`).join('\n');
-  const warn = a.daysLeft !== null ? `\n\nDİKKAT: onay %20'nin altında; ${a.daysLeft} gün içinde görevden alınabilirsiniz.` : '';
+  const lines = a.factors.map((f) => `${f.label}: ${f.value > 0 && f.label.indexOf(tr('Başlangıç')) < 0 ? '+' : ''}${Math.round(f.value)}`).join('\n');
+  const warn = a.daysLeft !== null ? tr`\n\nDİKKAT: onay %20'nin altında; ${a.daysLeft} gün içinde görevden alınabilirsiniz.` : '';
   return (
     <div data-testid="approval">
       <Stat
         icon="heart"
-        label="Onay"
-        value={`%${v}${trend}`}
-        hint={`Başkanın onay oranı, hedef %${Math.round(a.target)}:\n${lines}${warn}`}
+        label={tr('Onay')}
+        value={tr`%${v}${trend}`}
+        hint={tr`Başkanın onay oranı, hedef %${Math.round(a.target)}:\n${lines}${warn}`}
         tone={v >= 50 ? 'tone-green' : v >= 30 ? 'tone-yellow' : 'tone-red'}
       />
     </div>
@@ -78,9 +79,9 @@ const WeeklyStat = memo(function WeeklyStat() {
     <div data-testid="weekly">
       <Stat
         icon="trend"
-        label="Haftalık"
+        label={tr('Haftalık')}
         value={`${weekly >= 0 ? '+' : '−'}${formatMoney(Math.abs(weekly))}`}
-        hint="Tahmini haftalık net: vergi gelirleri − bakım giderleri − kredi ödemeleri. Ayrıntılar: Bütçe sekmesi."
+        hint={tr('Tahmini haftalık net: vergi gelirleri − bakım giderleri − kredi ödemeleri. Ayrıntılar: Bütçe sekmesi.')}
         tone={weekly >= 0 ? 'tone-green' : 'tone-red'}
       />
     </div>
@@ -92,7 +93,7 @@ const Budget = memo(function Budget() {
   if (!Number.isFinite(budget)) {
     return (
       <div data-testid="budget">
-        <Stat icon="money" label="Bütçe" value="Sınırsız" hint="Yaratıcı mod: para sınırsız, her bina, yol ve bölge açık, tüm arazi kullanılabilir. Gelir ve giderler yine Bütçe sekmesinde raporlanır." tone="tone-blue" />
+        <Stat icon="money" label={tr('Bütçe')} value={tr('Sınırsız')} hint={tr('Yaratıcı mod: para sınırsız, her bina, yol ve bölge açık, tüm arazi kullanılabilir. Gelir ve giderler yine Bütçe sekmesinde raporlanır.')} tone="tone-blue" />
       </div>
     );
   }
@@ -100,9 +101,9 @@ const Budget = memo(function Budget() {
     <div data-testid="budget">
       <Stat
         icon="money"
-        label="Bütçe"
+        label={tr('Bütçe')}
         value={formatMoney(budget)}
-        hint={`Belediye bütçesi. Başlangıç: ${formatMoney(STARTING_BUDGET)}. Vergiler eklenir; inşaat, bakım ve kredi ödemeleri düşülür.`}
+        hint={tr`Belediye bütçesi. Başlangıç: ${formatMoney(STARTING_BUDGET)}. Vergiler eklenir; inşaat, bakım ve kredi ödemeleri düşülür.`}
         tone={budget < 0 ? 'tone-red' : budget < 5000 ? 'tone-yellow' : 'tone-blue'}
       />
     </div>
@@ -113,7 +114,7 @@ const Clock = memo(function Clock() {
   const minutes = useGameStore((s) => s.minutes);
   const { date, time } = formatGameDate(minutes);
   return (
-    <div className="clock" title="Oyun içi tarih ve saat">
+    <div className="clock" title={tr('Oyun içi tarih ve saat')}>
       <Icon name="clock" size={18} />
       <div className="stat-text">
         <span className="stat-label">{date}</span>
@@ -124,20 +125,20 @@ const Clock = memo(function Clock() {
 });
 
 const SPEEDS: { speed: GameSpeed; icon: IconName; label: string; key: string }[] = [
-  { speed: 1, icon: 'play', label: 'Normal hız', key: '1' },
-  { speed: 2, icon: 'fast', label: '2x hız', key: '2' },
-  { speed: 3, icon: 'faster', label: '3x hız', key: '3' },
+  { speed: 1, icon: 'play', label: tr('Normal hız'), key: '1' },
+  { speed: 2, icon: 'fast', label: tr('2x hız'), key: '2' },
+  { speed: 3, icon: 'faster', label: tr('3x hız'), key: '3' },
 ];
 
 const SpeedControls = memo(function SpeedControls() {
   const speed = useGameStore((s) => s.speed);
   const paused = useGameStore((s) => s.paused);
   return (
-    <div className="speed-controls" role="group" aria-label="Oyun hızı">
+    <div className="speed-controls" role="group" aria-label={tr('Oyun hızı')}>
       <button
         className={`icon-btn ${paused ? 'active warn' : ''}`}
         onClick={() => getGame()?.togglePause()}
-        title="Duraklat / Devam (Space)"
+        title={tr('Duraklat / Devam (Space)')}
         aria-pressed={paused}
         data-testid="btn-pause"
       >
@@ -166,12 +167,12 @@ function Settlement() {
   const career = useGameStore((s) => s.career);
   if (career)
     return (
-      <span className="settlement" data-testid="settlement" title={career.next ? `${career.next.min.toLocaleString('tr-TR')} nüfusta ${career.next.name}` : 'En yüksek unvan'}>
+      <span className="settlement" data-testid="settlement" title={career.next ? tr`${career.next.min.toLocaleString(LOCALE)} nüfusta ${career.next.name}` : tr('En yüksek unvan')}>
         {career.title}
       </span>
     );
   return (
-    <span className="settlement" data-testid="settlement" title={t.next ? `${t.next.min.toLocaleString('tr-TR')} nüfusta ${t.next.name}` : 'En büyük yerleşim'}>
+    <span className="settlement" data-testid="settlement" title={t.next ? tr`${t.next.min.toLocaleString(LOCALE)} nüfusta ${t.next.name}` : tr('En büyük yerleşim')}>
       {t.name}
     </span>
   );
@@ -203,8 +204,8 @@ export function TopBar() {
           <span className="brand-title">REIS'S CITIES</span>
           <span className="brand-city" data-testid="city-name">{cityName}</span>
           <Settlement />
-          <span className="brand-level" data-testid="city-level" title={level.next === null ? `En yüksek seviye · ${level.xp} XP` : `${level.xp} / ${level.next} XP — görevleri tamamlayarak seviye atlayın`}>
-            Sv {level.level}
+          <span className="brand-level" data-testid="city-level" title={level.next === null ? tr`En yüksek seviye · ${level.xp} XP` : tr`${level.xp} / ${level.next} XP — görevleri tamamlayarak seviye atlayın`}>
+            {tr('Sv ')}{level.level}
             <span className="brand-xp"><span style={{ width: `${level.next === null ? 100 : ((level.xp - level.base) / (level.next - level.base)) * 100}%` }} /></span>
           </span>
         </div>
@@ -222,34 +223,34 @@ export function TopBar() {
         <Clock />
         <SpeedControls />
         <div className="divider" />
-        <button className={`icon-btn ${saving ? 'active' : ''}`} onClick={() => void saveCity('manual')} disabled={saving} title="Kaydet (Ctrl+S)" data-testid="btn-save">
+        <button className={`icon-btn ${saving ? 'active' : ''}`} onClick={() => void saveCity('manual')} disabled={saving} title={tr('Kaydet (Ctrl+S)')} data-testid="btn-save">
           <Icon name="save" size={18} />
         </button>
-        <button className={`icon-btn badge-btn ${popup === 'advisors' ? 'active' : ''}`} onClick={() => togglePopup('advisors')} title="Danışmanlar — şehrin en çok neye ihtiyacı var" data-testid="btn-advisors">
+        <button className={`icon-btn badge-btn ${popup === 'advisors' ? 'active' : ''}`} onClick={() => togglePopup('advisors')} title={tr('Danışmanlar — şehrin en çok neye ihtiyacı var')} data-testid="btn-advisors">
           <Icon name="advisor" size={18} />
           {urgent > 0 && <span className="count-badge alert" data-testid="advisors-urgent">{urgent}</span>}
         </button>
-        <button className={`icon-btn badge-btn ${popup === 'feed' ? 'active' : ''}`} onClick={() => togglePopup('feed')} title="Kent Sesi — vatandaşların istekleri ve şikâyetleri" data-testid="btn-feed">
+        <button className={`icon-btn badge-btn ${popup === 'feed' ? 'active' : ''}`} onClick={() => togglePopup('feed')} title={tr('Kent Sesi — vatandaşların istekleri ve şikâyetleri')} data-testid="btn-feed">
           <Icon name="chat" size={18} />
           {unread > 0 && <span className="count-badge alert" data-testid="feed-unread">{unread > 99 ? '99+' : unread}</span>}
         </button>
-        <button className={`icon-btn ${walking ? 'active' : ''}`} onClick={() => getGame()?.toggleWalk()} title="Şehirde yürü (I) — kameranın baktığı yerden birinci şahıs" data-testid="btn-walk">
+        <button className={`icon-btn ${walking ? 'active' : ''}`} onClick={() => getGame()?.toggleWalk()} title={tr('Şehirde yürü (I) — kameranın baktığı yerden birinci şahıs')} data-testid="btn-walk">
           <Icon name="walk" size={18} />
         </button>
-        <button className="icon-btn" onClick={() => getGame()?.setPhotoMode(true)} title="Fotoğraf modu — arayüzü gizle, ışık ve lens ayarla, fotoğraf çek" data-testid="btn-photo">
+        <button className="icon-btn" onClick={() => getGame()?.setPhotoMode(true)} title={tr('Fotoğraf modu — arayüzü gizle, ışık ve lens ayarla, fotoğraf çek')} data-testid="btn-photo">
           <Icon name="camera" size={18} />
         </button>
-        <button className={`icon-btn ${popup === 'stats' ? 'active' : ''}`} onClick={() => togglePopup('stats')} title="İstatistikler" data-testid="btn-stats">
+        <button className={`icon-btn ${popup === 'stats' ? 'active' : ''}`} onClick={() => togglePopup('stats')} title={tr('İstatistikler')} data-testid="btn-stats">
           <Icon name="chart" size={18} />
         </button>
-        <button className={`icon-btn badge-btn ${popup === 'achievements' ? 'active' : ''}`} onClick={() => togglePopup('achievements')} title="Görevler ve ödüller" data-testid="btn-achievements">
+        <button className={`icon-btn badge-btn ${popup === 'achievements' ? 'active' : ''}`} onClick={() => togglePopup('achievements')} title={tr('Görevler ve ödüller')} data-testid="btn-achievements">
           <Icon name="trophy" size={18} />
           {earned > 0 && <span className="count-badge">{earned}</span>}
         </button>
         <button
           className={`icon-btn ${settingsOpen ? 'active' : ''}`}
           onClick={() => set({ settingsOpen: !settingsOpen, helpOpen: false, popup: null })}
-          title="Ayarlar"
+          title={tr('Ayarlar')}
           data-testid="btn-settings"
         >
           <Icon name="settings" size={18} />
@@ -257,7 +258,7 @@ export function TopBar() {
         <button
           className={`icon-btn ${helpOpen ? 'active' : ''}`}
           onClick={() => set({ helpOpen: !helpOpen, settingsOpen: false, popup: null })}
-          title="Kontroller (H)"
+          title={tr('Kontroller (H)')}
           data-testid="btn-help"
         >
           <Icon name="help" size={18} />

@@ -1,3 +1,5 @@
+import { tr } from '../../i18n';
+
 /**
  * Hand-shaped growables: a template with its storeys, look, lot size or wings
  * changed by the player. The shape is written into the building's model id
@@ -18,7 +20,7 @@ export interface BuildingShape {
 }
 
 export const WINGS: readonly Wings[] = ['L', 'T', 'U'];
-export const WING_LABEL: Record<Wings, string> = { L: 'L biçimli', T: 'T biçimli', U: 'U biçimli' };
+export const WING_LABEL: Record<Wings, string> = { L: tr('L biçimli'), T: tr('T biçimli'), U: tr('U biçimli') };
 /** Largest lot side a shaped building may have (cells). */
 export const MAX_LOT = 3;
 

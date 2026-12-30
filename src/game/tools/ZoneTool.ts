@@ -7,6 +7,7 @@ import { getZone, ZoneType, type ZoneKind } from '../data/zones';
 import { rasterizePolyline } from '../world/Occupancy';
 import { archStyleIndex } from '../data/styles';
 import type { Tool, ToolContext } from './Tool';
+import { tr } from '../../i18n';
 
 const ERASE_COLOR = 0xff6b6b;
 
@@ -142,18 +143,18 @@ export class ZoneTool implements Tool {
     const zone = this.state.zone;
     if (zone !== ZoneType.None && !this.ctx.isZoneUnlocked(zone as ZoneKind)) {
       const def = getZone(zone as ZoneKind);
-      this.ctx.events.emit('toast', { kind: 'warning', text: `${def.name} bölgeleri ${def.unlockPopulation} nüfusta açılır` });
+      this.ctx.events.emit('toast', { kind: 'warning', text: tr`${def.name} bölgeleri ${def.unlockPopulation} nüfusta açılır` });
       this.painting = false;
       return;
     }
     if (this.preview.length === 0) return;
     if (!this.ctx.city.styleAllowed(this.state.style)) {
-      this.ctx.events.emit('toast', { kind: 'warning', text: 'Bu stil henüz açılmadı: unvanınız yükseldikçe açılır' });
+      this.ctx.events.emit('toast', { kind: 'warning', text: tr('Bu stil henüz açılmadı: unvanınız yükseldikçe açılır') });
       this.painting = false;
       return;
     }
     if (this.ctx.city.bannedZones.has(zone)) {
-      this.ctx.events.emit('toast', { kind: 'warning', text: `${getZone(zone as ZoneKind).name} bölgesi bu meydan okumada yasak` });
+      this.ctx.events.emit('toast', { kind: 'warning', text: tr`${getZone(zone as ZoneKind).name} bölgesi bu meydan okumada yasak` });
       this.painting = false;
       return;
     }

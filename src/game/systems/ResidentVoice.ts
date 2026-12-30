@@ -1,18 +1,19 @@
 import { getBuilding } from '../data/buildings';
 import type { PlacedBuilding } from '../entities/building/BuildingRegistry';
 import type { City } from './City';
+import { tr } from '../../i18n';
 
 /** Lines people say, by what is on their mind (several each, one picked per building). */
 const LINES: Record<string, string[]> = {
-  power: ['Akşam oldu, mum ışığında oturuyoruz. Elektrik ne zaman gelecek?', 'Buzdolabı yine durdu; elektrik olmadan nasıl yaşayalım?'],
-  water: ['Musluktan su akmıyor; komşudan bidonla taşıyoruz.', 'Çocukları yıkayacak su bile yok.'],
-  garbage: ['Çöpler kapının önünde birikiyor, kokusu her yere sinmiş.', 'Çöp kamyonu bu sokağa hiç uğramıyor mu?'],
-  parking: ['Akşam park yeri bulamayıp üç sokak öteye bırakıyorum arabayı.', 'Kaldırıma park eden yüzünden bebek arabasıyla geçemiyoruz.'],
-  commute: ['İşe gitmek bir saat sürüyor; trafikte ömrümüz geçiyor.', 'Sabahları otobüs de araba da dolu, işe hep geç kalıyorum.'],
-  noise: ['Gece gündüz gürültü; pencereyi açamıyoruz.', 'Yoldan geçen kamyonlar camları titretiyor.'],
-  heritage: ['Dedemin evi sit alanı ilan edildi; artık kimse yıkamaz.', 'Bu sokağın eski hâli korunuyor, ne güzel.'],
-  happy: ['Merdivendeki saksıyı kim sulayacak diye komşularla tartışıyoruz; başka derdimiz yok.', 'Fırın köşede, park karşıda; burada oturmak güzel.', 'Akşamları balkonda çay içip sokağı seyrediyoruz.'],
-  work: ['Siparişler yetişmiyor, iki kişi daha alacağız.', 'Müşteri iyi, ama otopark olsa daha çok gelen olurdu.', 'Mahallenin esnafı birbirini tanır; işler fena değil.'],
+  power: [tr('Akşam oldu, mum ışığında oturuyoruz. Elektrik ne zaman gelecek?'), tr('Buzdolabı yine durdu; elektrik olmadan nasıl yaşayalım?')],
+  water: [tr('Musluktan su akmıyor; komşudan bidonla taşıyoruz.'), tr('Çocukları yıkayacak su bile yok.')],
+  garbage: [tr('Çöpler kapının önünde birikiyor, kokusu her yere sinmiş.'), tr('Çöp kamyonu bu sokağa hiç uğramıyor mu?')],
+  parking: [tr('Akşam park yeri bulamayıp üç sokak öteye bırakıyorum arabayı.'), tr('Kaldırıma park eden yüzünden bebek arabasıyla geçemiyoruz.')],
+  commute: [tr('İşe gitmek bir saat sürüyor; trafikte ömrümüz geçiyor.'), tr('Sabahları otobüs de araba da dolu, işe hep geç kalıyorum.')],
+  noise: [tr('Gece gündüz gürültü; pencereyi açamıyoruz.'), tr('Yoldan geçen kamyonlar camları titretiyor.')],
+  heritage: [tr('Dedemin evi sit alanı ilan edildi; artık kimse yıkamaz.'), tr('Bu sokağın eski hâli korunuyor, ne güzel.')],
+  happy: [tr('Merdivendeki saksıyı kim sulayacak diye komşularla tartışıyoruz; başka derdimiz yok.'), tr('Fırın köşede, park karşıda; burada oturmak güzel.'), tr('Akşamları balkonda çay içip sokağı seyrediyoruz.')],
+  work: [tr('Siparişler yetişmiyor, iki kişi daha alacağız.'), tr('Müşteri iyi, ama otopark olsa daha çok gelen olurdu.'), tr('Mahallenin esnafı birbirini tanır; işler fena değil.')],
 };
 
 /**

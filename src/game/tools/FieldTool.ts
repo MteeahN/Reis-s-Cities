@@ -4,6 +4,7 @@ import type { FieldToolState } from '../core/events';
 import { MouseButton, type PointerInfo } from '../core/Input';
 import { getCrop, PLOW_COST } from '../data/farm';
 import type { Tool, ToolContext } from './Tool';
+import { LOCALE, tr } from '../../i18n';
 
 /**
  * Fields: drag a rectangle to sow it with the chosen crop (or clear it).
@@ -71,11 +72,11 @@ export class FieldTool implements Tool {
     this.draw();
     const crop = this.state.crop;
     const res = this.ctx.city.plowFields(cells, crop);
-    if (res.error) this.ctx.events.emit('toast', { kind: res.error === 'Yetersiz bütçe' ? 'error' : 'warning', text: res.error });
+    if (res.error) this.ctx.events.emit('toast', { kind: res.error === tr('Yetersiz bütçe') ? 'error' : 'warning', text: res.error });
     else if (res.changed > 0) {
       this.ctx.events.emit('sfx', 'zone');
-      this.ctx.events.emit('toast', { kind: 'info', text: crop ? `${res.changed} kare ${getCrop(crop).name.toLocaleLowerCase('tr-TR')} ekildi${res.cost ? ` (₺${res.cost.toLocaleString('tr-TR')}, kare başı ₺${PLOW_COST})` : ''}` : `${res.changed} kare tarla kaldırıldı` });
-      if (crop && this.ctx.city.farmhouses().length === 0) this.ctx.events.emit('toast', { kind: 'warning', text: 'Tarlaları ekip biçecek bir Çiftlik Evi kurun (Hizmetler → Çiftlik)' });
+      this.ctx.events.emit('toast', { kind: 'info', text: crop ? tr`${res.changed} kare ${getCrop(crop).name.toLocaleLowerCase(LOCALE)} ekildi${res.cost ? tr` (₺${res.cost.toLocaleString(LOCALE)}, kare başı ₺${PLOW_COST})` : ''}` : tr`${res.changed} kare tarla kaldırıldı` });
+      if (crop && this.ctx.city.farmhouses().length === 0) this.ctx.events.emit('toast', { kind: 'warning', text: tr('Tarlaları ekip biçecek bir Çiftlik Evi kurun (Hizmetler → Çiftlik)') });
     }
   }
 

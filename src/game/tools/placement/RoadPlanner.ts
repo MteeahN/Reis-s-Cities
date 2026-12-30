@@ -16,6 +16,7 @@ import {
   type QuadBezier,
 } from '../../entities/road/curve';
 import type { RoadEdge, RoadGraph } from '../../entities/road/RoadGraph';
+import { tr } from '../../../i18n';
 
 /** Minimal world queries the planner needs — keeps it pure and testable. */
 export interface PlannerWorld {
@@ -174,24 +175,24 @@ export function evaluatePath(curve: QuadBezier, type: RoadTypeDef, world: Planne
     maxGrade = Math.max(maxGrade, Math.abs(heights[s + win] - heights[s]) / (step * win));
   }
 
-  if (outOfBounds) errors.push('Harita sınırlarının dışında');
-  if (locked) errors.push('Satın alınmamış arazi');
-  if (bridgeLength > 0 && !type.allowsBridge) errors.push(`${type.name} suyu geçemez (köprü için Şehir Yolu seçin)`);
-  if (elevatedLength > 0 && !type.allowsBridge) errors.push(`${type.name} yükseltilemez (Şehir Yolu veya daha geniş bir yol seçin)`);
+  if (outOfBounds) errors.push(tr('Harita sınırlarının dışında'));
+  if (locked) errors.push(tr('Satın alınmamış arazi'));
+  if (bridgeLength > 0 && !type.allowsBridge) errors.push(tr`${type.name} suyu geçemez (köprü için Şehir Yolu seçin)`);
+  if (elevatedLength > 0 && !type.allowsBridge) errors.push(tr`${type.name} yükseltilemez (Şehir Yolu veya daha geniş bir yol seçin)`);
   if (bridgeLength > 0 && bridge && type.allowsBridge) {
     // The bridge model sets the spans it can cross, and the big ones must cross straight.
     const def = getBridgeStyle(bridge);
-    if (bridgeLength > def.maxSpan) errors.push(`${def.name} en fazla ${def.maxSpan} m suyu geçer`);
-    if (bridgeLength < def.minSpan) errors.push(`${def.name} için su en az ${def.minSpan} m geniş olmalı`);
+    if (bridgeLength > def.maxSpan) errors.push(tr`${def.name} en fazla ${def.maxSpan} m suyu geçer`);
+    if (bridgeLength < def.minSpan) errors.push(tr`${def.name} için su en az ${def.minSpan} m geniş olmalı`);
     if (def.straight && wetTo > wetFrom) {
       const t0 = bezierTangent(curve, wetFrom / Math.max(1, n));
       const t1 = bezierTangent(curve, wetTo / Math.max(1, n));
-      if (t0.x * t1.x + t0.z * t1.z < Math.cos((10 * Math.PI) / 180)) errors.push(`${def.name} suyu düz bir hatla geçmeli`);
+      if (t0.x * t1.x + t0.z * t1.z < Math.cos((10 * Math.PI) / 180)) errors.push(tr`${def.name} suyu düz bir hatla geçmeli`);
     }
-  } else if (bridgeLength > MAX_BRIDGE_LENGTH) errors.push(`Köprü çok uzun (en fazla ${MAX_BRIDGE_LENGTH} m)`);
-  if (maxGrade > type.maxGrade) errors.push(`Eğim çok yüksek (%${Math.round(maxGrade * 100)} > %${Math.round(type.maxGrade * 100)})`);
+  } else if (bridgeLength > MAX_BRIDGE_LENGTH) errors.push(tr`Köprü çok uzun (en fazla ${MAX_BRIDGE_LENGTH} m)`);
+  if (maxGrade > type.maxGrade) errors.push(tr`Eğim çok yüksek (%${Math.round(maxGrade * 100)} > %${Math.round(type.maxGrade * 100)})`);
   const radius = minTurnRadius(curve);
-  if (radius < type.minRadius) errors.push(`Viraj çok keskin (yarıçap ${Math.round(radius)} m < ${type.minRadius} m)`);
+  if (radius < type.minRadius) errors.push(tr`Viraj çok keskin (yarıçap ${Math.round(radius)} m < ${type.minRadius} m)`);
 
   return { length: poly.length, bridgeLength, elevatedLength, maxGrade, errors, buildings: [...inTheWay] };
 }
@@ -254,8 +255,8 @@ export function planRoad(
   const poly = sampleBezier(curve, 2);
   const length = metrics.length;
 
-  if (length < MIN_ROAD_LENGTH) errors.unshift(`Yol çok kısa (en az ${MIN_ROAD_LENGTH} m)`);
-  if (start.kind === 'node' && end.kind === 'node' && start.nodeId === end.nodeId) errors.push('Yol aynı noktada başlayıp bitemez');
+  if (length < MIN_ROAD_LENGTH) errors.unshift(tr`Yol çok kısa (en az ${MIN_ROAD_LENGTH} m)`);
+  if (start.kind === 'node' && end.kind === 'node' && start.nodeId === end.nodeId) errors.push(tr('Yol aynı noktada başlayıp bitemez'));
 
   // ---- crossings with existing roads
   const cuts: Cut[] = [];
@@ -379,23 +380,23 @@ export function planRoad(
       const near = graph.nearestEdge(p.x, p.z, type.width * 0.3, true);
       if (near && Math.abs(graph.elevationAt(near.edge, near.t) - elevAt(t)) < OVERPASS_CLEARANCE) overlap += length / samples;
     }
-    if (overlap > 6) errors.push('Mevcut bir yolla çakışıyor');
+    if (overlap > 6) errors.push(tr('Mevcut bir yolla çakışıyor'));
   }
 
   // A free end must not sit on (or right next to) a road it doesn't connect to.
   for (const a of [start, end]) {
     if (a.kind !== 'free') continue;
     const near = graph.nearestEdge(a.point.x, a.point.z, type.width / 2, true);
-    if (near && Math.abs(graph.elevationAt(near.edge, near.t) - anchorElevation(graph, a)) < OVERPASS_CLEARANCE) errors.push('Yol ucu mevcut bir yola değiyor — bağlamak için yolun üzerine tıklayın');
+    if (near && Math.abs(graph.elevationAt(near.edge, near.t) - anchorElevation(graph, a)) < OVERPASS_CLEARANCE) errors.push(tr('Yol ucu mevcut bir yola değiyor — bağlamak için yolun üzerine tıklayın'));
   }
 
-  if (tooClose) errors.push('Kavşaklar birbirine çok yakın');
-  if (sharpCrossing) errors.push('Yollar çok dar açıyla birleşiyor (en az 25°)');
-  if (junctionOnBridge) errors.push('Köprü üzerinde kavşak kurulamaz');
-  if (lowClearance) errors.push(`Üst geçit için yükseklik farkı en az ${OVERPASS_CLEARANCE} m olmalı`);
+  if (tooClose) errors.push(tr('Kavşaklar birbirine çok yakın'));
+  if (sharpCrossing) errors.push(tr('Yollar çok dar açıyla birleşiyor (en az 25°)'));
+  if (junctionOnBridge) errors.push(tr('Köprü üzerinde kavşak kurulamaz'));
+  if (lowClearance) errors.push(tr`Üst geçit için yükseklik farkı en az ${OVERPASS_CLEARANCE} m olmalı`);
 
   const cost = roadCost(type, length, metrics.bridgeLength + metrics.elevatedLength) + bridgeExtra(type, metrics.bridgeLength, style);
-  if (cost > budget) errors.push('Yetersiz bütçe');
+  if (cost > budget) errors.push(tr('Yetersiz bütçe'));
 
   return {
     typeId: type.id,
@@ -504,11 +505,11 @@ export function planUpgrade(graph: RoadGraph, edge: RoadEdge, type: RoadTypeDef,
   // Over water the selected bridge model is built too (rebuilding the bridge alone if that is all that changes).
   const toBridge = m.bridgeLength > 0 && type.allowsBridge && bridge ? bridge : undefined;
   const rebridge = !!toBridge && toBridge !== edge.bridge;
-  if (repave && (edge.surface ?? 'asphalt') === surface && !rebridge) errors.push('Yol zaten bu türde ve bu kaplamada');
-  if (getRoadType(edge.typeId).playerBuildable === false || type.playerBuildable === false) errors.push('Şehir girişi değiştirilemez');
-  errors.push(...m.errors.filter((e) => !e.startsWith('Satın alınmamış')));
+  if (repave && (edge.surface ?? 'asphalt') === surface && !rebridge) errors.push(tr('Yol zaten bu türde ve bu kaplamada'));
+  if (getRoadType(edge.typeId).playerBuildable === false || type.playerBuildable === false) errors.push(tr('Şehir girişi değiştirilemez'));
+  errors.push(...m.errors.filter((e) => !e.startsWith(tr('Satın alınmamış'))));
   // A wider road over buildings: the city moves them back or pulls them down (see City.planUpgrade).
-  if (m.buildings.length) errors.push('Yol bir binanın üzerinden geçiyor');
+  if (m.buildings.length) errors.push(tr('Yol bir binanın üzerinden geçiyor'));
   const full = roadCost(type, m.length, m.bridgeLength + m.elevatedLength) + bridgeExtra(type, m.bridgeLength, toBridge);
   // Same road, new bridge: the bridge part is built anew (the deck stays).
   const bridgeOnly = Math.round(m.bridgeLength * type.costPerMeter * type.bridgeCostMultiplier * (toBridge ? getBridgeStyle(toBridge).costFactor : 1));
@@ -516,6 +517,6 @@ export function planUpgrade(graph: RoadGraph, edge: RoadEdge, type: RoadTypeDef,
   const cost = repave ? (resurface ? Math.round(full * 0.3) : 0) + (rebridge ? bridgeOnly : 0) : full;
   const refund = repave ? 0 : Math.round(edge.cost * 0.5);
   const netCost = Math.max(0, cost - refund);
-  if (netCost > budget) errors.push('Yetersiz bütçe');
+  if (netCost > budget) errors.push(tr('Yetersiz bütçe'));
   return { edgeId: edge.id, fromTypeId: edge.typeId, toTypeId: type.id, toSurface: surface, ...(toBridge ? { toBridge } : {}), cost, refund, netCost, valid: errors.length === 0, errors };
 }

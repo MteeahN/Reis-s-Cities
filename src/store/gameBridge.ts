@@ -3,6 +3,7 @@ import { hashString } from '../game/world/generation/rng';
 import { INITIAL_GAME_STATE, useGameStore } from './gameStore';
 import { saveSettings } from '../game/core/settings';
 import { saveCity, startAutosave, stopAutosave } from './saveManager';
+import { tr } from '../i18n';
 
 // Keep the running engine across Vite hot updates of this module (dev only);
 // otherwise a re-instantiated bridge would hand the UI a null game.
@@ -113,7 +114,7 @@ export async function startGame(container: HTMLElement): Promise<void> {
     // Keep the city: write the autosave slot, then show the error.
     void saveCity('auto').then((ok) => {
       if (game !== g) return;
-      const note = ok ? 'Şehriniz otomatik kaydedildi; sayfayı yenileyip kayıttan devam edebilirsiniz.' : 'Şehir kaydedilemedi.';
+      const note = ok ? tr('Şehriniz otomatik kaydedildi; sayfayı yenileyip kayıttan devam edebilirsiniz.') : tr('Şehir kaydedilemedi.');
       set({ screen: 'error', error: reason + ' ' + note });
       stopGame();
     });

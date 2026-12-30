@@ -2,6 +2,7 @@ import { INFO_LAYERS } from '../../game/rendering/InfoLayers';
 import { getGame } from '../../store/gameBridge';
 import { useGameStore } from '../../store/gameStore';
 import { Icon } from '../components/Icon';
+import { tr } from '../../i18n';
 
 /** Active info layer name + colour legend, with a close button. */
 export function LayerLegend() {
@@ -18,7 +19,7 @@ export function LayerLegend() {
           {label}
         </span>
       ))}
-      <button className="icon-btn small" onClick={() => getGame()?.setInfoLayer(null)} title="Katmanı kapat">
+      <button className="icon-btn small" onClick={() => getGame()?.setInfoLayer(null)} title={tr('Katmanı kapat')}>
         <Icon name="close" size={12} />
       </button>
     </div>

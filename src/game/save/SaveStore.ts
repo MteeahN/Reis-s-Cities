@@ -1,4 +1,5 @@
 import { SaveError, validateSave, type CitySaveData, type SaveMeta } from './CitySave';
+import { tr } from '../../i18n';
 
 /**
  * Key-value storage behind the save system: two collections, the small
@@ -113,8 +114,8 @@ export class MemorySaveBackend implements SaveBackend {
 function storageError(e: unknown): SaveError {
   if (e instanceof SaveError) return e;
   const name = (e as { name?: string })?.name;
-  if (name === 'QuotaExceededError') return new SaveError('Tarayıcı depolama alanı dolu: eski kayıtları silin.');
-  return new SaveError(`Tarayıcı depolamasına erişilemedi (${name ?? String(e)}).`);
+  if (name === 'QuotaExceededError') return new SaveError(tr('Tarayıcı depolama alanı dolu: eski kayıtları silin.'));
+  return new SaveError(tr`Tarayıcı depolamasına erişilemedi (${name ?? String(e)}).`);
 }
 
 /** Save slots: list, read (validated), write, delete. */
@@ -137,7 +138,7 @@ export class SaveStore {
     } catch (e) {
       throw storageError(e);
     }
-    if (raw === undefined) throw new SaveError('Kayıt bulunamadı (silinmiş olabilir).');
+    if (raw === undefined) throw new SaveError(tr('Kayıt bulunamadı (silinmiş olabilir).'));
     return validateSave(raw);
   }
 

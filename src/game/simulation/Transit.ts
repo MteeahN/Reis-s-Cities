@@ -5,6 +5,7 @@ import { ZoneType } from '../data/zones';
 import type { PlacedBuilding } from '../entities/building/BuildingRegistry';
 import type { RoadEdge, RoadGraph } from '../entities/road/RoadGraph';
 import { residentsOf, type Population } from './Population';
+import { retranslate, tr } from '../../i18n';
 
 /**
  * Bus transit. Stops stand beside roads; a line visits its stops in order and
@@ -138,8 +139,8 @@ export class Transit {
     const color = LINE_COLORS.find((c) => !used.has(c)) ?? LINE_COLORS[n % LINE_COLORS.length];
     let num = 1;
     const names = new Set([...this.lines.values()].map((l) => l.name));
-    while (names.has(`Hat ${num}`)) num++;
-    const line: BusLine = { id: this.nextId++, name: `Hat ${num}`, color, stops: [...stops], buses: 1 };
+    while (names.has(tr`Hat ${num}`)) num++;
+    const line: BusLine = { id: this.nextId++, name: tr`Hat ${num}`, color, stops: [...stops], buses: 1 };
     this.lines.set(line.id, line);
     this.version++;
     return line;
@@ -249,7 +250,7 @@ export class Transit {
     for (const s of d.stops ?? []) if (Number.isFinite(s.x) && Number.isFinite(s.z)) this.stops.set(s.id, { id: s.id, x: s.x, z: s.z });
     for (const l of d.lines ?? []) {
       const stops = (l.stops ?? []).filter((s) => this.stops.has(s));
-      if (stops.length >= 2) this.lines.set(l.id, { id: l.id, name: String(l.name ?? 'Hat'), color: String(l.color ?? LINE_COLORS[0]), stops, buses: Math.max(0, Math.min(MAX_BUSES, Math.round(Number(l.buses) || 0))) });
+      if (stops.length >= 2) this.lines.set(l.id, { id: l.id, name: retranslate(String(l.name ?? tr('Hat'))), color: String(l.color ?? LINE_COLORS[0]), stops, buses: Math.max(0, Math.min(MAX_BUSES, Math.round(Number(l.buses) || 0))) });
     }
     this.nextId = Math.max(Number(d.nextId) || 1, ...[...this.stops.keys(), ...this.lines.keys()].map((k) => k + 1), 1);
     this.version++;
